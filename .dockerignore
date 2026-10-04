@@ -1,0 +1,17 @@
+.git/
+.gitignore
+README.md
+*.md
+.idea/
+.vscode/
+
+target/
+standalone/data/
+standalone/log/
+standalone/tmp/
+
+application-local.properties
+*.local.properties
+.env
+
+CLAUDE.md
