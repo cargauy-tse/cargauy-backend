@@ -19,17 +19,17 @@
 	<properties>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<maven.compiler.release>25</maven.compiler.release>
-		<jakartaee-api.version>10.0.0</jakartaee-api.version>
-		<hibernate.version>6.6.4.Final</hibernate.version>
+		<jakartaee-api.version>11.0.0</jakartaee-api.version>
+		<hibernate.version>7.4.5.Final</hibernate.version>
 
 		<junit.version>5.11.4</junit.version>
 		<mockito.version>5.14.2</mockito.version>
 		<lombok.version>1.18.36</lombok.version>
-		<graphhopper.version>9.1</graphhopper.version>
-		<mongodb-driver.version>5.2.1</mongodb-driver.version>
-		<kafka-clients.version>3.8.1</kafka-clients.version>
-		<jjwt.version>0.12.6</jjwt.version>
-		<slf4j.version>2.0.16</slf4j.version>
+		<graphhopper.version>11.1</graphhopper.version>
+		<mongodb-driver.version>5.12.0</mongodb-driver.version>
+		<kafka-clients.version>4.3.1</kafka-clients.version>
+		<jjwt.version>0.13.0</jjwt.version>
+		<slf4j.version>2.0.18</slf4j.version>
 	</properties>
 
 	<dependencyManagement>
