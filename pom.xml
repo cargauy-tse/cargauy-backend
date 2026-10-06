@@ -1,0 +1,147 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<groupId>uy.carga.tse</groupId>
+	<artifactId>cargauy-backend</artifactId>
+	<version>0.0.1-SNAPSHOT</version>
+	<packaging>pom</packaging>
+
+	<modules>
+		<module>datatypes</module>
+		<module>entidades</module>
+		<module>logica</module>
+		<module>servicios</module>
+		<module>ingesta-tracking</module>
+	</modules>
+
+	<properties>
+		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+		<maven.compiler.release>25</maven.compiler.release>
+		<jakartaee-api.version>10.0.0</jakartaee-api.version>
+		<hibernate.version>6.6.4.Final</hibernate.version>
+
+		<junit.version>5.11.4</junit.version>
+		<mockito.version>5.14.2</mockito.version>
+		<lombok.version>1.18.36</lombok.version>
+		<graphhopper.version>9.1</graphhopper.version>
+		<mongodb-driver.version>5.2.1</mongodb-driver.version>
+		<kafka-clients.version>3.8.1</kafka-clients.version>
+		<jjwt.version>0.12.6</jjwt.version>
+	</properties>
+
+	<dependencyManagement>
+		<dependencies>
+			<!-- BOMs: fijan de una sola vez las versiones de todos los artifacts
+           relacionados de JUnit/Mockito, para que no se desincronicen entre si -->
+			<dependency>
+				<groupId>org.junit</groupId>
+				<artifactId>junit-bom</artifactId>
+				<version>${junit.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+			<dependency>
+				<groupId>org.mockito</groupId>
+				<artifactId>mockito-bom</artifactId>
+				<version>${mockito.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+
+			<!-- API de jakarta EE y de hibernate: las da Wildfly en runtime, por 
+      	eso se usa provided (se usan para compilar pero no se empaquetan en los WAR) -->
+			<dependency>
+				<groupId>jakarta.platform</groupId>
+				<artifactId>jakarta.jakartaee-api</artifactId>
+				<version>${jakartaee-api.version}</version>
+				<scope>provided</scope>
+			</dependency>
+			<dependency>
+				<groupId>org.hibernate.orm</groupId>
+				<artifactId>hibernate-core</artifactId>
+				<version>${hibernate.version}</version>
+				<scope>provided</scope>
+			</dependency>
+			<dependency>
+				<groupId>org.hibernate.orm</groupId>
+				<artifactId>hibernate-spatial</artifactId>
+				<version>${hibernate.version}</version>
+				<scope>provided</scope>
+			</dependency>
+
+			<!-- Lombok: solo para compilar, tampoco se empaqueta -->
+			<dependency>
+				<groupId>org.projectlombok</groupId>
+				<artifactId>lombok</artifactId>
+				<version>${lombok.version}</version>
+				<scope>provided</scope>
+			</dependency>
+
+			<!-- Librerias que Wildfly no trae: 
+      	estas se empaquetan dentro de los WAR  -->
+			<dependency>
+				<groupId>com.graphhopper</groupId>
+				<artifactId>graphhopper-core</artifactId>
+				<version>${graphhopper.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>org.mongodb</groupId>
+				<artifactId>mongodb-driver-sync</artifactId>
+				<version>${mongodb-driver.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>org.apache.kafka</groupId>
+				<artifactId>kafka-clients</artifactId>
+				<version>${kafka-clients.version}</version>
+			</dependency>
+
+			<!-- JWT para la autenticacion de la API -->
+			<dependency>
+				<groupId>io.jsonwebtoken</groupId>
+				<artifactId>jjwt-api</artifactId>
+				<version>${jjwt.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.jsonwebtoken</groupId>
+				<artifactId>jjwt-impl</artifactId>
+				<version>${jjwt.version}</version>
+				<scope>runtime</scope>
+			</dependency>
+			<dependency>
+				<groupId>io.jsonwebtoken</groupId>
+				<artifactId>jjwt-jackson</artifactId>
+				<version>${jjwt.version}</version>
+				<scope>runtime</scope>
+			</dependency>
+
+			<!-- Modulos propios -->
+			<dependency>
+				<groupId>uy.carga.tse.datatypes</groupId>
+				<artifactId>datatypes</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>uy.carga.tse.entidades</groupId>
+				<artifactId>entidades</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>uy.carga.tse.logica</groupId>
+				<artifactId>logica</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
+
+	<dependencies>
+		<!-- JUnit para todos los modulos -->
+		<dependency>
+			<groupId>org.junit.jupiter</groupId>
+			<artifactId>junit-jupiter</artifactId>
+			<scope>test</scope>
+		</dependency>
+	</dependencies>
+
+</project>
