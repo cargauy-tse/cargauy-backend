@@ -2,6 +2,10 @@ package uy.carga.tse.entidades;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -35,9 +39,10 @@ public class Infraccion extends EntidadBase {
   @Column(nullable = false)
   private TipoInfraccion tipo;
 
-  // TODO: el modelo no define el tipo de la evidencia, por ahora texto libre
-  @Column(columnDefinition = "text")
-  private String evidencia;
+  // Documento JSON libre, la estructura depende del tipo de infraccion
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(columnDefinition = "jsonb")
+  private Map<String, Object> evidencia;
 
   @ManyToOne(fetch = FetchType.LAZY, optional = false)
   @JoinColumn(name = "empresa_id", nullable = false)
