@@ -14,6 +14,7 @@
 		<module>logica</module>
 		<module>servicios</module>
 		<module>ingesta-tracking</module>
+		<module>ear</module>
 	</modules>
 
 	<properties>
@@ -24,7 +25,11 @@
 
 		<junit.version>5.11.4</junit.version>
 		<mockito.version>5.14.2</mockito.version>
-		<lombok.version>1.18.36</lombok.version>
+		<lombok.version>1.18.48</lombok.version>
+		<maven-compiler-plugin.version>3.14.0</maven-compiler-plugin.version>
+		<maven-ejb-plugin.version>3.3.0</maven-ejb-plugin.version>
+		<maven-war-plugin.version>3.5.1</maven-war-plugin.version>
+		<maven-ear-plugin.version>3.4.0</maven-ear-plugin.version>
 		<graphhopper.version>11.1</graphhopper.version>
 		<mongodb-driver.version>5.12.0</mongodb-driver.version>
 		<kafka-clients.version>4.3.1</kafka-clients.version>
@@ -106,7 +111,9 @@
 				<version>${kafka-clients.version}</version>
 			</dependency>
 
-			<!-- JWT para la autenticacion de la API -->
+			<!-- JWT para la autenticacion de la API. El scope runtime de jjwt-impl y
+			jjwt-jackson se declara en logica y no aca: un scope en dependencyManagement
+			pisa el de las dependencias transitivas, y eso los metia en servicios.war -->
 			<dependency>
 				<groupId>io.jsonwebtoken</groupId>
 				<artifactId>jjwt-api</artifactId>
@@ -116,13 +123,11 @@
 				<groupId>io.jsonwebtoken</groupId>
 				<artifactId>jjwt-impl</artifactId>
 				<version>${jjwt.version}</version>
-				<scope>runtime</scope>
 			</dependency>
 			<dependency>
 				<groupId>io.jsonwebtoken</groupId>
 				<artifactId>jjwt-jackson</artifactId>
 				<version>${jjwt.version}</version>
-				<scope>runtime</scope>
 			</dependency>
 
 			<!-- Modulos propios -->
@@ -140,6 +145,13 @@
 				<groupId>uy.carga.tse.logica</groupId>
 				<artifactId>logica</artifactId>
 				<version>${project.version}</version>
+				<type>ejb</type>
+			</dependency>
+			<dependency>
+				<groupId>uy.carga.tse.servicios</groupId>
+				<artifactId>servicios</artifactId>
+				<version>${project.version}</version>
+				<type>war</type>
 			</dependency>
 		</dependencies>
 	</dependencyManagement>
@@ -152,5 +164,46 @@
 			<scope>test</scope>
 		</dependency>
 	</dependencies>
+
+	<build>
+		<pluginManagement>
+			<plugins>
+				<!-- Desde JDK 23 javac no corre procesadores de anotaciones que esten
+				solo en el classpath, hay que declarar Lombok explicitamente aca -->
+				<plugin>
+					<groupId>org.apache.maven.plugins</groupId>
+					<artifactId>maven-compiler-plugin</artifactId>
+					<version>${maven-compiler-plugin.version}</version>
+					<configuration>
+						<annotationProcessorPaths>
+							<path>
+								<groupId>org.projectlombok</groupId>
+								<artifactId>lombok</artifactId>
+								<version>${lombok.version}</version>
+							</path>
+						</annotationProcessorPaths>
+					</configuration>
+				</plugin>
+				<plugin>
+					<groupId>org.apache.maven.plugins</groupId>
+					<artifactId>maven-ejb-plugin</artifactId>
+					<version>${maven-ejb-plugin.version}</version>
+					<configuration>
+						<ejbVersion>4.0</ejbVersion>
+					</configuration>
+				</plugin>
+				<plugin>
+					<groupId>org.apache.maven.plugins</groupId>
+					<artifactId>maven-war-plugin</artifactId>
+					<version>${maven-war-plugin.version}</version>
+				</plugin>
+				<plugin>
+					<groupId>org.apache.maven.plugins</groupId>
+					<artifactId>maven-ear-plugin</artifactId>
+					<version>${maven-ear-plugin.version}</version>
+				</plugin>
+			</plugins>
+		</pluginManagement>
+	</build>
 
 </project>

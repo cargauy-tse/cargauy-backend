@@ -4,8 +4,12 @@ README.md
 *.md
 .idea/
 .vscode/
+.zed/
 
-target/
+docker-compose.yml
+
+**/target/
+**/ear-work/
 standalone/data/
 standalone/log/
 standalone/tmp/

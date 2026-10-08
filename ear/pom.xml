@@ -1,0 +1,54 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>uy.carga.tse</groupId>
+    <artifactId>cargauy-backend</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+  </parent>
+  <groupId>uy.carga.tse.ear</groupId>
+  <artifactId>ear</artifactId>
+  <packaging>ear</packaging>
+
+  <!-- EAR que se despliega en el WildFly de logica: logica como modulo ejb,
+  servicios como modulo web, y el resto de las dependencias (datatypes, entidades,
+  graphhopper, mongo, jjwt...) en lib/ -->
+  <dependencies>
+    <dependency>
+      <groupId>uy.carga.tse.logica</groupId>
+      <artifactId>logica</artifactId>
+      <type>ejb</type>
+    </dependency>
+    <dependency>
+      <groupId>uy.carga.tse.servicios</groupId>
+      <artifactId>servicios</artifactId>
+      <type>war</type>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <finalName>cargauy</finalName>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-ear-plugin</artifactId>
+        <configuration>
+          <version>11</version>
+          <defaultLibBundleDir>lib</defaultLibBundleDir>
+          <!-- El directorio de trabajo del plugin queda fuera de target/, porque
+          target/ se monta como carpeta deployments de WildFly en docker-compose.yml:
+          si no, el jar/war sueltos que deja ahi se despliegan por segunda vez
+          junto al ear y chocan los context-root -->
+          <workDirectory>${project.build.directory}/../ear-work</workDirectory>
+          <outputFileNameMapping>@{artifactId}@@{dashClassifier?}@.@{extension}@</outputFileNameMapping>
+          <modules>
+            <webModule>
+              <groupId>uy.carga.tse.servicios</groupId>
+              <artifactId>servicios</artifactId>
+              <contextRoot>/api</contextRoot>
+            </webModule>
+          </modules>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

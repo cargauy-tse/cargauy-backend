@@ -1,13 +1,36 @@
 services:
   postgis:
     image: postgis/postgis:17-3.5
+    # La imagen oficial de postgis no publica build arm64 (Apple Silicon): corre emulada
+    platform: linux/amd64
     env_file:
       - .env
     ports:
       - "5432:5432"
     volumes:
       - postgis_data:/var/lib/postgresql/data
-      - ./base_de_datos/postgis/init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  flyway:
+    image: flyway/flyway:11
+    command: migrate
+    env_file:
+      - .env
+    environment:
+      FLYWAY_URL: jdbc:postgresql://postgis:5432/${POSTGRES_DB}
+      FLYWAY_USER: ${POSTGRES_USER}
+      FLYWAY_PASSWORD: ${POSTGRES_PASSWORD}
+      FLYWAY_LOCATIONS: filesystem:/flyway/sql
+      FLYWAY_CONNECT_RETRIES: 10
+    depends_on:
+      postgis:
+        condition: service_healthy
+    volumes:
+      - ./base_de_datos/postgis/migrations:/flyway/sql:ro
 
   mongodb:
     image: mongo:9.0.2
@@ -18,6 +41,11 @@ services:
     volumes:
       - mongodb_data:/data/db
       - ./base_de_datos/mongodb/init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
 
   kafka:
     image: apache/kafka:4.3.1
@@ -42,6 +70,59 @@ services:
       - "29092:29092"
     volumes:
       - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
+  # WildFly con la logica de negocio (cargauy.ear: logica + servicios en /api)
+  wildfly-logica:
+    build:
+      context: .
+      dockerfile: wildfly/logica/Dockerfile
+      target: dev
+    depends_on:
+      flyway:
+        condition: service_completed_successfully
+      mongodb:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+      - "9990:9990"
+      - "8787:8787"
+    environment:
+      DEBUG: "true"
+      DEBUG_PORT: "*:8787"
+      POSTGRES_URL: jdbc:postgresql://postgis:5432/${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      MONGO_URI: mongodb://${MONGO_LOGICA_USER}:${MONGO_LOGICA_PASSWORD}@mongodb:27017/${MONGO_INITDB_DATABASE}?authSource=${MONGO_INITDB_DATABASE}
+    volumes:
+      - ./ear/target:/opt/jboss/wildfly/standalone/deployments
+
+  # WildFly de ingesta: consume eventos de tracking de Kafka y los guarda en Mongo
+  wildfly-ingesta:
+    build:
+      context: .
+      dockerfile: wildfly/ingesta/Dockerfile
+      target: dev
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    ports:
+      - "8081:8080"
+      - "9991:9990"
+      - "8788:8787"
+    environment:
+      DEBUG: "true"
+      DEBUG_PORT: "*:8787"
+      MONGO_URI: mongodb://${MONGO_INGESTA_USER}:${MONGO_INGESTA_PASSWORD}@mongodb:27017/${MONGO_INITDB_DATABASE}?authSource=${MONGO_INITDB_DATABASE}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    volumes:
+      - ./ingesta-tracking/target:/opt/jboss/wildfly/standalone/deployments
 
 volumes:
   postgis_data:
