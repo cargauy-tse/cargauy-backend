@@ -32,12 +32,4 @@ CMD ["/opt/jboss/wildfly/bin/standalone.sh", \
 
 FROM server AS prod
 
-COPY --from=build --chown=jboss:root /src/ingesta-tracking/target/ingesta-tracking.war /opt/jboss/wildfly/standalone/deployments/
-
-# En OpenShift el pod corre con un UID arbitrario cuyo unico grupo es 0, asi que
-# todo directorio donde WildFly escribe tiene que ser del grupo 0 y escribible por
-# el grupo.
-USER root
-RUN chown -R jboss:0 /opt/jboss/wildfly/standalone \
-    && chmod -R g+rwX /opt/jboss/wildfly/standalone
-USER jboss
+COPY --from=build --chown=jboss:jboss /src/ingesta-tracking/target/ingesta-tracking.war /opt/jboss/wildfly/standalone/deployments/

@@ -12,9 +12,9 @@ FROM quay.io/wildfly/wildfly:41.0.0.Final-jdk25 AS server
 
 ARG POSTGRES_DRIVER_VERSION=42.7.13
 
-ADD --chown=jboss:root https://repo1.maven.org/maven2/org/postgresql/postgresql/${POSTGRES_DRIVER_VERSION}/postgresql-${POSTGRES_DRIVER_VERSION}.jar /tmp/postgresql.jar
+ADD --chown=jboss:jboss https://repo1.maven.org/maven2/org/postgresql/postgresql/${POSTGRES_DRIVER_VERSION}/postgresql-${POSTGRES_DRIVER_VERSION}.jar /tmp/postgresql.jar
 
-COPY --chown=jboss:root wildfly/logica/datasource.cli /tmp/datasource.cli
+COPY --chown=jboss:jboss wildfly/logica/datasource.cli /tmp/datasource.cli
 
 RUN /opt/jboss/wildfly/bin/jboss-cli.sh --command="module add --name=org.postgresql --resources=/tmp/postgresql.jar --dependencies=java.sql,jakarta.transaction.api" \
     && /opt/jboss/wildfly/bin/jboss-cli.sh --file=/tmp/datasource.cli \
@@ -41,12 +41,4 @@ CMD ["/opt/jboss/wildfly/bin/standalone.sh", \
 
 FROM server AS prod
 
-COPY --from=build --chown=jboss:root /src/ear/target/cargauy.ear /opt/jboss/wildfly/standalone/deployments/
-
-# En OpenShift el pod corre con un UID arbitrario cuyo unico grupo es 0, asi que
-# todo directorio donde WildFly escribe tiene que ser del grupo 0 y escribible por
-# el grupo. Las corridas del CLI de arriba crean data/, log/ y tmp/ como jboss:jboss.
-USER root
-RUN chown -R jboss:0 /opt/jboss/wildfly/standalone \
-    && chmod -R g+rwX /opt/jboss/wildfly/standalone
-USER jboss
+COPY --from=build --chown=jboss:jboss /src/ear/target/cargauy.ear /opt/jboss/wildfly/standalone/deployments/
