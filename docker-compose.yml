@@ -9,12 +9,28 @@ services:
       - "5432:5432"
     volumes:
       - postgis_data:/var/lib/postgresql/data
-      - ./base_de_datos/postgis/init:/docker-entrypoint-initdb.d
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 12
+
+  flyway:
+    image: flyway/flyway:11
+    command: migrate
+    env_file:
+      - .env
+    environment:
+      FLYWAY_URL: jdbc:postgresql://postgis:5432/${POSTGRES_DB}
+      FLYWAY_USER: ${POSTGRES_USER}
+      FLYWAY_PASSWORD: ${POSTGRES_PASSWORD}
+      FLYWAY_LOCATIONS: filesystem:/flyway/sql
+      FLYWAY_CONNECT_RETRIES: 10
+    depends_on:
+      postgis:
+        condition: service_healthy
+    volumes:
+      - ./base_de_datos/postgis/migrations:/flyway/sql:ro
 
   mongodb:
     image: mongo:9.0.2
@@ -67,8 +83,8 @@ services:
       dockerfile: wildfly/logica/Dockerfile
       target: dev
     depends_on:
-      postgis:
-        condition: service_healthy
+      flyway:
+        condition: service_completed_successfully
       mongodb:
         condition: service_healthy
     ports:

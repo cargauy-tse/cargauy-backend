@@ -12,8 +12,9 @@
     <exclude-unlisted-classes>false</exclude-unlisted-classes>
 
     <properties>
-      <!-- TODO: definir como se maneja el esquema (validate / herramienta de migraciones) -->
-      <property name="hibernate.hbm2ddl.auto" value="none"/>
+      <!-- El esquema lo maneja Flyway (base_de_datos/postgis/migrations).
+           Hibernate solo valida que las entidades coincidan con el esquema. -->
+      <property name="hibernate.hbm2ddl.auto" value="validate"/>
     </properties>
   </persistence-unit>
 </persistence>
