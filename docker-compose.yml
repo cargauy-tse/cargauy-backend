@@ -98,6 +98,10 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       MONGO_URI: mongodb://${MONGO_LOGICA_USER}:${MONGO_LOGICA_PASSWORD}@mongodb:27017/${MONGO_INITDB_DATABASE}?authSource=${MONGO_INITDB_DATABASE}
+      # Clave de firma de los JWT del backoffice (minimo 32 caracteres). Si falta,
+      # el despliegue de la logica falla (ver EmisorJwt)
+      JWT_SECRET: ${JWT_SECRET:-}
+      JWT_EXPIRACION_MINUTOS: ${JWT_EXPIRACION_MINUTOS:-480}
     volumes:
       - ./ear/target:/opt/jboss/wildfly/standalone/deployments
 

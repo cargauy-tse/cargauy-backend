@@ -25,6 +25,12 @@
       <artifactId>jakarta.jakartaee-api</artifactId>
     </dependency>
 
+    <!-- Hibernate: para traducir violaciones de constraints (unique, FK) a excepciones de negocio -->
+    <dependency>
+      <groupId>org.hibernate.orm</groupId>
+      <artifactId>hibernate-core</artifactId>
+    </dependency>
+
     <!-- GraphHopper: calculo de ruta/desvio para deteccion de infracciones -->
     <dependency>
       <groupId>com.graphhopper</groupId>
