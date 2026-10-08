@@ -10,10 +10,12 @@ import jakarta.persistence.PersistenceException;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Order;
+import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.BiFunction;
 import org.hibernate.exception.ConstraintViolationException;
 import uy.carga.tse.entidades.EntidadBase;
 import uy.carga.tse.logica.excepciones.ConflictoException;
@@ -57,6 +59,19 @@ public abstract class ServicioBase<T extends EntidadBase> {
      * Listado paginado. La pagina empieza en 1.
      */
     public Page<T> listar(PageRequest pageRequest, List<Sort<Object>> sorts) {
+        return listar(pageRequest, sorts, null);
+    }
+
+    /**
+     * Listado paginado con un filtro opcional (null = sin filtro), para que
+     * los beans publiquen listados filtrados. Ej:
+     * {@code (cb, raiz) -> cb.equal(raiz.get("empresa").get("id"), empresaId)}.
+     */
+    protected Page<T> listar(
+        PageRequest pageRequest,
+        List<Sort<Object>> sorts,
+        BiFunction<CriteriaBuilder, Root<T>, Predicate> filtro
+    ) {
         CriteriaBuilder cb = em.getCriteriaBuilder();
 
         CriteriaQuery<T> consulta = cb.createQuery(clase);
@@ -71,6 +86,9 @@ public abstract class ServicioBase<T extends EntidadBase> {
         }
         orden.add(cb.asc(raiz.get("id")));
         consulta.select(raiz).orderBy(orden);
+        if (filtro != null) {
+            consulta.where(filtro.apply(cb, raiz));
+        }
 
         List<T> contenido = em
             .createQuery(consulta)
@@ -81,7 +99,11 @@ public abstract class ServicioBase<T extends EntidadBase> {
             .getResultList();
 
         CriteriaQuery<Long> conteo = cb.createQuery(Long.class);
-        conteo.select(cb.count(conteo.from(clase)));
+        Root<T> raizConteo = conteo.from(clase);
+        conteo.select(cb.count(raizConteo));
+        if (filtro != null) {
+            conteo.where(filtro.apply(cb, raizConteo));
+        }
         long total = em.createQuery(conteo).getSingleResult();
 
         return new PageRecord<>(pageRequest, contenido, total);
