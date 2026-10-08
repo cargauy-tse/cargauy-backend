@@ -39,4 +39,8 @@
       <artifactId>slf4j-api</artifactId>
     </dependency>
   </dependencies>
+
+  <build>
+    <finalName>ingesta-tracking</finalName>
+  </build>
 </project>

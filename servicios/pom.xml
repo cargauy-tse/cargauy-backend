@@ -10,9 +10,13 @@
   <packaging>war</packaging>
 
   <dependencies>
+    <!-- provided: logica y sus dependencias ya van en el EAR (modulo ejb y lib/),
+    asi no se duplican en WEB-INF/lib -->
     <dependency>
       <groupId>uy.carga.tse.logica</groupId>
       <artifactId>logica</artifactId>
+      <type>ejb</type>
+      <scope>provided</scope>
     </dependency>
 
     <!-- JAX-RS, CDI y JSON-B para exponer la API REST -->
