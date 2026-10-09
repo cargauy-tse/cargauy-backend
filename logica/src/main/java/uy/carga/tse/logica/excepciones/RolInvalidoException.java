@@ -1,0 +1,17 @@
+package uy.carga.tse.logica.excepciones;
+
+import java.util.Arrays;
+import uy.carga.tse.entidades.enums.Rol;
+
+/** El rol indicado en el inicio de sesion no existe (HTTP 400). */
+public class RolInvalidoException extends ValidacionNegocioException {
+
+    public RolInvalidoException(String valor) {
+        super(
+            "Rol invalido: " +
+                valor +
+                ". Valores posibles: " +
+                Arrays.toString(Rol.values())
+        );
+    }
+}

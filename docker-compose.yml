@@ -98,10 +98,16 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       MONGO_URI: mongodb://${MONGO_LOGICA_USER}:${MONGO_LOGICA_PASSWORD}@mongodb:27017/${MONGO_INITDB_DATABASE}?authSource=${MONGO_INITDB_DATABASE}
-      # Clave de firma de los JWT del backoffice (minimo 32 caracteres). Si falta,
-      # el despliegue de la logica falla (ver EmisorJwt)
+      # Clave de firma de los JWT de sesion (minimo 32 caracteres). Si falta,
+      # el despliegue de la logica falla (ver ServicioJwt)
       JWT_SECRET: ${JWT_SECRET:-}
-      JWT_EXPIRACION_MINUTOS: ${JWT_EXPIRACION_MINUTOS:-480}
+      # Vigencia en minutos de los JWT segun el rol activo. Si se omite, se usa
+      # el valor por defecto de ServicioJwt (ej. ADMINISTRADOR 30, CHOFER 43200)
+      JWT_EXPIRACION_MINUTOS_ADMINISTRADOR: ${JWT_EXPIRACION_MINUTOS_ADMINISTRADOR:-}
+      JWT_EXPIRACION_MINUTOS_AUTORIDAD: ${JWT_EXPIRACION_MINUTOS_AUTORIDAD:-}
+      JWT_EXPIRACION_MINUTOS_FUNCIONARIO: ${JWT_EXPIRACION_MINUTOS_FUNCIONARIO:-}
+      JWT_EXPIRACION_MINUTOS_ENCARGADO_EMPRESA: ${JWT_EXPIRACION_MINUTOS_ENCARGADO_EMPRESA:-}
+      JWT_EXPIRACION_MINUTOS_CHOFER: ${JWT_EXPIRACION_MINUTOS_CHOFER:-}
     volumes:
       - ./ear/target:/opt/jboss/wildfly/standalone/deployments
 

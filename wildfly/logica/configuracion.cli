@@ -22,4 +22,9 @@ data-source add \
     --valid-connection-checker-class-name=org.jboss.jca.adapters.jdbc.extensions.postgres.PostgreSQLValidConnectionChecker \
     --exception-sorter-class-name=org.jboss.jca.adapters.jdbc.extensions.postgres.PostgreSQLExceptionSorter
 
+# Los usuarios los autentica MecanismoJwt (Jakarta Security) contra la base de
+# la app, no contra un realm de Elytron. Con integrated-jaspi=true Elytron
+# exige que el usuario exista en su dominio y rechaza el login (ELY01177)
+/subsystem=undertow/application-security-domain=other:write-attribute(name=integrated-jaspi, value=false)
+
 stop-embedded-server

@@ -1,5 +1,6 @@
 package uy.carga.tse.servicios.recursos;
 
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
@@ -23,11 +24,10 @@ import uy.carga.tse.datatypes.usuario.CrearUsuarioDto;
 import uy.carga.tse.datatypes.usuario.DetalleUsuarioDto;
 import uy.carga.tse.datatypes.usuario.ModificarUsuarioDto;
 import uy.carga.tse.datatypes.usuario.ResumenUsuarioDto;
-import uy.carga.tse.entidades.Usuario;
-import uy.carga.tse.logica.UsuarioServicio;
-import uy.carga.tse.servicios.mapeo.UsuarioMapper;
+import uy.carga.tse.entidades.enums.Roles;
+import uy.carga.tse.logica.api.UsuarioServicioLocal;
 
-// TODO: restringir por rol (solo ADMINISTRADOR) cuando exista la autenticacion
+@RolesAllowed(Roles.ADMINISTRADOR)
 @Path("/usuarios")
 @RequestScoped
 @Produces(MediaType.APPLICATION_JSON)
@@ -42,7 +42,7 @@ public class UsuarioResource {
     );
 
     @Inject
-    UsuarioServicio usuarioServicio;
+    UsuarioServicioLocal usuarioServicio;
 
     @Context
     UriInfo uriInfo;
@@ -55,31 +55,26 @@ public class UsuarioResource {
             usuarioServicio.listar(
                 params.toPageRequest(),
                 params.toSorts(CAMPOS_ORDENABLES)
-            ),
-            UsuarioMapper::aResumen
+            )
         );
     }
 
     @GET
     @Path("/{id}")
     public DetalleUsuarioDto obtener(@PathParam("id") UUID id) {
-        return UsuarioMapper.aDetalle(usuarioServicio.obtener(id));
+        return usuarioServicio.obtener(id);
     }
 
     @POST
     public Response crear(@Valid CrearUsuarioDto dto) {
-        Usuario creado = usuarioServicio.crearUsuarioInterno(
-            UsuarioMapper.aEntidad(dto),
-            UsuarioMapper.aRol(dto),
-            dto.contrasenia().toCharArray()
-        );
+        DetalleUsuarioDto creado = usuarioServicio.crearUsuarioInterno(dto);
         return Response.created(
             uriInfo
                 .getAbsolutePathBuilder()
-                .path(creado.getId().toString())
+                .path(creado.id().toString())
                 .build()
         )
-            .entity(UsuarioMapper.aDetalle(creado))
+            .entity(creado)
             .build();
     }
 
@@ -89,8 +84,6 @@ public class UsuarioResource {
         @PathParam("id") UUID id,
         @Valid ModificarUsuarioDto dto
     ) {
-        return UsuarioMapper.aDetalle(
-            usuarioServicio.modificarUsuario(id, UsuarioMapper.aEntidad(dto))
-        );
+        return usuarioServicio.modificarUsuario(id, dto);
     }
 }

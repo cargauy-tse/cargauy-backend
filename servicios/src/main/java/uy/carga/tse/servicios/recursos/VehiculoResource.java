@@ -1,5 +1,6 @@
 package uy.carga.tse.servicios.recursos;
 
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
@@ -25,11 +26,10 @@ import uy.carga.tse.datatypes.vehiculo.CrearVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.DetalleVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.ModificarVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.ResumenVehiculoDto;
-import uy.carga.tse.entidades.Vehiculo;
-import uy.carga.tse.logica.VehiculoServicio;
-import uy.carga.tse.servicios.mapeo.VehiculoMapper;
+import uy.carga.tse.entidades.enums.Roles;
+import uy.carga.tse.logica.api.VehiculoServicioLocal;
 
-// TODO: restringir por rol cuando exista la autenticacion
+@RolesAllowed({ Roles.ADMINISTRADOR, Roles.AUTORIDAD })
 @Path("/vehiculos")
 @RequestScoped
 @Produces(MediaType.APPLICATION_JSON)
@@ -45,7 +45,7 @@ public class VehiculoResource {
     );
 
     @Inject
-    VehiculoServicio vehiculoServicio;
+    VehiculoServicioLocal vehiculoServicio;
 
     @Context
     UriInfo uriInfo;
@@ -61,25 +61,22 @@ public class VehiculoResource {
         var pagina = empresaId == null
             ? vehiculoServicio.listar(pageRequest, sorts)
             : vehiculoServicio.listarPorEmpresa(empresaId, pageRequest, sorts);
-        return PaginaDTO.de(pagina, VehiculoMapper::aResumen);
+        return PaginaDTO.de(pagina);
     }
 
     @GET
     @Path("/{id}")
     public DetalleVehiculoDto obtener(@PathParam("id") UUID id) {
-        return VehiculoMapper.aDetalle(vehiculoServicio.obtener(id));
+        return vehiculoServicio.obtener(id);
     }
 
     @POST
     public Response crear(@Valid CrearVehiculoDto dto) {
-        Vehiculo creado = vehiculoServicio.crearVehiculo(
-            VehiculoMapper.aEntidad(dto),
-            dto.empresaId()
-        );
+        DetalleVehiculoDto creado = vehiculoServicio.crearVehiculo(dto);
         return Response.created(
-            uriInfo.getAbsolutePathBuilder().path(creado.getId().toString()).build()
+            uriInfo.getAbsolutePathBuilder().path(creado.id().toString()).build()
         )
-            .entity(VehiculoMapper.aDetalle(creado))
+            .entity(creado)
             .build();
     }
 
@@ -89,9 +86,7 @@ public class VehiculoResource {
         @PathParam("id") UUID id,
         @Valid ModificarVehiculoDto dto
     ) {
-        return VehiculoMapper.aDetalle(
-            vehiculoServicio.modificarVehiculo(id, VehiculoMapper.aEntidad(dto))
-        );
+        return vehiculoServicio.modificarVehiculo(id, dto);
     }
 
     @DELETE

@@ -1,4 +1,4 @@
-package uy.carga.tse.servicios.mapeo;
+package uy.carga.tse.logica.mapeo;
 
 import uy.carga.tse.datatypes.vehiculo.CrearVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.DetalleVehiculoDto;

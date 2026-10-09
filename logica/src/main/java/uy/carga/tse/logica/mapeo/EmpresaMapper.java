@@ -1,6 +1,5 @@
-package uy.carga.tse.servicios.mapeo;
+package uy.carga.tse.logica.mapeo;
 
-import jakarta.ws.rs.BadRequestException;
 import java.util.Arrays;
 import uy.carga.tse.datatypes.empresa.CrearEmpresaDto;
 import uy.carga.tse.datatypes.empresa.DetalleEmpresaDto;
@@ -8,6 +7,7 @@ import uy.carga.tse.datatypes.empresa.ModificarEmpresaDto;
 import uy.carga.tse.datatypes.empresa.ResumenEmpresaDto;
 import uy.carga.tse.entidades.Empresa;
 import uy.carga.tse.entidades.enums.Rubro;
+import uy.carga.tse.logica.excepciones.ValidacionNegocioException;
 
 public final class EmpresaMapper {
 
@@ -73,7 +73,7 @@ public final class EmpresaMapper {
         try {
             return Rubro.valueOf(valor.trim().toUpperCase());
         } catch (IllegalArgumentException e) {
-            throw new BadRequestException(
+            throw new ValidacionNegocioException(
                 "Rubro invalido: " +
                     valor +
                     ". Valores posibles: " +
