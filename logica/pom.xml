@@ -25,7 +25,7 @@
       <artifactId>jakarta.jakartaee-api</artifactId>
     </dependency>
 
-    <!-- Hibernate: respaldo de los repositorios de Jakarta Data y traduccion de violaciones de constraints (unique, FK) a excepciones de negocio -->
+    <!-- Hibernate: respaldo de los repositorios de Jakarta Data -->
     <dependency>
       <groupId>org.hibernate.orm</groupId>
       <artifactId>hibernate-core</artifactId>

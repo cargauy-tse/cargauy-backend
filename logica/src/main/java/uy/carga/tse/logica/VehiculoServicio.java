@@ -41,7 +41,7 @@ public class VehiculoServicio implements VehiculoServicioLocal {
         vehiculo.setMatricula(normalizar(vehiculo.getMatricula()));
         vehiculo.setEmpresa(empresa);
         return VehiculoMapper.aDetalle(
-            Persistencia.escribiendo(() -> vehiculoRepositorio.insert(vehiculo))
+            vehiculoRepositorio.insert(vehiculo)
         );
     }
 
@@ -58,14 +58,14 @@ public class VehiculoServicio implements VehiculoServicioLocal {
         vehiculo.setPeso(datos.getPeso());
         vehiculo.setCapacidad(datos.getCapacidad());
         return VehiculoMapper.aDetalle(
-            Persistencia.escribiendo(() -> vehiculoRepositorio.update(vehiculo))
+            vehiculoRepositorio.update(vehiculo)
         );
     }
 
     @Override
     public void eliminarVehiculo(UUID id) {
         Vehiculo vehiculo = buscar(id);
-        Persistencia.escribiendo(() -> vehiculoRepositorio.delete(vehiculo));
+        vehiculoRepositorio.delete(vehiculo);
     }
 
     @Override

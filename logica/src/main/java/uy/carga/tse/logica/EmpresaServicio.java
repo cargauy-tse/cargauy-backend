@@ -27,7 +27,7 @@ public class EmpresaServicio implements EmpresaServicioLocal {
     public DetalleEmpresaDto crearEmpresa(CrearEmpresaDto dto) {
         Empresa empresa = EmpresaMapper.aEntidad(dto);
         return EmpresaMapper.aDetalle(
-            Persistencia.escribiendo(() -> empresaRepositorio.insert(empresa))
+            empresaRepositorio.insert(empresa)
         );
     }
 
@@ -44,14 +44,14 @@ public class EmpresaServicio implements EmpresaServicioLocal {
         empresa.setDireccion(datos.getDireccion());
         empresa.setRubro(datos.getRubro());
         return EmpresaMapper.aDetalle(
-            Persistencia.escribiendo(() -> empresaRepositorio.update(empresa))
+            empresaRepositorio.update(empresa)
         );
     }
 
     @Override
     public void eliminarEmpresa(UUID id) {
         Empresa empresa = buscar(id);
-        Persistencia.escribiendo(() -> empresaRepositorio.delete(empresa));
+        empresaRepositorio.delete(empresa);
     }
 
     @Override
