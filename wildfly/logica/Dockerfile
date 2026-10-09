@@ -14,11 +14,11 @@ ARG POSTGRES_DRIVER_VERSION=42.7.13
 
 ADD --chown=jboss:jboss https://repo1.maven.org/maven2/org/postgresql/postgresql/${POSTGRES_DRIVER_VERSION}/postgresql-${POSTGRES_DRIVER_VERSION}.jar /tmp/postgresql.jar
 
-COPY --chown=jboss:jboss wildfly/logica/datasource.cli /tmp/datasource.cli
+COPY --chown=jboss:jboss wildfly/logica/configuracion.cli /tmp/configuracion.cli
 
 RUN /opt/jboss/wildfly/bin/jboss-cli.sh --command="module add --name=org.postgresql --resources=/tmp/postgresql.jar --dependencies=java.sql,jakarta.transaction.api" \
-    && /opt/jboss/wildfly/bin/jboss-cli.sh --file=/tmp/datasource.cli \
-    && rm -rf /tmp/postgresql.jar /tmp/datasource.cli /opt/jboss/wildfly/standalone/configuration/standalone_xml_history
+    && /opt/jboss/wildfly/bin/jboss-cli.sh --file=/tmp/configuracion.cli \
+    && rm -rf /tmp/postgresql.jar /tmp/configuracion.cli /opt/jboss/wildfly/standalone/configuration/standalone_xml_history
 
 EXPOSE 8080
 

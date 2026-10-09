@@ -10,7 +10,7 @@
  * {@code DetalleUsuarioDto}.</li>
  * </ul>
  *
- * Los session beans (modulo logica) reciben y devuelven entidades; los
- * resources (modulo servicios) reciben y devuelven DTOs y hacen la conversion.
+ * Los session beans (modulo logica) reciben y devuelven DTOs: las entidades
+ * no salen de la capa logica (las manejan los repositorios y los beans).
  */
 package uy.carga.tse.datatypes;

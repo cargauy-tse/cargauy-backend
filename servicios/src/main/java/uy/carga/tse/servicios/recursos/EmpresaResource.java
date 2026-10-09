@@ -1,5 +1,6 @@
 package uy.carga.tse.servicios.recursos;
 
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
@@ -24,11 +25,10 @@ import uy.carga.tse.datatypes.empresa.ModificarEmpresaDto;
 import uy.carga.tse.datatypes.empresa.ResumenEmpresaDto;
 import uy.carga.tse.datatypes.paginacion.PaginaDTO;
 import uy.carga.tse.datatypes.paginacion.PaginacionParams;
-import uy.carga.tse.entidades.Empresa;
-import uy.carga.tse.logica.EmpresaServicio;
-import uy.carga.tse.servicios.mapeo.EmpresaMapper;
+import uy.carga.tse.entidades.enums.Roles;
+import uy.carga.tse.logica.api.EmpresaServicioLocal;
 
-// TODO: restringir por rol cuando exista la autenticacion
+@RolesAllowed({ Roles.ADMINISTRADOR, Roles.AUTORIDAD })
 @Path("/empresas")
 @RequestScoped
 @Produces(MediaType.APPLICATION_JSON)
@@ -43,7 +43,7 @@ public class EmpresaResource {
     );
 
     @Inject
-    EmpresaServicio empresaServicio;
+    EmpresaServicioLocal empresaServicio;
 
     @Context
     UriInfo uriInfo;
@@ -56,29 +56,26 @@ public class EmpresaResource {
             empresaServicio.listar(
                 params.toPageRequest(),
                 params.toSorts(CAMPOS_ORDENABLES)
-            ),
-            EmpresaMapper::aResumen
+            )
         );
     }
 
     @GET
     @Path("/{id}")
     public DetalleEmpresaDto obtener(@PathParam("id") UUID id) {
-        return EmpresaMapper.aDetalle(empresaServicio.obtener(id));
+        return empresaServicio.obtener(id);
     }
 
     @POST
     public Response crear(@Valid CrearEmpresaDto dto) {
-        Empresa creada = empresaServicio.crearEmpresa(
-            EmpresaMapper.aEntidad(dto)
-        );
+        DetalleEmpresaDto creada = empresaServicio.crearEmpresa(dto);
         return Response.created(
             uriInfo
                 .getAbsolutePathBuilder()
-                .path(creada.getId().toString())
+                .path(creada.id().toString())
                 .build()
         )
-            .entity(EmpresaMapper.aDetalle(creada))
+            .entity(creada)
             .build();
     }
 
@@ -88,9 +85,7 @@ public class EmpresaResource {
         @PathParam("id") UUID id,
         @Valid ModificarEmpresaDto dto
     ) {
-        return EmpresaMapper.aDetalle(
-            empresaServicio.modificarEmpresa(id, EmpresaMapper.aEntidad(dto))
-        );
+        return empresaServicio.modificarEmpresa(id, dto);
     }
 
     @DELETE

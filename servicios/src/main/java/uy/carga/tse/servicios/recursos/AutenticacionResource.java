@@ -10,8 +10,7 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import uy.carga.tse.datatypes.usuario.DetalleSesionDto;
 import uy.carga.tse.datatypes.usuario.IniciarSesionDto;
-import uy.carga.tse.logica.AutenticacionServicio;
-import uy.carga.tse.servicios.mapeo.UsuarioMapper;
+import uy.carga.tse.logica.api.AutenticacionServicioLocal;
 
 @Path("/auth")
 @RequestScoped
@@ -20,16 +19,11 @@ import uy.carga.tse.servicios.mapeo.UsuarioMapper;
 public class AutenticacionResource {
 
     @Inject
-    AutenticacionServicio autenticacionServicio;
+    AutenticacionServicioLocal autenticacionServicio;
 
     @POST
     @Path("/login")
     public DetalleSesionDto iniciarSesion(@Valid IniciarSesionDto dto) {
-        return UsuarioMapper.aDetalle(
-            autenticacionServicio.iniciarSesion(
-                dto.ci().trim(),
-                dto.contrasenia().toCharArray()
-            )
-        );
+        return autenticacionServicio.iniciarSesion(dto);
     }
 }

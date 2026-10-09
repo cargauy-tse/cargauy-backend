@@ -19,13 +19,13 @@
       <artifactId>entidades</artifactId>
     </dependency>
 
-    <!-- CDI y EntityManager para los DAOs -->
+    <!-- CDI, EJB y Jakarta Data (repositorios) -->
     <dependency>
       <groupId>jakarta.platform</groupId>
       <artifactId>jakarta.jakartaee-api</artifactId>
     </dependency>
 
-    <!-- Hibernate: para traducir violaciones de constraints (unique, FK) a excepciones de negocio -->
+    <!-- Hibernate: respaldo de los repositorios de Jakarta Data y traduccion de violaciones de constraints (unique, FK) a excepciones de negocio -->
     <dependency>
       <groupId>org.hibernate.orm</groupId>
       <artifactId>hibernate-core</artifactId>

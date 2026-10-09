@@ -1,6 +1,5 @@
-package uy.carga.tse.servicios.mapeo;
+package uy.carga.tse.logica.mapeo;
 
-import jakarta.ws.rs.BadRequestException;
 import java.util.Arrays;
 import uy.carga.tse.datatypes.usuario.CrearUsuarioDto;
 import uy.carga.tse.datatypes.usuario.DetalleSesionDto;
@@ -9,7 +8,8 @@ import uy.carga.tse.datatypes.usuario.ModificarUsuarioDto;
 import uy.carga.tse.datatypes.usuario.ResumenUsuarioDto;
 import uy.carga.tse.entidades.Usuario;
 import uy.carga.tse.entidades.enums.RolInterno;
-import uy.carga.tse.logica.seguridad.SesionInterna;
+import uy.carga.tse.logica.excepciones.ValidacionNegocioException;
+import uy.carga.tse.logica.seguridad.Sesion;
 
 public final class UsuarioMapper {
 
@@ -39,7 +39,7 @@ public final class UsuarioMapper {
         try {
             return RolInterno.valueOf(dto.rol().trim().toUpperCase());
         } catch (IllegalArgumentException e) {
-            throw new BadRequestException(
+            throw new ValidacionNegocioException(
                 "Rol invalido: " +
                     dto.rol() +
                     ". Valores posibles: " +
@@ -68,8 +68,13 @@ public final class UsuarioMapper {
         );
     }
 
-    public static DetalleSesionDto aDetalle(SesionInterna s) {
-        return new DetalleSesionDto(s.token(), "Bearer", s.expiraEn());
+    public static DetalleSesionDto aDetalle(Sesion s) {
+        return new DetalleSesionDto(
+            s.token(),
+            "Bearer",
+            s.expiraEn(),
+            s.rol().name()
+        );
     }
 
     private static Usuario armar(
