@@ -46,3 +46,6 @@ Thumbs.db
 
 # Claude Code
 CLAUDE.md
+
+# Archivos subidos en desarrollo (montados en wildfly-logica, ver docker-compose.yml)
+/archivos/

@@ -108,8 +108,12 @@ services:
       JWT_EXPIRACION_MINUTOS_FUNCIONARIO: ${JWT_EXPIRACION_MINUTOS_FUNCIONARIO:-}
       JWT_EXPIRACION_MINUTOS_ENCARGADO_EMPRESA: ${JWT_EXPIRACION_MINUTOS_ENCARGADO_EMPRESA:-}
       JWT_EXPIRACION_MINUTOS_CHOFER: ${JWT_EXPIRACION_MINUTOS_CHOFER:-}
+      # Directorio donde se guarda el contenido de los archivos (ver AlmacenamientoDisco)
+      ARCHIVOS_DIRECTORIO: ${ARCHIVOS_DIRECTORIO:-/var/lib/cargauy/archivos}
     volumes:
       - ./ear/target:/opt/jboss/wildfly/standalone/deployments
+      # En desarrollo los archivos quedan en ./archivos para poder inspeccionarlos
+      - ./archivos:${ARCHIVOS_DIRECTORIO:-/var/lib/cargauy/archivos}
 
   # WildFly de ingesta: consume eventos de tracking de Kafka y los guarda en Mongo
   wildfly-ingesta:

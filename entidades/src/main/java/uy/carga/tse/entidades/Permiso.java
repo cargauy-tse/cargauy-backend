@@ -4,7 +4,6 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
-import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -17,11 +16,10 @@ import lombok.Setter;
 @NoArgsConstructor
 public class Permiso extends EntidadBase {
 
+  /** Nombre de la relacion con su archivo en ServicioArchivos (uno solo). */
+  public static final String ADJUNTO_ARCHIVO = "archivo";
+
   @ManyToOne(fetch = FetchType.LAZY, optional = false)
   @JoinColumn(name = "empresa_id", nullable = false)
   private Empresa empresa;
-
-  @OneToOne(fetch = FetchType.LAZY, optional = false)
-  @JoinColumn(name = "archivo_id", nullable = false, unique = true)
-  private Archivo archivo;
 }

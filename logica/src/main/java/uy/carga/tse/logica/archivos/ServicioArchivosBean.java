@@ -1,0 +1,237 @@
+package uy.carga.tse.logica.archivos;
+
+import jakarta.annotation.Resource;
+import jakarta.ejb.Stateless;
+import jakarta.inject.Inject;
+import jakarta.transaction.Status;
+import jakarta.transaction.Synchronization;
+import jakarta.transaction.TransactionSynchronizationRegistry;
+import java.io.InputStream;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Consumer;
+import org.hibernate.Hibernate;
+import uy.carga.tse.entidades.Archivo;
+import uy.carga.tse.entidades.ArchivoAdjunto;
+import uy.carga.tse.entidades.EntidadBase;
+import uy.carga.tse.logica.excepciones.RecursoNoEncontradoException;
+import uy.carga.tse.logica.excepciones.ValidacionNegocioException;
+import uy.carga.tse.logica.repositorios.ArchivoAdjuntoRepositorio;
+import uy.carga.tse.logica.repositorios.ArchivoRepositorio;
+
+/**
+ * Los cambios en disco se coordinan con la transaccion: un archivo guardado se
+ * borra si la transaccion hace rollback, y uno eliminado se borra del disco
+ * solo cuando la transaccion se confirma.
+ */
+@Stateless
+public class ServicioArchivosBean implements ServicioArchivos {
+
+    static final String TIPO_MIME_POR_DEFECTO = "application/octet-stream";
+    static final String NOMBRE_POR_DEFECTO = "archivo";
+    static final int LARGO_MAXIMO_NOMBRE = 255;
+
+    @Inject
+    ArchivoRepositorio archivoRepositorio;
+
+    @Inject
+    ArchivoAdjuntoRepositorio adjuntoRepositorio;
+
+    @Inject
+    AlmacenamientoDisco almacenamiento;
+
+    @Resource
+    TransactionSynchronizationRegistry transacciones;
+
+    @Override
+    public Archivo adjuntar(
+        EntidadBase entidad,
+        String nombre,
+        ArchivoSubido subido
+    ) {
+        String tipoEntidad = tipoDe(entidad);
+        validarRelacion(nombre);
+        if (subido == null || subido.contenido() == null) {
+            throw new ValidacionNegocioException("Falta el contenido del archivo");
+        }
+
+        String clave = almacenamiento.generarClave();
+        Path ruta = almacenamiento.ruta(clave);
+        alTerminar(confirmada -> {
+            if (!confirmada) {
+                AlmacenamientoDisco.borrar(ruta);
+            }
+        });
+        long tamano = almacenamiento.guardar(clave, subido.contenido());
+
+        Archivo archivo = new Archivo();
+        archivo.setClave(clave);
+        archivo.setNombre(nombreArchivo(subido.nombre()));
+        archivo.setTipoMime(tipoMime(subido.tipoMime()));
+        archivo.setTamano(tamano);
+        archivoRepositorio.insert(archivo);
+
+        ArchivoAdjunto adjunto = new ArchivoAdjunto();
+        adjunto.setTipoEntidad(tipoEntidad);
+        adjunto.setEntidadId(entidad.getId());
+        adjunto.setNombre(nombre);
+        adjunto.setArchivo(archivo);
+        adjunto.setCreado(Instant.now());
+        adjuntoRepositorio.insert(adjunto);
+
+        return archivo;
+    }
+
+    @Override
+    public Archivo reemplazar(
+        EntidadBase entidad,
+        String nombre,
+        ArchivoSubido subido
+    ) {
+        validarRelacion(nombre);
+        eliminarAdjuntos(
+            adjuntoRepositorio.deRelacion(tipoDe(entidad), entidad.getId(), nombre)
+        );
+        return adjuntar(entidad, nombre, subido);
+    }
+
+    @Override
+    public List<Archivo> listar(EntidadBase entidad, String nombre) {
+        validarRelacion(nombre);
+        return adjuntoRepositorio.archivos(tipoDe(entidad), entidad.getId(), nombre);
+    }
+
+    @Override
+    public Optional<Archivo> obtener(EntidadBase entidad, String nombre) {
+        return listar(entidad, nombre).stream().findFirst();
+    }
+
+    @Override
+    public InputStream abrir(Archivo archivo) {
+        return almacenamiento.abrir(archivo.getClave());
+    }
+
+    @Override
+    public void quitar(EntidadBase entidad, String nombre, UUID archivoId) {
+        ArchivoAdjunto adjunto = buscarVinculo(entidad, nombre, archivoId);
+        adjuntoRepositorio.delete(adjunto);
+    }
+
+    @Override
+    public void eliminar(EntidadBase entidad, String nombre, UUID archivoId) {
+        eliminarAdjuntos(List.of(buscarVinculo(entidad, nombre, archivoId)));
+    }
+
+    @Override
+    public void eliminarTodos(EntidadBase entidad) {
+        eliminarAdjuntos(
+            adjuntoRepositorio.deEntidad(tipoDe(entidad), entidad.getId())
+        );
+    }
+
+    /**
+     * Borra los adjuntos y luego los archivos que quedaron sin ningun adjunto.
+     */
+    private void eliminarAdjuntos(List<ArchivoAdjunto> adjuntos) {
+        if (adjuntos.isEmpty()) {
+            return;
+        }
+        // getId() de un proxy lazy no lo inicializa
+        Set<UUID> archivoIds = new LinkedHashSet<>();
+        adjuntos.forEach(a -> archivoIds.add(a.getArchivo().getId()));
+        adjuntoRepositorio.deleteAll(adjuntos);
+
+        for (UUID archivoId : archivoIds) {
+            if (adjuntoRepositorio.referencias(archivoId) > 0) {
+                continue;
+            }
+            archivoRepositorio.findById(archivoId).ifPresent(archivo -> {
+                Path ruta = almacenamiento.ruta(archivo.getClave());
+                archivoRepositorio.delete(archivo);
+                alTerminar(confirmada -> {
+                    if (confirmada) {
+                        AlmacenamientoDisco.borrar(ruta);
+                    }
+                });
+            });
+        }
+    }
+
+    private ArchivoAdjunto buscarVinculo(
+        EntidadBase entidad,
+        String nombre,
+        UUID archivoId
+    ) {
+        validarRelacion(nombre);
+        return adjuntoRepositorio
+            .vinculo(tipoDe(entidad), entidad.getId(), nombre, archivoId)
+            .orElseThrow(() ->
+                new RecursoNoEncontradoException(
+                    "Archivo " + archivoId + " no adjunto a " + entidad +
+                        " en '" + nombre + "'"
+                )
+            );
+    }
+
+    /** Ejecuta la accion al terminar la transaccion actual, con su resultado. */
+    private void alTerminar(Consumer<Boolean> accion) {
+        transacciones.registerInterposedSynchronization(
+            new Synchronization() {
+                @Override
+                public void beforeCompletion() {}
+
+                @Override
+                public void afterCompletion(int estado) {
+                    accion.accept(estado == Status.STATUS_COMMITTED);
+                }
+            }
+        );
+    }
+
+    /** Nombre simple de la clase real de la entidad (sin el proxy de Hibernate). */
+    static String tipoDe(EntidadBase entidad) {
+        if (entidad == null || entidad.getId() == null) {
+            throw new ValidacionNegocioException(
+                "La entidad tiene que estar persistida para adjuntarle archivos"
+            );
+        }
+        return Hibernate.getClass(entidad).getSimpleName();
+    }
+
+    private static void validarRelacion(String nombre) {
+        if (nombre == null || nombre.isBlank()) {
+            throw new ValidacionNegocioException(
+                "Falta el nombre de la relacion del archivo"
+            );
+        }
+    }
+
+    /** Se queda solo con el nombre (sin directorios) que manda el cliente. */
+    static String nombreArchivo(String original) {
+        if (original == null) {
+            return NOMBRE_POR_DEFECTO;
+        }
+        String nombre = original.replace('\\', '/');
+        nombre = nombre.substring(nombre.lastIndexOf('/') + 1).strip();
+        if (nombre.isEmpty()) {
+            return NOMBRE_POR_DEFECTO;
+        }
+        // Si no entra en la columna se recorta el principio, para conservar la extension
+        return nombre.length() > LARGO_MAXIMO_NOMBRE
+            ? nombre.substring(nombre.length() - LARGO_MAXIMO_NOMBRE)
+            : nombre;
+    }
+
+    static String tipoMime(String tipoMime) {
+        if (tipoMime == null || tipoMime.isBlank()) {
+            return TIPO_MIME_POR_DEFECTO;
+        }
+        return tipoMime.strip().toLowerCase(Locale.ROOT);
+    }
+}

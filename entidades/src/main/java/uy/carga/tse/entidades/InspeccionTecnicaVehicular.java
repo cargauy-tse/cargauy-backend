@@ -20,14 +20,13 @@ import lombok.Setter;
 @NoArgsConstructor
 public class InspeccionTecnicaVehicular extends EntidadBase {
 
+  /** Nombre de la relacion con su archivo en ServicioArchivos (uno solo). */
+  public static final String ADJUNTO_ARCHIVO = "archivo";
+
   @Column(name = "fecha_vencimiento", nullable = false)
   private LocalDate fechaVencimiento;
 
   @OneToOne(fetch = FetchType.LAZY, optional = false)
   @JoinColumn(name = "vehiculo_id", nullable = false, unique = true)
   private Vehiculo vehiculo;
-
-  @OneToOne(fetch = FetchType.LAZY, optional = false)
-  @JoinColumn(name = "archivo_id", nullable = false, unique = true)
-  private Archivo archivo;
 }

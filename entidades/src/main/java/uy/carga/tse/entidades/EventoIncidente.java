@@ -1,12 +1,8 @@
 package uy.carga.tse.entidades;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.DiscriminatorValue;
 import jakarta.persistence.Entity;
-import jakarta.persistence.OneToMany;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -18,9 +14,9 @@ import lombok.Setter;
 @NoArgsConstructor
 public class EventoIncidente extends EventoViaje {
 
+  /** Nombre de la relacion con sus archivos en ServicioArchivos (varios). */
+  public static final String ADJUNTO_ARCHIVOS = "archivos";
+
   @Column(columnDefinition = "text")
   private String descripcion;
-
-  @OneToMany(mappedBy = "evento")
-  private List<Archivo> archivos = new ArrayList<>();
 }
