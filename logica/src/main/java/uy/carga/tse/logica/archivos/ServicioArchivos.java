@@ -16,8 +16,11 @@ import uy.carga.tse.entidades.EntidadBase;
 @Local
 public interface ServicioArchivos {
 
-    /** Archivo recibido (ej. una parte de un multipart). */
-    record ArchivoSubido(String nombre, String tipoMime, InputStream contenido) {}
+    /**
+     * Archivo recibido (ej. una parte de un multipart). El tipo MIME no se
+     * recibe: se detecta a partir del contenido.
+     */
+    record ArchivoSubido(String nombre, InputStream contenido) {}
 
     /** Guarda el archivo y lo agrega a la relacion {@code nombre} de la entidad. */
     Archivo adjuntar(EntidadBase entidad, String nombre, ArchivoSubido archivo);

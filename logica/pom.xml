@@ -43,6 +43,12 @@
       <artifactId>mongodb-driver-sync</artifactId>
     </dependency>
 
+    <!-- Tika: deteccion del tipo MIME por el contenido de los archivos -->
+    <dependency>
+      <groupId>org.apache.tika</groupId>
+      <artifactId>tika-core</artifactId>
+    </dependency>
+
     <!-- JWT -->
     <dependency>
       <groupId>io.jsonwebtoken</groupId>

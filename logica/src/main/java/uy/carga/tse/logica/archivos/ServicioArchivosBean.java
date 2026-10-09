@@ -6,17 +6,21 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Status;
 import jakarta.transaction.Synchronization;
 import jakarta.transaction.TransactionSynchronizationRegistry;
+import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import org.apache.tika.Tika;
 import org.hibernate.Hibernate;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import uy.carga.tse.entidades.Archivo;
 import uy.carga.tse.entidades.ArchivoAdjunto;
 import uy.carga.tse.entidades.EntidadBase;
@@ -37,6 +41,11 @@ public class ServicioArchivosBean implements ServicioArchivos {
     static final String NOMBRE_POR_DEFECTO = "archivo";
     static final int LARGO_MAXIMO_NOMBRE = 255;
 
+    // Tika es thread-safe para detect()
+    private static final Tika TIKA = new Tika();
+    private static final Logger log = LoggerFactory.getLogger(
+            ServicioArchivosBean.class);
+
     @Inject
     ArchivoRepositorio archivoRepositorio;
 
@@ -51,10 +60,9 @@ public class ServicioArchivosBean implements ServicioArchivos {
 
     @Override
     public Archivo adjuntar(
-        EntidadBase entidad,
-        String nombre,
-        ArchivoSubido subido
-    ) {
+            EntidadBase entidad,
+            String nombre,
+            ArchivoSubido subido) {
         String tipoEntidad = tipoDe(entidad);
         validarRelacion(nombre);
         if (subido == null || subido.contenido() == null) {
@@ -63,17 +71,18 @@ public class ServicioArchivosBean implements ServicioArchivos {
 
         String clave = almacenamiento.generarClave();
         Path ruta = almacenamiento.ruta(clave);
-        alTerminar(confirmada -> {
+        alTerminarTransaccion(confirmada -> {
             if (!confirmada) {
                 AlmacenamientoDisco.borrar(ruta);
             }
         });
         long tamano = almacenamiento.guardar(clave, subido.contenido());
+        String nombreArchivo = nombreArchivo(subido.nombre());
 
         Archivo archivo = new Archivo();
         archivo.setClave(clave);
-        archivo.setNombre(nombreArchivo(subido.nombre()));
-        archivo.setTipoMime(tipoMime(subido.tipoMime()));
+        archivo.setNombre(nombreArchivo);
+        archivo.setTipoMime(tipoMime(ruta, nombreArchivo));
         archivo.setTamano(tamano);
         archivoRepositorio.insert(archivo);
 
@@ -90,14 +99,12 @@ public class ServicioArchivosBean implements ServicioArchivos {
 
     @Override
     public Archivo reemplazar(
-        EntidadBase entidad,
-        String nombre,
-        ArchivoSubido subido
-    ) {
+            EntidadBase entidad,
+            String nombre,
+            ArchivoSubido subido) {
         validarRelacion(nombre);
         eliminarAdjuntos(
-            adjuntoRepositorio.deRelacion(tipoDe(entidad), entidad.getId(), nombre)
-        );
+                adjuntoRepositorio.deRelacion(tipoDe(entidad), entidad.getId(), nombre));
         return adjuntar(entidad, nombre, subido);
     }
 
@@ -131,8 +138,7 @@ public class ServicioArchivosBean implements ServicioArchivos {
     @Override
     public void eliminarTodos(EntidadBase entidad) {
         eliminarAdjuntos(
-            adjuntoRepositorio.deEntidad(tipoDe(entidad), entidad.getId())
-        );
+                adjuntoRepositorio.deEntidad(tipoDe(entidad), entidad.getId()));
     }
 
     /**
@@ -154,7 +160,7 @@ public class ServicioArchivosBean implements ServicioArchivos {
             archivoRepositorio.findById(archivoId).ifPresent(archivo -> {
                 Path ruta = almacenamiento.ruta(archivo.getClave());
                 archivoRepositorio.delete(archivo);
-                alTerminar(confirmada -> {
+                alTerminarTransaccion(confirmada -> {
                     if (confirmada) {
                         AlmacenamientoDisco.borrar(ruta);
                     }
@@ -164,42 +170,37 @@ public class ServicioArchivosBean implements ServicioArchivos {
     }
 
     private ArchivoAdjunto buscarVinculo(
-        EntidadBase entidad,
-        String nombre,
-        UUID archivoId
-    ) {
+            EntidadBase entidad,
+            String nombre,
+            UUID archivoId) {
         validarRelacion(nombre);
         return adjuntoRepositorio
-            .vinculo(tipoDe(entidad), entidad.getId(), nombre, archivoId)
-            .orElseThrow(() ->
-                new RecursoNoEncontradoException(
-                    "Archivo " + archivoId + " no adjunto a " + entidad +
-                        " en '" + nombre + "'"
-                )
-            );
+                .vinculo(tipoDe(entidad), entidad.getId(), nombre, archivoId)
+                .orElseThrow(() -> new RecursoNoEncontradoException(
+                        "Archivo " + archivoId + " no adjunto a " + entidad +
+                                " en '" + nombre + "'"));
     }
 
     /** Ejecuta la accion al terminar la transaccion actual, con su resultado. */
-    private void alTerminar(Consumer<Boolean> accion) {
+    private void alTerminarTransaccion(Consumer<Boolean> accion) {
         transacciones.registerInterposedSynchronization(
-            new Synchronization() {
-                @Override
-                public void beforeCompletion() {}
+                new Synchronization() {
+                    @Override
+                    public void beforeCompletion() {
+                    }
 
-                @Override
-                public void afterCompletion(int estado) {
-                    accion.accept(estado == Status.STATUS_COMMITTED);
-                }
-            }
-        );
+                    @Override
+                    public void afterCompletion(int estado) {
+                        accion.accept(estado == Status.STATUS_COMMITTED);
+                    }
+                });
     }
 
     /** Nombre simple de la clase real de la entidad (sin el proxy de Hibernate). */
     static String tipoDe(EntidadBase entidad) {
         if (entidad == null || entidad.getId() == null) {
             throw new ValidacionNegocioException(
-                "La entidad tiene que estar persistida para adjuntarle archivos"
-            );
+                    "La entidad tiene que estar persistida para adjuntarle archivos");
         }
         return Hibernate.getClass(entidad).getSimpleName();
     }
@@ -207,8 +208,7 @@ public class ServicioArchivosBean implements ServicioArchivos {
     private static void validarRelacion(String nombre) {
         if (nombre == null || nombre.isBlank()) {
             throw new ValidacionNegocioException(
-                "Falta el nombre de la relacion del archivo"
-            );
+                    "Falta el nombre de la relacion del archivo");
         }
     }
 
@@ -222,16 +222,24 @@ public class ServicioArchivosBean implements ServicioArchivos {
         if (nombre.isEmpty()) {
             return NOMBRE_POR_DEFECTO;
         }
-        // Si no entra en la columna se recorta el principio, para conservar la extension
+        // Si no entra en la columna se recorta el principio, para conservar la
+        // extension
         return nombre.length() > LARGO_MAXIMO_NOMBRE
-            ? nombre.substring(nombre.length() - LARGO_MAXIMO_NOMBRE)
-            : nombre;
+                ? nombre.substring(nombre.length() - LARGO_MAXIMO_NOMBRE)
+                : nombre;
     }
 
-    static String tipoMime(String tipoMime) {
-        if (tipoMime == null || tipoMime.isBlank()) {
+    /**
+     * Detecta el tipo MIME por los primeros bytes del archivo ya guardado. El
+     * nombre solo desempata entre tipos con la misma firma (ej. un .docx es un
+     * zip) o cuando el contenido no tiene firma (ej. .csv, .json).
+     */
+    static String tipoMime(Path ruta, String nombre) {
+        try (InputStream contenido = Files.newInputStream(ruta)) {
+            return TIKA.detect(contenido, nombre);
+        } catch (IOException e) {
+            log.warn("No se pudo detectar el tipo MIME de {}", ruta, e);
             return TIPO_MIME_POR_DEFECTO;
         }
-        return tipoMime.strip().toLowerCase(Locale.ROOT);
     }
 }
