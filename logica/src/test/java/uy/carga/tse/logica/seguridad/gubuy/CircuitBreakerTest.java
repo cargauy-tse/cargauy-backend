@@ -1,24 +1,14 @@
 package uy.carga.tse.logica.seguridad.gubuy;
 
 import org.junit.jupiter.api.Test;
+import uy.carga.tse.logica.testsupport.MutableClock;
 
-import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneId;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static uy.carga.tse.logica.seguridad.gubuy.TestSupport.NOW;
 
 class CircuitBreakerTest {
-
-    /** Reloj que se puede adelantar a mano. */
-    static class MutableClock extends Clock {
-        Instant now = Instant.parse("2026-10-08T12:00:00Z");
-
-        @Override public ZoneId getZone() { return ZoneId.of("UTC"); }
-        @Override public Clock withZone(ZoneId zone) { return this; }
-        @Override public Instant instant() { return now; }
-    }
 
     private static String fail() {
         throw new GubUyUnavailableException("caido");
@@ -26,7 +16,7 @@ class CircuitBreakerTest {
 
     @Test
     void seAbreTrasLasFallasConsecutivasYFallaRapidoSinLlamar() {
-        var clock = new MutableClock();
+        var clock = new MutableClock(NOW);
         var cb = new CircuitBreaker(3, Duration.ofSeconds(30), clock);
         for (int i = 0; i < 3; i++) {
             assertThrows(GubUyUnavailableException.class, () -> cb.execute(CircuitBreakerTest::fail));
@@ -40,10 +30,10 @@ class CircuitBreakerTest {
 
     @Test
     void pasaAHalfOpenYSeCierraSiLaPruebaTieneExito() {
-        var clock = new MutableClock();
+        var clock = new MutableClock(NOW);
         var cb = new CircuitBreaker(1, Duration.ofSeconds(30), clock);
         assertThrows(GubUyUnavailableException.class, () -> cb.execute(CircuitBreakerTest::fail));
-        clock.now = clock.now.plusSeconds(31);
+        clock.advance(Duration.ofSeconds(31));
 
         assertEquals("ok", cb.execute(() -> "ok"));
         assertEquals(CircuitBreaker.State.CLOSED, cb.state());
@@ -51,10 +41,10 @@ class CircuitBreakerTest {
 
     @Test
     void siLaPruebaFallaVuelveAAbrirse() {
-        var clock = new MutableClock();
+        var clock = new MutableClock(NOW);
         var cb = new CircuitBreaker(1, Duration.ofSeconds(30), clock);
         assertThrows(GubUyUnavailableException.class, () -> cb.execute(CircuitBreakerTest::fail));
-        clock.now = clock.now.plusSeconds(31);
+        clock.advance(Duration.ofSeconds(31));
 
         assertThrows(GubUyUnavailableException.class, () -> cb.execute(CircuitBreakerTest::fail));
         assertEquals(CircuitBreaker.State.OPEN, cb.state());
@@ -62,7 +52,7 @@ class CircuitBreakerTest {
 
     @Test
     void unRechazoDeAutenticacionNoCuentaComoFalla() {
-        var cb = new CircuitBreaker(2, Duration.ofSeconds(30), new MutableClock());
+        var cb = new CircuitBreaker(2, Duration.ofSeconds(30), new MutableClock(NOW));
         for (int i = 0; i < 5; i++) {
             assertThrows(GubUyAuthException.class, () -> cb.execute(() -> {
                 throw new GubUyAuthException("invalid_grant", "x");
@@ -73,7 +63,7 @@ class CircuitBreakerTest {
 
     @Test
     void unExitoReiniciaElContadorDeFallas() {
-        var cb = new CircuitBreaker(3, Duration.ofSeconds(30), new MutableClock());
+        var cb = new CircuitBreaker(3, Duration.ofSeconds(30), new MutableClock(NOW));
         assertThrows(GubUyUnavailableException.class, () -> cb.execute(CircuitBreakerTest::fail));
         assertThrows(GubUyUnavailableException.class, () -> cb.execute(CircuitBreakerTest::fail));
         cb.execute(() -> "ok");
