@@ -1,8 +1,10 @@
 package uy.carga.tse.logica;
 
+import jakarta.annotation.Resource;
 import jakarta.data.Sort;
 import jakarta.data.page.Page;
 import jakarta.data.page.PageRequest;
+import jakarta.ejb.SessionContext;
 import jakarta.ejb.Stateless;
 import jakarta.inject.Inject;
 import java.util.List;
@@ -11,17 +13,45 @@ import uy.carga.tse.datatypes.empresa.CrearEmpresaDto;
 import uy.carga.tse.datatypes.empresa.DetalleEmpresaDto;
 import uy.carga.tse.datatypes.empresa.ModificarEmpresaDto;
 import uy.carga.tse.datatypes.empresa.ResumenEmpresaDto;
+import uy.carga.tse.datatypes.permiso.DetallePermisoDto;
+import uy.carga.tse.datatypes.permiso.ReemplazarPermisoDto;
+import uy.carga.tse.entidades.Archivo;
 import uy.carga.tse.entidades.Empresa;
+import uy.carga.tse.entidades.Permiso;
+import uy.carga.tse.entidades.enums.Roles;
 import uy.carga.tse.logica.api.EmpresaServicioLocal;
+import uy.carga.tse.logica.archivos.ServicioArchivos;
+import uy.carga.tse.logica.archivos.ServicioArchivos.ArchivoSubido;
+import uy.carga.tse.logica.excepciones.EmpresaAjenaException;
 import uy.carga.tse.logica.excepciones.RecursoNoEncontradoException;
+import uy.carga.tse.logica.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.mapeo.EmpresaMapper;
+import uy.carga.tse.logica.mapeo.PermisoMapper;
 import uy.carga.tse.logica.repositorios.EmpresaRepositorio;
+import uy.carga.tse.logica.repositorios.EncargadoEmpresaRepositorio;
+import uy.carga.tse.logica.repositorios.PermisoRepositorio;
 
 @Stateless
 public class EmpresaServicio implements EmpresaServicioLocal {
 
+    static final String TIPO_MIME_PERMISO = "application/pdf";
+
     @Inject
     EmpresaRepositorio empresaRepositorio;
+
+    @Inject
+    PermisoRepositorio permisoRepositorio;
+
+    @Inject
+    EncargadoEmpresaRepositorio encargadoRepositorio;
+
+    @Inject
+    ServicioArchivos servicioArchivos;
+
+    // El caller es el id del usuario y su unico rol el activo (ver
+    // IdentityStoreJwt)
+    @Resource
+    SessionContext contexto;
 
     @Override
     public DetalleEmpresaDto crearEmpresa(CrearEmpresaDto dto) {
@@ -51,6 +81,11 @@ public class EmpresaServicio implements EmpresaServicioLocal {
     @Override
     public void eliminarEmpresa(UUID id) {
         Empresa empresa = buscar(id);
+        // Los archivos se vinculan sin FK: hay que borrarlos a mano
+        permisoRepositorio.deEmpresa(empresa).ifPresent(permiso -> {
+            servicioArchivos.eliminarTodos(permiso);
+            permisoRepositorio.delete(permiso);
+        });
         empresaRepositorio.delete(empresa);
     }
 
@@ -71,6 +106,45 @@ public class EmpresaServicio implements EmpresaServicioLocal {
         );
     }
 
+    @Override
+    public DetallePermisoDto reemplazarPermiso(
+        UUID empresaId,
+        ReemplazarPermisoDto dto,
+        ArchivoSubido subido
+    ) {
+        Empresa empresa = buscar(empresaId);
+        exigirEncargado(empresa);
+
+        Permiso permiso = permisoRepositorio
+            .deEmpresa(empresa)
+            .orElseGet(() -> {
+                Permiso nuevo = new Permiso();
+                nuevo.setEmpresa(empresa);
+                return nuevo;
+            });
+        permiso.setCodigoValidacion(dto.getCodigoValidacion());
+        permiso.setFechaVencimiento(
+            PermisoMapper.parsearFecha(dto.getFechaVencimiento())
+        );
+        permiso = permiso.getId() == null
+            ? permisoRepositorio.insert(permiso)
+            : permisoRepositorio.update(permiso);
+
+        // El tipo se detecta por el contenido guardado. Si no es un PDF, el
+        // rollback borra el archivo nuevo y conserva el anterior
+        Archivo archivo = servicioArchivos.reemplazar(
+            permiso,
+            Permiso.ADJUNTO_ARCHIVO,
+            subido
+        );
+        if (!TIPO_MIME_PERMISO.equals(archivo.getTipoMime())) {
+            throw new ValidacionNegocioException(
+                "El permiso tiene que ser un PDF"
+            );
+        }
+        return PermisoMapper.aDetalle(permiso, archivo);
+    }
+
     private Empresa buscar(UUID id) {
         return empresaRepositorio
             .findById(id)
@@ -79,5 +153,17 @@ public class EmpresaServicio implements EmpresaServicioLocal {
                     "Empresa no encontrada: " + id
                 )
             );
+    }
+
+    private void exigirEncargado(Empresa empresa) {
+        if (
+            !contexto.isCallerInRole(Roles.ENCARGADO_EMPRESA) ||
+            !encargadoRepositorio.gestiona(
+                UUID.fromString(contexto.getCallerPrincipal().getName()),
+                empresa.getId()
+            )
+        ) {
+            throw new EmpresaAjenaException(empresa.getId());
+        }
     }
 }

@@ -10,6 +10,9 @@ import uy.carga.tse.datatypes.empresa.CrearEmpresaDto;
 import uy.carga.tse.datatypes.empresa.DetalleEmpresaDto;
 import uy.carga.tse.datatypes.empresa.ModificarEmpresaDto;
 import uy.carga.tse.datatypes.empresa.ResumenEmpresaDto;
+import uy.carga.tse.datatypes.permiso.DetallePermisoDto;
+import uy.carga.tse.datatypes.permiso.ReemplazarPermisoDto;
+import uy.carga.tse.logica.archivos.ServicioArchivos.ArchivoSubido;
 import uy.carga.tse.logica.excepciones.RecursoNoEncontradoException;
 
 @Local
@@ -26,5 +29,15 @@ public interface EmpresaServicioLocal {
     Page<ResumenEmpresaDto> listar(
         PageRequest pageRequest,
         List<Sort<Object>> sorts
+    );
+
+    /**
+     * Crea o reemplaza el permiso de la empresa. Solo para sus encargados. El
+     * archivo tiene que ser un PDF.
+     */
+    DetallePermisoDto reemplazarPermiso(
+        UUID empresaId,
+        ReemplazarPermisoDto dto,
+        ArchivoSubido archivo
     );
 }

@@ -50,9 +50,6 @@ public class Empresa extends EntidadBase {
   private List<Vehiculo> vehiculos = new ArrayList<>();
 
   @OneToMany(mappedBy = "empresa")
-  private List<Permiso> permisos = new ArrayList<>();
-
-  @OneToMany(mappedBy = "empresa")
   private List<Guia> guias = new ArrayList<>();
 
   @OneToMany(mappedBy = "empresa")
