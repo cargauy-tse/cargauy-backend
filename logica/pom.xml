@@ -64,5 +64,14 @@
       <groupId>org.slf4j</groupId>
       <artifactId>slf4j-api</artifactId>
     </dependency>
+    
+    <!--  Tests del login con gub.uy: jakarta.jakartaee-api trae solo la API de
+         JSON-P; en WildFly la implementacion la da el servidor  -->
+	<dependency>
+ 	  <groupId>org.eclipse.parsson</groupId>
+	  <artifactId>parsson</artifactId>
+	  <version>1.1.7</version>
+	  <scope>test</scope>
+	</dependency>
   </dependencies>
 </project>
