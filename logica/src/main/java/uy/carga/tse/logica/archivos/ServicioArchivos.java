@@ -54,4 +54,10 @@ public interface ServicioArchivos {
      * entidad: la asociacion es polimorfica y no hay FK que haga cascade.
      */
     void eliminarTodos(EntidadBase entidad);
+
+    /**
+     * Borra el Archivo de la base y (al confirmarse la transaccion) del disco,
+     * si no esta adjunto a ninguna entidad. Devuelve si lo borro.
+     */
+    boolean eliminarHuerfano(UUID archivoId);
 }

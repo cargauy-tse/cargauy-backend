@@ -1,5 +1,9 @@
 package uy.carga.tse.entidades;
 
+import java.time.Instant;
+
+import org.hibernate.annotations.CreationTimestamp;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -33,4 +37,10 @@ public class Archivo extends EntidadBase {
   // Tamanio en bytes
   @Column(nullable = false)
   private Long tamano;
+
+  // Momento del alta; lo usa LimpiezaArchivos para borrar los que quedan sin
+  // adjuntar
+  @CreationTimestamp
+  @Column(nullable = false, updatable = false)
+  private Instant creado;
 }

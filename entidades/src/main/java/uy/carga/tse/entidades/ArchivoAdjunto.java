@@ -3,6 +3,8 @@ package uy.carga.tse.entidades;
 import java.time.Instant;
 import java.util.UUID;
 
+import org.hibernate.annotations.CreationTimestamp;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -50,8 +52,10 @@ public class ArchivoAdjunto extends EntidadBase {
   @JoinColumn(name = "archivo_id", nullable = false)
   private Archivo archivo;
 
-  // Momento del alta (lo asigna ServicioArchivos); da el orden de los
-  // archivos de una relacion
+  // Momento del alta; da el orden de los archivos de una relacion. Se toma
+  // del reloj de la JVM y no de la base: current_timestamp es el inicio de la
+  // transaccion y empataria los adjuntos creados en una misma transaccion
+  @CreationTimestamp
   @Column(nullable = false, updatable = false)
   private Instant creado;
 }

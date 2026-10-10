@@ -10,7 +10,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -91,7 +90,6 @@ public class ServicioArchivosBean implements ServicioArchivos {
         adjunto.setEntidadId(entidad.getId());
         adjunto.setNombre(nombre);
         adjunto.setArchivo(archivo);
-        adjunto.setCreado(Instant.now());
         adjuntoRepositorio.insert(adjunto);
 
         return archivo;
@@ -141,6 +139,19 @@ public class ServicioArchivosBean implements ServicioArchivos {
                 adjuntoRepositorio.deEntidad(tipoDe(entidad), entidad.getId()));
     }
 
+    @Override
+    public boolean eliminarHuerfano(UUID archivoId) {
+        if (adjuntoRepositorio.referencias(archivoId) > 0) {
+            return false;
+        }
+        Optional<Archivo> archivo = archivoRepositorio.findById(archivoId);
+        if (archivo.isEmpty()) {
+            return false;
+        }
+        borrar(archivo.get());
+        return true;
+    }
+
     /**
      * Borra los adjuntos y luego los archivos que quedaron sin ningun adjunto.
      */
@@ -157,16 +168,19 @@ public class ServicioArchivosBean implements ServicioArchivos {
             if (adjuntoRepositorio.referencias(archivoId) > 0) {
                 continue;
             }
-            archivoRepositorio.findById(archivoId).ifPresent(archivo -> {
-                Path ruta = almacenamiento.ruta(archivo.getClave());
-                archivoRepositorio.delete(archivo);
-                alTerminarTransaccion(confirmada -> {
-                    if (confirmada) {
-                        AlmacenamientoDisco.borrar(ruta);
-                    }
-                });
-            });
+            archivoRepositorio.findById(archivoId).ifPresent(this::borrar);
         }
+    }
+
+    /** Borra el Archivo de la base y, si la transaccion se confirma, del disco. */
+    private void borrar(Archivo archivo) {
+        Path ruta = almacenamiento.ruta(archivo.getClave());
+        archivoRepositorio.delete(archivo);
+        alTerminarTransaccion(confirmada -> {
+            if (confirmada) {
+                AlmacenamientoDisco.borrar(ruta);
+            }
+        });
     }
 
     private ArchivoAdjunto buscarVinculo(
