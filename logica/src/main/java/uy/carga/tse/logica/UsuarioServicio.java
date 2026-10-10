@@ -45,11 +45,8 @@ public class UsuarioServicio implements UsuarioServicioLocal {
         usuario.setContrasenia(
             hashContrasenia.hashear(dto.contrasenia().toCharArray())
         );
-        Usuario creado = Persistencia.escribiendo(() -> {
-            Usuario insertado = usuarioRepositorio.insert(usuario);
-            asignarRol(insertado, rol);
-            return insertado;
-        });
+        Usuario creado = usuarioRepositorio.insert(usuario);
+        asignarRol(creado, rol);
         return UsuarioMapper.aDetalle(creado);
     }
 
@@ -66,7 +63,7 @@ public class UsuarioServicio implements UsuarioServicioLocal {
         usuario.setEmail(datos.getEmail());
         usuario.setFechaNacimiento(datos.getFechaNacimiento());
         return UsuarioMapper.aDetalle(
-            Persistencia.escribiendo(() -> usuarioRepositorio.update(usuario))
+            usuarioRepositorio.update(usuario)
         );
     }
 

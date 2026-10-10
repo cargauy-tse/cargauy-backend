@@ -35,6 +35,7 @@
 		<kafka-clients.version>4.3.1</kafka-clients.version>
 		<jjwt.version>0.13.0</jjwt.version>
 		<slf4j.version>2.0.18</slf4j.version>
+		<tika.version>4.1.0</tika.version>
 	</properties>
 
 	<dependencyManagement>
@@ -109,6 +110,11 @@
 				<groupId>org.apache.kafka</groupId>
 				<artifactId>kafka-clients</artifactId>
 				<version>${kafka-clients.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>org.apache.tika</groupId>
+				<artifactId>tika-core</artifactId>
+				<version>${tika.version}</version>
 			</dependency>
 
 			<!-- JWT para la autenticacion de la API. El scope runtime de jjwt-impl y

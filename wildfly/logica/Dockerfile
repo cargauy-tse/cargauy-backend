@@ -16,6 +16,11 @@ ADD --chown=jboss:jboss https://repo1.maven.org/maven2/org/postgresql/postgresql
 
 COPY --chown=jboss:jboss wildfly/logica/configuracion.cli /tmp/configuracion.cli
 
+# Directorio por defecto de ARCHIVOS_DIRECTORIO (en desarrollo se monta ./archivos encima)
+USER root
+RUN mkdir -p /var/lib/cargauy/archivos && chown jboss:jboss /var/lib/cargauy/archivos
+USER jboss
+
 RUN /opt/jboss/wildfly/bin/jboss-cli.sh --command="module add --name=org.postgresql --resources=/tmp/postgresql.jar --dependencies=java.sql,jakarta.transaction.api" \
     && /opt/jboss/wildfly/bin/jboss-cli.sh --file=/tmp/configuracion.cli \
     && rm -rf /tmp/postgresql.jar /tmp/configuracion.cli /opt/jboss/wildfly/standalone/configuration/standalone_xml_history

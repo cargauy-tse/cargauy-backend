@@ -1,9 +1,11 @@
 package uy.carga.tse.entidades;
 
+import java.time.LocalDate;
+
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import lombok.Getter;
@@ -17,11 +19,18 @@ import lombok.Setter;
 @NoArgsConstructor
 public class Permiso extends EntidadBase {
 
-  @ManyToOne(fetch = FetchType.LAZY, optional = false)
-  @JoinColumn(name = "empresa_id", nullable = false)
-  private Empresa empresa;
+  /** Nombre de la relacion con su archivo en ServicioArchivos (uno solo). */
+  public static final String ADJUNTO_ARCHIVO = "archivo";
 
+  @Column(name = "codigo_validacion", nullable = false)
+  private String codigoValidacion;
+
+  @Column(name = "fecha_vencimiento", nullable = false)
+  private LocalDate fechaVencimiento;
+
+  // Sin lado inverso en Empresa: un @OneToOne inverso se carga siempre (no
+  // puede ser lazy) y agregaria una consulta por cada empresa listada
   @OneToOne(fetch = FetchType.LAZY, optional = false)
-  @JoinColumn(name = "archivo_id", nullable = false, unique = true)
-  private Archivo archivo;
+  @JoinColumn(name = "empresa_id", nullable = false, unique = true)
+  private Empresa empresa;
 }
