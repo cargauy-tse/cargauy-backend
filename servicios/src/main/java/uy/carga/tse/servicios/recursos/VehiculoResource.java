@@ -20,7 +20,7 @@ import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
 import java.util.Set;
 import java.util.UUID;
-import uy.carga.tse.datatypes.paginacion.PaginaDTO;
+import uy.carga.tse.datatypes.paginacion.PaginaDto;
 import uy.carga.tse.datatypes.paginacion.PaginacionParams;
 import uy.carga.tse.datatypes.vehiculo.CrearVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.DetalleVehiculoDto;
@@ -52,7 +52,7 @@ public class VehiculoResource {
 
     /** Con {@code empresaId} lista solo los vehiculos de esa empresa. */
     @GET
-    public PaginaDTO<ResumenVehiculoDto> listar(
+    public PaginaDto<ResumenVehiculoDto> listar(
         @BeanParam @Valid PaginacionParams params,
         @QueryParam("empresaId") UUID empresaId
     ) {
@@ -61,7 +61,7 @@ public class VehiculoResource {
         var pagina = empresaId == null
             ? vehiculoServicio.listar(pageRequest, sorts)
             : vehiculoServicio.listarPorEmpresa(empresaId, pageRequest, sorts);
-        return PaginaDTO.de(pagina);
+        return PaginaDto.de(pagina);
     }
 
     @GET

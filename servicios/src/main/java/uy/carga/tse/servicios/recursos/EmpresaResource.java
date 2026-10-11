@@ -26,7 +26,7 @@ import uy.carga.tse.datatypes.empresa.CrearEmpresaDto;
 import uy.carga.tse.datatypes.empresa.DetalleEmpresaDto;
 import uy.carga.tse.datatypes.empresa.ModificarEmpresaDto;
 import uy.carga.tse.datatypes.empresa.ResumenEmpresaDto;
-import uy.carga.tse.datatypes.paginacion.PaginaDTO;
+import uy.carga.tse.datatypes.paginacion.PaginaDto;
 import uy.carga.tse.datatypes.paginacion.PaginacionParams;
 import uy.carga.tse.datatypes.permiso.DetallePermisoDto;
 import uy.carga.tse.datatypes.permiso.ReemplazarPermisoDto;
@@ -55,10 +55,10 @@ public class EmpresaResource {
     UriInfo uriInfo;
 
     @GET
-    public PaginaDTO<ResumenEmpresaDto> listar(
+    public PaginaDto<ResumenEmpresaDto> listar(
         @BeanParam @Valid PaginacionParams params
     ) {
-        return PaginaDTO.de(
+        return PaginaDto.de(
             empresaServicio.listar(
                 params.toPageRequest(),
                 params.toSorts(CAMPOS_ORDENABLES)
