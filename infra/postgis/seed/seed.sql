@@ -6,7 +6,7 @@
 
 begin;
 
--- Usuarios (uno por rol; el admin es 11111111 / password)
+-- Usuarios (uno por rol; el admin es 11111111 / password, y tambien es autoridad)
 insert into usuarios (id, ci, nombre, apellido, email, contrasenia, fecha_nacimiento) values
   ('00000000-0000-0000-0000-000000000001', '11111111', 'Admin',   'Sistema', 'admin@carga.uy',    'PBKDF2WithHmacSHA256:210000:3/kkql1aVrCWOQqTZuB0vCWfQjAEta/QWkOV/vtDtvI=:WQFQptpUgT/La6YBB9AYAqvFFepbwlGvgEd3lC+7GlI=', '1980-01-01'),
   ('00000000-0000-0000-0000-000000000002', '22222222', 'Ana',     'Autoridad', 'autoridad@carga.uy', 'PBKDF2WithHmacSHA256:210000:3/kkql1aVrCWOQqTZuB0vCWfQjAEta/QWkOV/vtDtvI=:WQFQptpUgT/La6YBB9AYAqvFFepbwlGvgEd3lC+7GlI=', '1985-03-12'),
@@ -17,6 +17,7 @@ on conflict do nothing;
 
 insert into administradores (id, usuario_id) values ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001') on conflict do nothing;
 insert into autoridades     (id, usuario_id) values ('10000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000002') on conflict do nothing;
+insert into autoridades     (id, usuario_id) values ('10000000-0000-0000-0000-000000000006', '00000000-0000-0000-0000-000000000001') on conflict do nothing;
 insert into funcionarios    (id, usuario_id) values ('10000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000003') on conflict do nothing;
 insert into encargados_empresa (id, usuario_id) values ('10000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000004') on conflict do nothing;
 insert into choferes        (id, usuario_id) values ('10000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-000000000005') on conflict do nothing;
