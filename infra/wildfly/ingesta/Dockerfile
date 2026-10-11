@@ -1,7 +1,7 @@
 # WildFly de ingesta-tracking: despliega ingesta-tracking.war (en /ingesta).
 # Solo usa Kafka y Mongo, cuyos clientes van dentro del WAR: no necesita driver
 # ni datasource. Se construye con el contexto en la raiz del repo:
-#   docker build -f wildfly/ingesta/Dockerfile --target prod .
+#   docker build -f infra/wildfly/ingesta/Dockerfile --target prod .
 
 FROM maven:3.9-eclipse-temurin-25 AS build
 WORKDIR /src

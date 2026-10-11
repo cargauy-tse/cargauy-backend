@@ -27,6 +27,9 @@ out/
 # VS Code
 .vscode/
 
+# Zed
+.zed/
+
 # WildFly / app server local
 standalone/data/
 standalone/log/

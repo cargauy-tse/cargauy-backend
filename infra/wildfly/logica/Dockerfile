@@ -1,6 +1,6 @@
 # WildFly de logica: despliega cargauy.ear (logica + servicios en /api).
 # Se construye con el contexto en la raiz del repo:
-#   docker build -f wildfly/logica/Dockerfile --target prod .
+#   docker build -f infra/wildfly/logica/Dockerfile --target prod .
 
 FROM maven:3.9-eclipse-temurin-25 AS build
 WORKDIR /src
@@ -14,7 +14,7 @@ ARG POSTGRES_DRIVER_VERSION=42.7.13
 
 ADD --chown=jboss:jboss https://repo1.maven.org/maven2/org/postgresql/postgresql/${POSTGRES_DRIVER_VERSION}/postgresql-${POSTGRES_DRIVER_VERSION}.jar /tmp/postgresql.jar
 
-COPY --chown=jboss:jboss wildfly/logica/configuracion.cli /tmp/configuracion.cli
+COPY --chown=jboss:jboss infra/wildfly/logica/configuracion.cli /tmp/configuracion.cli
 
 # Directorio por defecto de ARCHIVOS_DIRECTORIO (en desarrollo se monta ./archivos encima)
 USER root
