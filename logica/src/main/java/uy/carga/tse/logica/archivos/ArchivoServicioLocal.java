@@ -15,7 +15,6 @@ import uy.carga.tse.entidades.EntidadBase;
  */
 @Local
 public interface ArchivoServicioLocal {
-
     /**
      * Archivo recibido (ej. una parte de un multipart). El tipo MIME no se
      * recibe: se detecta a partir del contenido.
@@ -29,7 +28,11 @@ public interface ArchivoServicioLocal {
      * Igual que {@link #adjuntar}, pero antes elimina los archivos que ya tenia
      * la relacion. Para relaciones de un solo archivo.
      */
-    Archivo reemplazar(EntidadBase entidad, String nombre, ArchivoSubido archivo);
+    Archivo reemplazar(
+        EntidadBase entidad,
+        String nombre,
+        ArchivoSubido archivo
+    );
 
     /** Archivos de la relacion {@code nombre} de la entidad, en orden de alta. */
     List<Archivo> listar(EntidadBase entidad, String nombre);

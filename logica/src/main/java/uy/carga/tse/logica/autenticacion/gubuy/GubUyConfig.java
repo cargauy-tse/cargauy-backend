@@ -26,23 +26,23 @@ import java.util.List;
  * @param cookieSecure           marca Secure en la cookie; solo desactivar en desarrollo local sin TLS
  */
 public record GubUyConfig(
-        String issuer,
-        String clientId,
-        String clientSecret,
-        String redirectUri,
-        List<String> scopes,
-        List<String> allowedReturnPrefixes,
-        byte[] flowKey,
-        boolean usePkce,
-        String documentClaim,
-        String levelClaim,
-        Duration connectTimeout,
-        Duration requestTimeout,
-        int breakerFailureThreshold,
-        Duration breakerOpenDuration,
-        Duration flowTtl,
-        boolean cookieSecure) {
-
+    String issuer,
+    String clientId,
+    String clientSecret,
+    String redirectUri,
+    List<String> scopes,
+    List<String> allowedReturnPrefixes,
+    byte[] flowKey,
+    boolean usePkce,
+    String documentClaim,
+    String levelClaim,
+    Duration connectTimeout,
+    Duration requestTimeout,
+    int breakerFailureThreshold,
+    Duration breakerOpenDuration,
+    Duration flowTtl,
+    boolean cookieSecure
+) {
     public GubUyConfig {
         require(issuer, "issuer");
         require(clientId, "clientId");
@@ -52,10 +52,14 @@ public record GubUyConfig(
             throw new IllegalArgumentException("scopes debe incluir 'openid'");
         }
         if (allowedReturnPrefixes == null || allowedReturnPrefixes.isEmpty()) {
-            throw new IllegalArgumentException("allowedReturnPrefixes no puede ser vacio");
+            throw new IllegalArgumentException(
+                "allowedReturnPrefixes no puede ser vacio"
+            );
         }
         if (flowKey == null || flowKey.length < 32) {
-            throw new IllegalArgumentException("flowKey debe tener al menos 32 bytes");
+            throw new IllegalArgumentException(
+                "flowKey debe tener al menos 32 bytes"
+            );
         }
         scopes = List.copyOf(scopes);
         allowedReturnPrefixes = List.copyOf(allowedReturnPrefixes);
@@ -71,7 +75,18 @@ public record GubUyConfig(
     /** Evita que el secreto y la clave terminen en logs. */
     @Override
     public String toString() {
-        return "GubUyConfig[issuer=" + issuer + ", clientId=" + clientId + ", redirectUri=" + redirectUri
-                + ", scopes=" + scopes + ", usePkce=" + usePkce + ", secretos=<ocultos>]";
+        return (
+            "GubUyConfig[issuer=" +
+            issuer +
+            ", clientId=" +
+            clientId +
+            ", redirectUri=" +
+            redirectUri +
+            ", scopes=" +
+            scopes +
+            ", usePkce=" +
+            usePkce +
+            ", secretos=<ocultos>]"
+        );
     }
 }

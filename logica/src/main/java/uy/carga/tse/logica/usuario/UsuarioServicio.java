@@ -68,13 +68,12 @@ public class UsuarioServicio implements UsuarioServicioLocal {
         usuario.setApellido(datos.getApellido());
         usuario.setEmail(datos.getEmail());
         usuario.setFechaNacimiento(datos.getFechaNacimiento());
-        return UsuarioMapper.aDetalle(
-            usuarioRepositorio.update(usuario)
-        );
+        return UsuarioMapper.aDetalle(usuarioRepositorio.update(usuario));
     }
 
     @Override
-    public DetalleUsuarioDto obtener(UUID id) throws RecursoNoEncontradoException {
+    public DetalleUsuarioDto obtener(UUID id)
+        throws RecursoNoEncontradoException {
         return UsuarioMapper.aDetalle(buscar(id));
     }
 

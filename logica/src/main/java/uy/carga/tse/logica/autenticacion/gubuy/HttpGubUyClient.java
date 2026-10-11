@@ -6,7 +6,6 @@ import jakarta.json.Json;
 import jakarta.json.JsonObject;
 import jakarta.json.JsonString;
 import jakarta.json.JsonValue;
-
 import java.io.IOException;
 import java.io.StringReader;
 import java.net.URI;
@@ -31,7 +30,9 @@ import uy.carga.tse.logica.comun.excepciones.ServicioNoDisponibleException;
 @ApplicationScoped
 public class HttpGubUyClient implements GubUyClient {
 
-    private static final Logger log = LoggerFactory.getLogger(HttpGubUyClient.class);
+    private static final Logger log = LoggerFactory.getLogger(
+        HttpGubUyClient.class
+    );
     private static final Duration DISCOVERY_TTL = Duration.ofHours(1);
     private static final int IDEMPOTENT_ATTEMPTS = 2;
 
@@ -53,32 +54,46 @@ public class HttpGubUyClient implements GubUyClient {
 
     @Inject
     public HttpGubUyClient(GubUyConfig config) {
-        this(config, HttpClient.newBuilder()
+        this(
+            config,
+            HttpClient.newBuilder()
                 .connectTimeout(config.connectTimeout())
                 .followRedirects(HttpClient.Redirect.NEVER)
-                .build(), Clock.systemUTC());
+                .build(),
+            Clock.systemUTC()
+        );
     }
 
     HttpGubUyClient(GubUyConfig config, HttpClient http, Clock clock) {
         this.config = config;
         this.http = http;
         this.clock = clock;
-        this.breaker = new CircuitBreaker(config.breakerFailureThreshold(), config.breakerOpenDuration(), clock);
+        this.breaker = new CircuitBreaker(
+            config.breakerFailureThreshold(),
+            config.breakerOpenDuration(),
+            clock
+        );
     }
 
     @Override
     public OidcEndpoints discover() {
         OidcEndpoints cached = cachedEndpoints;
-        if (cached != null && clock.instant().isBefore(cachedAt.plus(DISCOVERY_TTL))) {
+        if (
+            cached != null &&
+            clock.instant().isBefore(cachedAt.plus(DISCOVERY_TTL))
+        ) {
             return cached;
         }
-        String url = stripTrailingSlash(config.issuer()) + "/.well-known/openid-configuration";
+        String url =
+            stripTrailingSlash(config.issuer()) +
+            "/.well-known/openid-configuration";
         JsonObject json = parse(getWithRetry(url));
         OidcEndpoints endpoints = new OidcEndpoints(
-                string(json, "issuer"),
-                string(json, "authorization_endpoint"),
-                string(json, "token_endpoint"),
-                string(json, "jwks_uri"));
+            string(json, "issuer"),
+            string(json, "authorization_endpoint"),
+            string(json, "token_endpoint"),
+            string(json, "jwks_uri")
+        );
         cachedEndpoints = endpoints;
         cachedAt = clock.instant();
         return endpoints;
@@ -88,21 +103,28 @@ public class HttpGubUyClient implements GubUyClient {
     public TokenResponse exchangeCode(String code, String codeVerifier) {
         String tokenEndpoint = discover().tokenEndpoint();
         StringBuilder form = new StringBuilder()
-                .append("grant_type=authorization_code")
-                .append("&code=").append(enc(code))
-                .append("&redirect_uri=").append(enc(config.redirectUri()));
+            .append("grant_type=authorization_code")
+            .append("&code=")
+            .append(enc(code))
+            .append("&redirect_uri=")
+            .append(enc(config.redirectUri()));
         if (codeVerifier != null) {
             form.append("&code_verifier=").append(enc(codeVerifier));
         }
         // RFC 6749 2.3.1: client_id y client_secret se codifican como x-www-form-urlencoded antes de base64
         String basic = Base64.getEncoder().encodeToString(
-                (enc(config.clientId()) + ":" + enc(config.clientSecret())).getBytes(StandardCharsets.UTF_8));
+            (
+                enc(config.clientId()) +
+                ":" +
+                enc(config.clientSecret())
+            ).getBytes(StandardCharsets.UTF_8)
+        );
         HttpRequest request = HttpRequest.newBuilder(URI.create(tokenEndpoint))
-                .timeout(config.requestTimeout())
-                .header("Content-Type", "application/x-www-form-urlencoded")
-                .header("Authorization", "Basic " + basic)
-                .POST(HttpRequest.BodyPublishers.ofString(form.toString()))
-                .build();
+            .timeout(config.requestTimeout())
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .header("Authorization", "Basic " + basic)
+            .POST(HttpRequest.BodyPublishers.ofString(form.toString()))
+            .build();
 
         // Sin reintentos: el authorization code solo se puede canjear una vez.
         HttpResponse<String> response = breaker.execute(() -> enviar(request));
@@ -120,9 +142,15 @@ public class HttpGubUyClient implements GubUyClient {
         } catch (RuntimeException ignored) {
             // cuerpo no JSON: se deja invalid_grant
         }
-        log.warn("Token endpoint de gub.uy rechazo el intercambio: status={} error={}", status, error);
+        log.warn(
+            "Token endpoint de gub.uy rechazo el intercambio: status={} error={}",
+            status,
+            error
+        );
         throw new GubUyAuthException(
-                CodigoError.GUBUY_CODIGO_RECHAZADO, "gub.uy rechazo el codigo de autorizacion (" + error + ")");
+            CodigoError.GUBUY_CODIGO_RECHAZADO,
+            "gub.uy rechazo el codigo de autorizacion (" + error + ")"
+        );
     }
 
     @Override
@@ -135,18 +163,23 @@ public class HttpGubUyClient implements GubUyClient {
 
     private String getWithRetry(String url) {
         HttpRequest request = HttpRequest.newBuilder(URI.create(url))
-                .timeout(config.requestTimeout())
-                .header("Accept", "application/json")
-                .GET()
-                .build();
+            .timeout(config.requestTimeout())
+            .header("Accept", "application/json")
+            .GET()
+            .build();
         ServicioNoDisponibleException last = null;
         for (int attempt = 1; attempt <= IDEMPOTENT_ATTEMPTS; attempt++) {
             try {
-                HttpResponse<String> response = breaker.execute(() -> enviar(request));
+                HttpResponse<String> response = breaker.execute(() ->
+                    enviar(request)
+                );
                 if (response.statusCode() == 200) {
                     return response.body();
                 }
-                throw new ServicioNoDisponibleException(CodigoError.GUBUY_NO_DISPONIBLE, "gub.uy respondio " + response.statusCode() + " en " + url);
+                throw new ServicioNoDisponibleException(
+                    CodigoError.GUBUY_NO_DISPONIBLE,
+                    "gub.uy respondio " + response.statusCode() + " en " + url
+                );
             } catch (ServicioNoDisponibleException e) {
                 last = e;
                 if (attempt < IDEMPOTENT_ATTEMPTS) {
@@ -156,7 +189,7 @@ public class HttpGubUyClient implements GubUyClient {
         }
         throw last;
     }
-    
+
     /**
      * Envia el pedido y trata un 5xx como falla de disponibilidad. Tiene que lanzar aca, dentro del
      * circuit breaker: si el status se revisara despues, el breaker veria un "exito" y nunca se abriria.
@@ -164,7 +197,10 @@ public class HttpGubUyClient implements GubUyClient {
     private HttpResponse<String> enviar(HttpRequest request) {
         HttpResponse<String> response = send(request);
         if (response.statusCode() >= 500) {
-            throw new ServicioNoDisponibleException(CodigoError.GUBUY_NO_DISPONIBLE, "gub.uy respondio " + response.statusCode());
+            throw new ServicioNoDisponibleException(
+                CodigoError.GUBUY_NO_DISPONIBLE,
+                "gub.uy respondio " + response.statusCode()
+            );
         }
         return response;
     }
@@ -173,10 +209,18 @@ public class HttpGubUyClient implements GubUyClient {
         try {
             return http.send(request, HttpResponse.BodyHandlers.ofString());
         } catch (IOException e) {
-            throw new ServicioNoDisponibleException(CodigoError.GUBUY_NO_DISPONIBLE, "Error de red hacia gub.uy: " + e.getClass().getSimpleName(), e);
+            throw new ServicioNoDisponibleException(
+                CodigoError.GUBUY_NO_DISPONIBLE,
+                "Error de red hacia gub.uy: " + e.getClass().getSimpleName(),
+                e
+            );
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new ServicioNoDisponibleException(CodigoError.GUBUY_NO_DISPONIBLE, "Interrumpido esperando a gub.uy", e);
+            throw new ServicioNoDisponibleException(
+                CodigoError.GUBUY_NO_DISPONIBLE,
+                "Interrumpido esperando a gub.uy",
+                e
+            );
         }
     }
 
@@ -192,7 +236,11 @@ public class HttpGubUyClient implements GubUyClient {
         try (var reader = Json.createReader(new StringReader(body))) {
             return reader.readObject();
         } catch (RuntimeException e) {
-            throw new ServicioNoDisponibleException(CodigoError.GUBUY_NO_DISPONIBLE, "Respuesta invalida de gub.uy", e);
+            throw new ServicioNoDisponibleException(
+                CodigoError.GUBUY_NO_DISPONIBLE,
+                "Respuesta invalida de gub.uy",
+                e
+            );
         }
     }
 
@@ -201,7 +249,10 @@ public class HttpGubUyClient implements GubUyClient {
         if (v instanceof JsonString s && !s.getString().isBlank()) {
             return s.getString();
         }
-        throw new ServicioNoDisponibleException(CodigoError.GUBUY_NO_DISPONIBLE, "Respuesta de gub.uy sin el campo '" + field + "'");
+        throw new ServicioNoDisponibleException(
+            CodigoError.GUBUY_NO_DISPONIBLE,
+            "Respuesta de gub.uy sin el campo '" + field + "'"
+        );
     }
 
     private static String enc(String s) {

@@ -52,14 +52,21 @@ class UsuarioServicioTest {
     @BeforeEach
     void preparar() {
         servicio.usuarioRepositorio = mock(UsuarioRepositorio.class);
-        servicio.administradorRepositorio = mock(AdministradorRepositorio.class);
+        servicio.administradorRepositorio = mock(
+            AdministradorRepositorio.class
+        );
         servicio.autoridadRepositorio = mock(AutoridadRepositorio.class);
         servicio.hashContrasenia = mock(HashContrasenia.class);
 
-        when(servicio.usuarioRepositorio.porCi(anyString())).thenReturn(Optional.empty());
-        when(servicio.usuarioRepositorio.porEmail(anyString())).thenReturn(Optional.empty());
-        when(servicio.usuarioRepositorio.insert(any(Usuario.class)))
-            .thenAnswer(i -> conId(i.getArgument(0)));
+        when(servicio.usuarioRepositorio.porCi(anyString())).thenReturn(
+            Optional.empty()
+        );
+        when(servicio.usuarioRepositorio.porEmail(anyString())).thenReturn(
+            Optional.empty()
+        );
+        when(servicio.usuarioRepositorio.insert(any(Usuario.class))).thenAnswer(
+            i -> conId(i.getArgument(0))
+        );
         when(servicio.hashContrasenia.hashear(any())).thenReturn("hash");
     }
 
@@ -101,13 +108,16 @@ class UsuarioServicioTest {
         servicio.crearUsuarioInterno(INTERNO);
 
         assertEquals("hash", insertado().getContrasenia());
-        verify(servicio.administradorRepositorio).insert(any(Administrador.class));
+        verify(servicio.administradorRepositorio).insert(
+            any(Administrador.class)
+        );
     }
 
     @Test
     void noRegistraUnaCedulaRepetida() {
-        when(servicio.usuarioRepositorio.porCi("12345678"))
-            .thenReturn(Optional.of(conId(new Usuario())));
+        when(servicio.usuarioRepositorio.porCi("12345678")).thenReturn(
+            Optional.of(conId(new Usuario()))
+        );
 
         ConflictoException e = assertThrows(ConflictoException.class, () ->
             servicio.registrarCiudadano(CIUDADANO)
@@ -118,8 +128,9 @@ class UsuarioServicioTest {
 
     @Test
     void noRegistraUnCorreoRepetido() {
-        when(servicio.usuarioRepositorio.porEmail("juan@example.uy"))
-            .thenReturn(Optional.of(conId(new Usuario())));
+        when(
+            servicio.usuarioRepositorio.porEmail("juan@example.uy")
+        ).thenReturn(Optional.of(conId(new Usuario())));
 
         ConflictoException e = assertThrows(ConflictoException.class, () ->
             servicio.crearUsuarioInterno(INTERNO)
@@ -131,12 +142,18 @@ class UsuarioServicioTest {
     @Test
     void alModificarPuedeConservarSuPropiaCedulaYCorreo() {
         Usuario existente = conId(new Usuario());
-        when(servicio.usuarioRepositorio.findById(existente.getId()))
-            .thenReturn(Optional.of(existente));
-        when(servicio.usuarioRepositorio.porCi("87654321")).thenReturn(Optional.of(existente));
-        when(servicio.usuarioRepositorio.porEmail("juan@example.uy"))
-            .thenReturn(Optional.of(existente));
-        when(servicio.usuarioRepositorio.update(existente)).thenReturn(existente);
+        when(
+            servicio.usuarioRepositorio.findById(existente.getId())
+        ).thenReturn(Optional.of(existente));
+        when(servicio.usuarioRepositorio.porCi("87654321")).thenReturn(
+            Optional.of(existente)
+        );
+        when(
+            servicio.usuarioRepositorio.porEmail("juan@example.uy")
+        ).thenReturn(Optional.of(existente));
+        when(servicio.usuarioRepositorio.update(existente)).thenReturn(
+            existente
+        );
 
         servicio.modificarUsuario(existente.getId(), modificacion());
 
@@ -146,10 +163,12 @@ class UsuarioServicioTest {
     @Test
     void alModificarNoPuedeTomarElCorreoDeOtro() {
         Usuario existente = conId(new Usuario());
-        when(servicio.usuarioRepositorio.findById(existente.getId()))
-            .thenReturn(Optional.of(existente));
-        when(servicio.usuarioRepositorio.porEmail("juan@example.uy"))
-            .thenReturn(Optional.of(conId(new Usuario())));
+        when(
+            servicio.usuarioRepositorio.findById(existente.getId())
+        ).thenReturn(Optional.of(existente));
+        when(
+            servicio.usuarioRepositorio.porEmail("juan@example.uy")
+        ).thenReturn(Optional.of(conId(new Usuario())));
 
         ConflictoException e = assertThrows(ConflictoException.class, () ->
             servicio.modificarUsuario(existente.getId(), modificacion())

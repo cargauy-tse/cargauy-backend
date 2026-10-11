@@ -21,7 +21,10 @@ public final class MutableClock extends Clock {
     private final ZoneId zona;
 
     public MutableClock(Instant inicio) {
-        this(new AtomicReference<>(Objects.requireNonNull(inicio, "inicio")), ZoneOffset.UTC);
+        this(
+            new AtomicReference<>(Objects.requireNonNull(inicio, "inicio")),
+            ZoneOffset.UTC
+        );
     }
 
     private MutableClock(AtomicReference<Instant> ahora, ZoneId zona) {

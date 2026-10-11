@@ -11,7 +11,6 @@ import uy.carga.tse.entidades.Usuario;
 @Transactional
 @Repository
 public interface UsuarioRepositorio extends CrudRepository<Usuario, UUID> {
-
     @Find
     Optional<Usuario> porCi(String ci);
 

@@ -71,7 +71,10 @@ public class ServicioJwt {
         }
     }
 
-    private static Duration vigencia(Rol rol, Function<String, String> entorno) {
+    private static Duration vigencia(
+        Rol rol,
+        Function<String, String> entorno
+    ) {
         String variable = PREFIJO_VIGENCIA + rol.name();
         String configurada = entorno.apply(variable);
         if (configurada == null || configurada.isBlank()) {
@@ -119,7 +122,11 @@ public class ServicioJwt {
                 UUID.fromString(claims.getSubject()),
                 Rol.valueOf(claims.get(CLAIM_ROL, String.class))
             );
-        } catch (JwtException | IllegalArgumentException | NullPointerException e) {
+        } catch (
+            JwtException
+            | IllegalArgumentException
+            | NullPointerException e
+        ) {
             throw new TokenInvalidoException(e);
         }
     }

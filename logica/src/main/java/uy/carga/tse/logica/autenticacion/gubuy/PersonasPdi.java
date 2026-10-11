@@ -20,8 +20,11 @@ import uy.carga.tse.logica.comun.excepciones.ServicioNoDisponibleException;
  * {@code @Alternative @Priority(...)}: reemplaza a {@link PersonasPdiNoConfigurada}.
  */
 public interface PersonasPdi {
-
-    record DatosPersona(String nombre, String apellido, LocalDate fechaNacimiento) {
+    record DatosPersona(
+        String nombre,
+        String apellido,
+        LocalDate fechaNacimiento
+    ) {
         public DatosPersona {
             Objects.requireNonNull(nombre, "nombre");
             Objects.requireNonNull(apellido, "apellido");

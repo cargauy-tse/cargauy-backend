@@ -40,9 +40,7 @@ public class VehiculoServicio implements VehiculoServicioLocal {
         Vehiculo vehiculo = VehiculoMapper.aEntidad(dto);
         vehiculo.setMatricula(normalizar(vehiculo.getMatricula()));
         vehiculo.setEmpresa(empresa);
-        return VehiculoMapper.aDetalle(
-            vehiculoRepositorio.insert(vehiculo)
-        );
+        return VehiculoMapper.aDetalle(vehiculoRepositorio.insert(vehiculo));
     }
 
     @Override
@@ -57,9 +55,7 @@ public class VehiculoServicio implements VehiculoServicioLocal {
         vehiculo.setModelo(datos.getModelo());
         vehiculo.setPeso(datos.getPeso());
         vehiculo.setCapacidad(datos.getCapacidad());
-        return VehiculoMapper.aDetalle(
-            vehiculoRepositorio.update(vehiculo)
-        );
+        return VehiculoMapper.aDetalle(vehiculoRepositorio.update(vehiculo));
     }
 
     @Override
@@ -69,7 +65,8 @@ public class VehiculoServicio implements VehiculoServicioLocal {
     }
 
     @Override
-    public DetalleVehiculoDto obtener(UUID id) throws RecursoNoEncontradoException {
+    public DetalleVehiculoDto obtener(UUID id)
+        throws RecursoNoEncontradoException {
         return VehiculoMapper.aDetalle(buscar(id));
     }
 

@@ -7,5 +7,4 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = "administradores")
 @NoArgsConstructor
-public class Administrador extends RolUsuario {
-}
+public class Administrador extends RolUsuario {}

@@ -34,29 +34,52 @@ class RolesUsuarioTest {
         roles.administradorRepositorio = mock(AdministradorRepositorio.class);
         roles.autoridadRepositorio = mock(AutoridadRepositorio.class);
         roles.choferRepositorio = mock(ChoferRepositorio.class);
-        roles.encargadoEmpresaRepositorio = mock(EncargadoEmpresaRepositorio.class);
+        roles.encargadoEmpresaRepositorio = mock(
+            EncargadoEmpresaRepositorio.class
+        );
         roles.funcionarioRepositorio = mock(FuncionarioRepositorio.class);
-        when(roles.administradorRepositorio.porUsuario(any())).thenReturn(Optional.empty());
-        when(roles.autoridadRepositorio.porUsuario(any())).thenReturn(Optional.empty());
-        when(roles.choferRepositorio.porUsuario(any())).thenReturn(Optional.empty());
-        when(roles.encargadoEmpresaRepositorio.porUsuario(any())).thenReturn(Optional.empty());
-        when(roles.funcionarioRepositorio.porUsuario(any())).thenReturn(Optional.empty());
+        when(roles.administradorRepositorio.porUsuario(any())).thenReturn(
+            Optional.empty()
+        );
+        when(roles.autoridadRepositorio.porUsuario(any())).thenReturn(
+            Optional.empty()
+        );
+        when(roles.choferRepositorio.porUsuario(any())).thenReturn(
+            Optional.empty()
+        );
+        when(roles.encargadoEmpresaRepositorio.porUsuario(any())).thenReturn(
+            Optional.empty()
+        );
+        when(roles.funcionarioRepositorio.porUsuario(any())).thenReturn(
+            Optional.empty()
+        );
     }
 
     @Test
     void reuneLosRolesDeCadaRepositorio() {
-        when(roles.choferRepositorio.porUsuario(usuario)).thenReturn(Optional.of(new Chofer()));
-        when(roles.funcionarioRepositorio.porUsuario(usuario)).thenReturn(Optional.of(new Funcionario()));
+        when(roles.choferRepositorio.porUsuario(usuario)).thenReturn(
+            Optional.of(new Chofer())
+        );
+        when(roles.funcionarioRepositorio.porUsuario(usuario)).thenReturn(
+            Optional.of(new Funcionario())
+        );
 
-        assertEquals(EnumSet.of(Rol.CHOFER, Rol.FUNCIONARIO), roles.de(usuario));
+        assertEquals(
+            EnumSet.of(Rol.CHOFER, Rol.FUNCIONARIO),
+            roles.de(usuario)
+        );
         assertTrue(roles.tiene(usuario, Rol.CHOFER));
         assertFalse(roles.tiene(usuario, Rol.ADMINISTRADOR));
     }
 
     @Test
     void sinRolesNoPuedeElegir() {
-        assertThrows(UsuarioSinRolesException.class, () -> RolesUsuario.elegir(Set.of(), null));
-        assertThrows(UsuarioSinRolesException.class, () -> RolesUsuario.elegir(Set.of(), Rol.CHOFER));
+        assertThrows(UsuarioSinRolesException.class, () ->
+            RolesUsuario.elegir(Set.of(), null)
+        );
+        assertThrows(UsuarioSinRolesException.class, () ->
+            RolesUsuario.elegir(Set.of(), Rol.CHOFER)
+        );
     }
 
     @Test
@@ -67,23 +90,32 @@ class RolesUsuarioTest {
     @Test
     void conVariosRolesHayQuePedirUno() {
         Set<Rol> habilitados = EnumSet.of(Rol.CHOFER, Rol.FUNCIONARIO);
-        assertThrows(RolRequeridoException.class, () -> RolesUsuario.elegir(habilitados, null));
-        assertEquals(Rol.FUNCIONARIO, RolesUsuario.elegir(habilitados, Rol.FUNCIONARIO));
+        assertThrows(RolRequeridoException.class, () ->
+            RolesUsuario.elegir(habilitados, null)
+        );
+        assertEquals(
+            Rol.FUNCIONARIO,
+            RolesUsuario.elegir(habilitados, Rol.FUNCIONARIO)
+        );
     }
 
     @Test
     void noSePuedePedirUnRolQueNoTiene() {
-        assertThrows(
-            RolNoAsignadoException.class,
-            () -> RolesUsuario.elegir(Set.of(Rol.CHOFER), Rol.ADMINISTRADOR)
+        assertThrows(RolNoAsignadoException.class, () ->
+            RolesUsuario.elegir(Set.of(Rol.CHOFER), Rol.ADMINISTRADOR)
         );
     }
 
     @Test
     void parseaElRolSinImportarMayusculasNiEspacios() {
-        assertEquals(Rol.ENCARGADO_EMPRESA, RolesUsuario.parsear(" encargado_empresa "));
+        assertEquals(
+            Rol.ENCARGADO_EMPRESA,
+            RolesUsuario.parsear(" encargado_empresa ")
+        );
         assertNull(RolesUsuario.parsear(null));
         assertNull(RolesUsuario.parsear("  "));
-        assertThrows(RolInvalidoException.class, () -> RolesUsuario.parsear("JEFE"));
+        assertThrows(RolInvalidoException.class, () ->
+            RolesUsuario.parsear("JEFE")
+        );
     }
 }

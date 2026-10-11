@@ -21,7 +21,8 @@ import uy.carga.tse.entidades.enums.Rol;
 
 class ServicioJwtTest {
 
-    private static final String SECRETO = "secreto-de-prueba-0123456789abcdefghij";
+    private static final String SECRETO =
+        "secreto-de-prueba-0123456789abcdefghij";
 
     private final Map<String, String> entorno = new HashMap<>();
     private ServicioJwt servicio;
@@ -47,7 +48,10 @@ class ServicioJwtTest {
         UUID id = UUID.randomUUID();
         Sesion sesion = servicio.emitir(id, Rol.CHOFER);
 
-        assertEquals(new Identidad(id, Rol.CHOFER), servicio.verificar(sesion.token()));
+        assertEquals(
+            new Identidad(id, Rol.CHOFER),
+            servicio.verificar(sesion.token())
+        );
         assertEquals(Rol.CHOFER, sesion.rol());
     }
 
@@ -56,18 +60,28 @@ class ServicioJwtTest {
         UUID id = UUID.randomUUID();
         String token = servicio.emitir(id, Rol.ADMINISTRADOR).token();
 
-        var payload = Jwts.parser().verifyWith(clave()).build()
-            .parseSignedClaims(token).getPayload();
+        var payload = Jwts.parser()
+            .verifyWith(clave())
+            .build()
+            .parseSignedClaims(token)
+            .getPayload();
 
-        assertEquals(Set.of("iss", "sub", "rol", "iat", "exp"), payload.keySet());
+        assertEquals(
+            Set.of("iss", "sub", "rol", "iat", "exp"),
+            payload.keySet()
+        );
         assertEquals(id.toString(), payload.getSubject());
         assertEquals("ADMINISTRADOR", payload.get("rol"));
     }
 
     @Test
     void laVigenciaDependeDelRol() {
-        Duration admin = vigencia(servicio.emitir(UUID.randomUUID(), Rol.ADMINISTRADOR));
-        Duration chofer = vigencia(servicio.emitir(UUID.randomUUID(), Rol.CHOFER));
+        Duration admin = vigencia(
+            servicio.emitir(UUID.randomUUID(), Rol.ADMINISTRADOR)
+        );
+        Duration chofer = vigencia(
+            servicio.emitir(UUID.randomUUID(), Rol.CHOFER)
+        );
 
         assertEquals(Duration.ofMinutes(30), admin);
         assertEquals(Duration.ofDays(30), chofer);
@@ -109,64 +123,126 @@ class ServicioJwtTest {
     void rechazaUnTokenAdulterado() {
         String token = servicio.emitir(UUID.randomUUID(), Rol.CHOFER).token();
         String[] partes = token.split("\\.");
-        String otroPayload = Base64.getUrlEncoder().withoutPadding().encodeToString(
-            ("{\"sub\":\"" + UUID.randomUUID() + "\",\"rol\":\"ADMINISTRADOR\"}")
-                .getBytes(StandardCharsets.UTF_8)
-        );
+        String otroPayload = Base64.getUrlEncoder()
+            .withoutPadding()
+            .encodeToString(
+                (
+                    "{\"sub\":\"" +
+                    UUID.randomUUID() +
+                    "\",\"rol\":\"ADMINISTRADOR\"}"
+                ).getBytes(StandardCharsets.UTF_8)
+            );
         String adulterado = partes[0] + "." + otroPayload + "." + partes[2];
 
-        assertThrows(TokenInvalidoException.class, () -> servicio.verificar(adulterado));
+        assertThrows(TokenInvalidoException.class, () ->
+            servicio.verificar(adulterado)
+        );
     }
 
     @Test
     void rechazaTokenFirmadoConOtraClave() {
         SecretKey otra = Keys.hmacShaKeyFor(
-            "otra-clave-distinta-0123456789abcdefghij".getBytes(StandardCharsets.UTF_8)
+            "otra-clave-distinta-0123456789abcdefghij".getBytes(
+                StandardCharsets.UTF_8
+            )
         );
-        String token = armar("cargauy", UUID.randomUUID().toString(), "CHOFER", 60_000, otra);
+        String token = armar(
+            "cargauy",
+            UUID.randomUUID().toString(),
+            "CHOFER",
+            60_000,
+            otra
+        );
 
-        assertThrows(TokenInvalidoException.class, () -> servicio.verificar(token));
+        assertThrows(TokenInvalidoException.class, () ->
+            servicio.verificar(token)
+        );
     }
 
     @Test
     void rechazaEmisorIncorrecto() {
-        String token = armar("otro", UUID.randomUUID().toString(), "CHOFER", 60_000, clave());
+        String token = armar(
+            "otro",
+            UUID.randomUUID().toString(),
+            "CHOFER",
+            60_000,
+            clave()
+        );
 
-        assertThrows(TokenInvalidoException.class, () -> servicio.verificar(token));
+        assertThrows(TokenInvalidoException.class, () ->
+            servicio.verificar(token)
+        );
     }
 
     @Test
     void rechazaTokenVencido() {
-        String token = armar("cargauy", UUID.randomUUID().toString(), "CHOFER", -60_000, clave());
+        String token = armar(
+            "cargauy",
+            UUID.randomUUID().toString(),
+            "CHOFER",
+            -60_000,
+            clave()
+        );
 
-        assertThrows(TokenInvalidoException.class, () -> servicio.verificar(token));
+        assertThrows(TokenInvalidoException.class, () ->
+            servicio.verificar(token)
+        );
     }
 
     @Test
     void rechazaRolDesconocidoOSubjectInvalido() {
-        String rolDesconocido = armar("cargauy", UUID.randomUUID().toString(), "FOO", 60_000, clave());
-        String subjectInvalido = armar("cargauy", "no-es-uuid", "CHOFER", 60_000, clave());
+        String rolDesconocido = armar(
+            "cargauy",
+            UUID.randomUUID().toString(),
+            "FOO",
+            60_000,
+            clave()
+        );
+        String subjectInvalido = armar(
+            "cargauy",
+            "no-es-uuid",
+            "CHOFER",
+            60_000,
+            clave()
+        );
 
-        assertThrows(TokenInvalidoException.class, () -> servicio.verificar(rolDesconocido));
-        assertThrows(TokenInvalidoException.class, () -> servicio.verificar(subjectInvalido));
+        assertThrows(TokenInvalidoException.class, () ->
+            servicio.verificar(rolDesconocido)
+        );
+        assertThrows(TokenInvalidoException.class, () ->
+            servicio.verificar(subjectInvalido)
+        );
     }
 
     @Test
     void rechazaTextoQueNoEsUnJwt() {
-        assertThrows(TokenInvalidoException.class, () -> servicio.verificar("basura"));
-        assertThrows(TokenInvalidoException.class, () -> servicio.verificar(""));
+        assertThrows(TokenInvalidoException.class, () ->
+            servicio.verificar("basura")
+        );
+        assertThrows(TokenInvalidoException.class, () ->
+            servicio.verificar("")
+        );
     }
 
     private static Duration vigencia(Sesion sesion) {
-        var payload = Jwts.parser().verifyWith(clave()).build()
-            .parseSignedClaims(sesion.token()).getPayload();
+        var payload = Jwts.parser()
+            .verifyWith(clave())
+            .build()
+            .parseSignedClaims(sesion.token())
+            .getPayload();
         return Duration.between(
             payload.getIssuedAt().toInstant(),
             payload.getExpiration().toInstant()
         );
     }
 
-    private static String armar(String emisor, String subject, String rol, long vigenciaMs, SecretKey clave) {
+    private static String armar(
+        String emisor,
+        String subject,
+        String rol,
+        long vigenciaMs,
+        SecretKey clave
+    ) {
         long ahora = System.currentTimeMillis();
         return Jwts.builder()
             .issuer(emisor)

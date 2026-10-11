@@ -46,11 +46,19 @@ public class RolesUsuario {
 
     public boolean tiene(Usuario usuario, Rol rol) {
         return switch (rol) {
-            case ADMINISTRADOR -> administradorRepositorio.porUsuario(usuario).isPresent();
-            case AUTORIDAD -> autoridadRepositorio.porUsuario(usuario).isPresent();
+            case ADMINISTRADOR -> administradorRepositorio
+                .porUsuario(usuario)
+                .isPresent();
+            case AUTORIDAD -> autoridadRepositorio
+                .porUsuario(usuario)
+                .isPresent();
             case CHOFER -> choferRepositorio.porUsuario(usuario).isPresent();
-            case ENCARGADO_EMPRESA -> encargadoEmpresaRepositorio.porUsuario(usuario).isPresent();
-            case FUNCIONARIO -> funcionarioRepositorio.porUsuario(usuario).isPresent();
+            case ENCARGADO_EMPRESA -> encargadoEmpresaRepositorio
+                .porUsuario(usuario)
+                .isPresent();
+            case FUNCIONARIO -> funcionarioRepositorio
+                .porUsuario(usuario)
+                .isPresent();
         };
     }
 

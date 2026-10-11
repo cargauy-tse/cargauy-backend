@@ -13,7 +13,6 @@ import uy.carga.tse.entidades.Usuario;
 @Transactional
 @Repository
 public interface AutoridadRepositorio extends CrudRepository<Autoridad, UUID> {
-
     @Find
     Optional<Autoridad> porUsuario(@By("usuario") Usuario usuario);
 }

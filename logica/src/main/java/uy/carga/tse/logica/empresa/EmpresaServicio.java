@@ -52,9 +52,7 @@ public class EmpresaServicio implements EmpresaServicioLocal {
     @Override
     public DetalleEmpresaDto crearEmpresa(CrearEmpresaDto dto) {
         Empresa empresa = EmpresaMapper.aEntidad(dto);
-        return EmpresaMapper.aDetalle(
-            empresaRepositorio.insert(empresa)
-        );
+        return EmpresaMapper.aDetalle(empresaRepositorio.insert(empresa));
     }
 
     @Override
@@ -69,9 +67,7 @@ public class EmpresaServicio implements EmpresaServicioLocal {
         empresa.setNumero(datos.getNumero());
         empresa.setDireccion(datos.getDireccion());
         empresa.setRubro(datos.getRubro());
-        return EmpresaMapper.aDetalle(
-            empresaRepositorio.update(empresa)
-        );
+        return EmpresaMapper.aDetalle(empresaRepositorio.update(empresa));
     }
 
     @Override
@@ -86,7 +82,8 @@ public class EmpresaServicio implements EmpresaServicioLocal {
     }
 
     @Override
-    public DetalleEmpresaDto obtener(UUID id) throws RecursoNoEncontradoException {
+    public DetalleEmpresaDto obtener(UUID id)
+        throws RecursoNoEncontradoException {
         return EmpresaMapper.aDetalle(buscar(id));
     }
 
@@ -122,9 +119,10 @@ public class EmpresaServicio implements EmpresaServicioLocal {
         permiso.setFechaVencimiento(
             PermisoMapper.parsearFecha(dto.getFechaVencimiento())
         );
-        permiso = permiso.getId() == null
-            ? permisoRepositorio.insert(permiso)
-            : permisoRepositorio.update(permiso);
+        permiso =
+            permiso.getId() == null
+                ? permisoRepositorio.insert(permiso)
+                : permisoRepositorio.update(permiso);
 
         // El tipo se detecta por el contenido guardado. Si no es un PDF, el
         // rollback borra el archivo nuevo y conserva el anterior

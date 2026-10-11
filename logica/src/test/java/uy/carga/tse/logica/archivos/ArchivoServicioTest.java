@@ -29,7 +29,10 @@ class ArchivoServicioTest {
 
     @Test
     void nombreArchivoDescartaLosDirectorios() {
-        assertEquals("itv.pdf", ArchivoServicio.nombreArchivo("C:\\docs\\itv.pdf"));
+        assertEquals(
+            "itv.pdf",
+            ArchivoServicio.nombreArchivo("C:\\docs\\itv.pdf")
+        );
         assertEquals("itv.pdf", ArchivoServicio.nombreArchivo("../../itv.pdf"));
         assertEquals("archivo", ArchivoServicio.nombreArchivo("carpeta/"));
         assertEquals("archivo", ArchivoServicio.nombreArchivo(null));
@@ -47,14 +50,28 @@ class ArchivoServicioTest {
     void tipoMimeSeDetectaPorElContenido(@TempDir Path dir) throws IOException {
         Path png = dir.resolve("png");
         Files.write(png, new byte[] {
-            (byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0, 0, 0x0d,
+            (byte) 0x89,
+            'P',
+            'N',
+            'G',
+            '\r',
+            '\n',
+            0x1a,
+            '\n',
+            0,
+            0,
+            0,
+            0x0d,
         });
         Path pdf = dir.resolve("pdf");
         Files.writeString(pdf, "%PDF-1.7\n");
 
         // El nombre no pisa lo que dice el contenido
         assertEquals("image/png", ArchivoServicio.tipoMime(png, "foto.txt"));
-        assertEquals("application/pdf", ArchivoServicio.tipoMime(pdf, "archivo"));
+        assertEquals(
+            "application/pdf",
+            ArchivoServicio.tipoMime(pdf, "archivo")
+        );
     }
 
     @Test
@@ -68,9 +85,19 @@ class ArchivoServicioTest {
     @Test
     void tipoMimePorDefecto(@TempDir Path dir) throws IOException {
         Path binario = dir.resolve("bin");
-        Files.write(binario, new byte[] { 0, 1, 2, 3, (byte) 0xfe, (byte) 0xff });
+        Files.write(binario, new byte[] {
+            0,
+            1,
+            2,
+            3,
+            (byte) 0xfe,
+            (byte) 0xff,
+        });
 
-        assertEquals("application/octet-stream", ArchivoServicio.tipoMime(binario, "archivo"));
+        assertEquals(
+            "application/octet-stream",
+            ArchivoServicio.tipoMime(binario, "archivo")
+        );
         assertEquals(
             "application/octet-stream",
             ArchivoServicio.tipoMime(dir.resolve("no-existe"), "archivo")
@@ -83,7 +110,9 @@ class ArchivoServicioTest {
         UUID archivoId = UUID.randomUUID();
         Archivo archivo = guardado(servicio);
         Path ruta = servicio.almacenamiento.ruta(archivo.getClave());
-        when(servicio.archivoRepositorio.findById(archivoId)).thenReturn(Optional.of(archivo));
+        when(servicio.archivoRepositorio.findById(archivoId)).thenReturn(
+            Optional.of(archivo)
+        );
 
         assertTrue(servicio.eliminarHuerfano(archivoId));
 
@@ -98,12 +127,16 @@ class ArchivoServicioTest {
         ArchivoServicio servicio = servicio(dir);
         UUID archivoId = UUID.randomUUID();
         Archivo archivo = guardado(servicio);
-        when(servicio.archivoRepositorio.findById(archivoId)).thenReturn(Optional.of(archivo));
+        when(servicio.archivoRepositorio.findById(archivoId)).thenReturn(
+            Optional.of(archivo)
+        );
 
         servicio.eliminarHuerfano(archivoId);
 
         alTerminar(servicio, Status.STATUS_ROLLEDBACK);
-        assertTrue(Files.exists(servicio.almacenamiento.ruta(archivo.getClave())));
+        assertTrue(
+            Files.exists(servicio.almacenamiento.ruta(archivo.getClave()))
+        );
     }
 
     @Test
@@ -152,9 +185,8 @@ class ArchivoServicioTest {
 
     /** Termina la transaccion con el estado dado, ejecutando los callbacks registrados. */
     private static void alTerminar(ArchivoServicio servicio, int estado) {
-        ArgumentCaptor<Synchronization> sincronizacion = ArgumentCaptor.forClass(
-            Synchronization.class
-        );
+        ArgumentCaptor<Synchronization> sincronizacion =
+            ArgumentCaptor.forClass(Synchronization.class);
         verify(servicio.transacciones).registerInterposedSynchronization(
             sincronizacion.capture()
         );

@@ -30,7 +30,9 @@ class ExcepcionNegocioMapperTest {
         CodigoError c = CodigoError.DATOS_INVALIDOS;
         assertEquals(
             Status.BAD_REQUEST,
-            ExcepcionNegocioMapper.estadoDe(new ValidacionNegocioException(c, "x"))
+            ExcepcionNegocioMapper.estadoDe(
+                new ValidacionNegocioException(c, "x")
+            )
         );
         assertEquals(
             Status.FORBIDDEN,
@@ -38,7 +40,9 @@ class ExcepcionNegocioMapperTest {
         );
         assertEquals(
             Status.NOT_FOUND,
-            ExcepcionNegocioMapper.estadoDe(new RecursoNoEncontradoException(c, "x"))
+            ExcepcionNegocioMapper.estadoDe(
+                new RecursoNoEncontradoException(c, "x")
+            )
         );
         assertEquals(
             Status.CONFLICT,
@@ -46,7 +50,9 @@ class ExcepcionNegocioMapperTest {
         );
         assertEquals(
             Status.SERVICE_UNAVAILABLE,
-            ExcepcionNegocioMapper.estadoDe(new ServicioNoDisponibleException(c, "x"))
+            ExcepcionNegocioMapper.estadoDe(
+                new ServicioNoDisponibleException(c, "x")
+            )
         );
     }
 
@@ -54,7 +60,9 @@ class ExcepcionNegocioMapperTest {
     void lasSubclasesHeredanElEstadoDeSuCategoria() {
         assertEquals(
             Status.UNAUTHORIZED,
-            ExcepcionNegocioMapper.estadoDe(new CredencialesInvalidasException())
+            ExcepcionNegocioMapper.estadoDe(
+                new CredencialesInvalidasException()
+            )
         );
         assertEquals(
             Status.UNAUTHORIZED,
@@ -74,7 +82,9 @@ class ExcepcionNegocioMapperTest {
         );
         assertEquals(
             Status.FORBIDDEN,
-            ExcepcionNegocioMapper.estadoDe(new EmpresaAjenaException(UUID.randomUUID()))
+            ExcepcionNegocioMapper.estadoDe(
+                new EmpresaAjenaException(UUID.randomUUID())
+            )
         );
     }
 }

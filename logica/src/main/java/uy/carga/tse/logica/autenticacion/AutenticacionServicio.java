@@ -28,17 +28,19 @@ public class AutenticacionServicio implements AutenticacionServicioLocal {
     ServicioJwt servicioJwt;
 
     @Override
-    public DetalleSesionDto iniciarSesion(IniciarSesionDto dto) throws CredencialesInvalidasException {
+    public DetalleSesionDto iniciarSesion(IniciarSesionDto dto)
+        throws CredencialesInvalidasException {
         Rol pedido = RolesUsuario.parsear(dto.rol());
         Usuario usuario = usuarioRepositorio
-                .porCi(Cedula.normalizar(dto.ci()))
-                .orElse(null);
+            .porCi(Cedula.normalizar(dto.ci()))
+            .orElse(null);
 
         // Se verifica aunque el usuario no exista, para que el tiempo de
         // respuesta no revele si la ci esta registrada
         boolean contraseniaCorrecta = hashContrasenia.verificar(
-                dto.contrasenia().toCharArray(),
-                usuario == null ? null : usuario.getContrasenia());
+            dto.contrasenia().toCharArray(),
+            usuario == null ? null : usuario.getContrasenia()
+        );
 
         if (usuario == null || !contraseniaCorrecta) {
             throw new CredencialesInvalidasException();

@@ -13,8 +13,9 @@ import uy.carga.tse.entidades.Usuario;
 
 @Transactional
 @Repository
-public interface EncargadoEmpresaRepositorio extends CrudRepository<EncargadoEmpresa, UUID> {
-
+public interface EncargadoEmpresaRepositorio
+    extends CrudRepository<EncargadoEmpresa, UUID>
+{
     @Find
     Optional<EncargadoEmpresa> porUsuario(@By("usuario") Usuario usuario);
 

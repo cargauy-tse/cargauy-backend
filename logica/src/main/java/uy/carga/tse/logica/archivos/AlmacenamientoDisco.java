@@ -34,7 +34,8 @@ public class AlmacenamientoDisco {
     static final String VARIABLE_DIRECTORIO = "ARCHIVOS_DIRECTORIO";
     static final int LARGO_CLAVE = 28;
 
-    private static final String ALFABETO = "0123456789abcdefghijklmnopqrstuvwxyz";
+    private static final String ALFABETO =
+        "0123456789abcdefghijklmnopqrstuvwxyz";
     private static final Pattern FORMATO_CLAVE = Pattern.compile(
         "[0-9a-z]{" + LARGO_CLAVE + "}"
     );
@@ -68,7 +69,10 @@ public class AlmacenamientoDisco {
         }
         if (!Files.isWritable(raiz)) {
             throw new IllegalStateException(
-                VARIABLE_DIRECTORIO + " (" + raiz + ") no tiene permiso de escritura"
+                VARIABLE_DIRECTORIO +
+                    " (" +
+                    raiz +
+                    ") no tiene permiso de escritura"
             );
         }
     }
@@ -86,7 +90,9 @@ public class AlmacenamientoDisco {
     public Path ruta(String clave) {
         // La clave la genera el sistema; validarla evita escapar de la raiz
         if (clave == null || !FORMATO_CLAVE.matcher(clave).matches()) {
-            throw new IllegalArgumentException("Clave de archivo invalida: " + clave);
+            throw new IllegalArgumentException(
+                "Clave de archivo invalida: " + clave
+            );
         }
         return raiz
             .resolve(clave.substring(0, 2))
@@ -105,14 +111,19 @@ public class AlmacenamientoDisco {
         try {
             Files.createDirectories(destino.getParent());
             if (Files.exists(destino)) {
-                throw new IllegalStateException("Ya existe un archivo con la clave " + clave);
+                throw new IllegalStateException(
+                    "Ya existe un archivo con la clave " + clave
+                );
             }
             long bytes = Files.copy(contenido, temporal);
             Files.move(temporal, destino, StandardCopyOption.ATOMIC_MOVE);
             return bytes;
         } catch (IOException e) {
             borrar(temporal);
-            throw new UncheckedIOException("No se pudo guardar el archivo " + clave, e);
+            throw new UncheckedIOException(
+                "No se pudo guardar el archivo " + clave,
+                e
+            );
         }
     }
 
@@ -126,7 +137,10 @@ public class AlmacenamientoDisco {
                 "No se encontro el contenido del archivo " + clave
             );
         } catch (IOException e) {
-            throw new UncheckedIOException("No se pudo leer el archivo " + clave, e);
+            throw new UncheckedIOException(
+                "No se pudo leer el archivo " + clave,
+                e
+            );
         }
     }
 

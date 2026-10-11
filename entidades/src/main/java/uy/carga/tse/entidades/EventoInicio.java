@@ -7,5 +7,4 @@ import lombok.NoArgsConstructor;
 @Entity
 @DiscriminatorValue("INICIO")
 @NoArgsConstructor
-public class EventoInicio extends EventoViaje {
-}
+public class EventoInicio extends EventoViaje {}

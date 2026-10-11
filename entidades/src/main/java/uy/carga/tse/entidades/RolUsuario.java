@@ -16,7 +16,7 @@ import lombok.Setter;
 @Setter
 public abstract class RolUsuario extends EntidadBase {
 
-  @OneToOne(fetch = FetchType.LAZY, optional = false)
-  @JoinColumn(name = "usuario_id", nullable = false, unique = true)
-  private Usuario usuario;
+    @OneToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "usuario_id", nullable = false, unique = true)
+    private Usuario usuario;
 }

@@ -14,7 +14,6 @@ import uy.carga.tse.entidades.Vehiculo;
 @Transactional
 @Repository
 public interface VehiculoRepositorio extends CrudRepository<Vehiculo, UUID> {
-
     @Find
     Page<Vehiculo> porEmpresa(
         @By("empresa_id") UUID empresaId,
