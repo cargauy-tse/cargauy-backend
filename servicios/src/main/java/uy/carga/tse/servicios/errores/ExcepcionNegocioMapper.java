@@ -39,7 +39,11 @@ public class ExcepcionNegocioMapper
             log.warn("Servicio externo no disponible: {}", e.getMessage());
             mensaje = "El servicio no esta disponible en este momento";
         } else if (estado == Status.UNAUTHORIZED) {
-            log.warn("Autenticacion rechazada: {} {}", e.codigo(), e.getMessage());
+            log.warn(
+                "Autenticacion rechazada: {} {}",
+                e.codigo(),
+                e.getMessage()
+            );
         }
         return respuesta(estado, e.codigo(), mensaje);
     }

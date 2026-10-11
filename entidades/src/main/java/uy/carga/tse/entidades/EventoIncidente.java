@@ -14,9 +14,9 @@ import lombok.Setter;
 @NoArgsConstructor
 public class EventoIncidente extends EventoViaje {
 
-  /** Nombre de la relacion con sus archivos en ArchivoServicioLocal (varios). */
-  public static final String ADJUNTO_ARCHIVOS = "archivos";
+    /** Nombre de la relacion con sus archivos en ArchivoServicioLocal (varios). */
+    public static final String ADJUNTO_ARCHIVOS = "archivos";
 
-  @Column(columnDefinition = "text")
-  private String descripcion;
+    @Column(columnDefinition = "text")
+    private String descripcion;
 }

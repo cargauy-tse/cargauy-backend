@@ -11,12 +11,19 @@ class PermisoMapperTest {
 
     @Test
     void parsearFechaIso() {
-        assertEquals(LocalDate.of(2027, 12, 31), PermisoMapper.parsearFecha(" 2027-12-31 "));
+        assertEquals(
+            LocalDate.of(2027, 12, 31),
+            PermisoMapper.parsearFecha(" 2027-12-31 ")
+        );
     }
 
     @Test
     void parsearFechaInvalida() {
-        assertThrows(ValidacionNegocioException.class, () -> PermisoMapper.parsearFecha("31/12/2027"));
-        assertThrows(ValidacionNegocioException.class, () -> PermisoMapper.parsearFecha("2027-02-30"));
+        assertThrows(ValidacionNegocioException.class, () ->
+            PermisoMapper.parsearFecha("31/12/2027")
+        );
+        assertThrows(ValidacionNegocioException.class, () ->
+            PermisoMapper.parsearFecha("2027-02-30")
+        );
     }
 }

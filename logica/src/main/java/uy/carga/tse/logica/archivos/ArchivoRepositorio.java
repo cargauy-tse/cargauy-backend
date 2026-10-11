@@ -12,7 +12,6 @@ import uy.carga.tse.entidades.Archivo;
 @Transactional
 @Repository
 public interface ArchivoRepositorio extends CrudRepository<Archivo, UUID> {
-
     /** Ids de los archivos creados antes de {@code limite} que no estan adjuntos a nada. */
     @Query(
         "select a.id from Archivo a where a.creado < :limite" +

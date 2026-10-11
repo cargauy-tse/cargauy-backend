@@ -10,9 +10,13 @@ import java.util.List;
  * @param mensaje  descripcion legible del error (para desarrolladores, no para el usuario final)
  * @param detalles errores puntuales (ej. un campo invalido por elemento); puede ser vacio
  */
-public record ErrorDto(int estado, CodigoError codigo, String mensaje, List<String> detalles) {
-
-  public ErrorDto(int estado, CodigoError codigo, String mensaje) {
-    this(estado, codigo, mensaje, List.of());
-  }
+public record ErrorDto(
+    int estado,
+    CodigoError codigo,
+    String mensaje,
+    List<String> detalles
+) {
+    public ErrorDto(int estado, CodigoError codigo, String mensaje) {
+        this(estado, codigo, mensaje, List.of());
+    }
 }

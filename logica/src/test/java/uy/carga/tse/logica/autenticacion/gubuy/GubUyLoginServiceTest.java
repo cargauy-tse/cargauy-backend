@@ -1,7 +1,7 @@
 package uy.carga.tse.logica.autenticacion.gubuy;
 
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+import static uy.carga.tse.logica.autenticacion.gubuy.TestSupport.*;
 
 import java.net.URI;
 import java.security.KeyPair;
@@ -9,33 +9,50 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.logica.comun.excepciones.ServicioNoDisponibleException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static uy.carga.tse.logica.autenticacion.gubuy.TestSupport.*;
 
 class GubUyLoginServiceTest {
 
     /** gub.uy simulado: el id_token que devuelve se arma con el nonce que realmente se envio en /authorize. */
     static class FakeGubUy implements GubUyClient {
+
         final KeyPair keys = rsaKeys();
         final List<String> codes = new ArrayList<>();
         final List<String> verifiers = new ArrayList<>();
         String nonceToEcho = "?";
         boolean down;
 
-        @Override public OidcEndpoints discover() {
-            if (down) throw new ServicioNoDisponibleException(CodigoError.GUBUY_NO_DISPONIBLE, "gub.uy caido");
-            return new OidcEndpoints(ISSUER, ISSUER + "/authorize", ISSUER + "/token", ISSUER + "/jwks");
+        @Override
+        public OidcEndpoints discover() {
+            if (down) throw new ServicioNoDisponibleException(
+                CodigoError.GUBUY_NO_DISPONIBLE,
+                "gub.uy caido"
+            );
+            return new OidcEndpoints(
+                ISSUER,
+                ISSUER + "/authorize",
+                ISSUER + "/token",
+                ISSUER + "/jwks"
+            );
         }
-        @Override public TokenResponse exchangeCode(String code, String codeVerifier) {
+
+        @Override
+        public TokenResponse exchangeCode(String code, String codeVerifier) {
             codes.add(code);
             verifiers.add(codeVerifier);
-            return new TokenResponse(idToken(keys, "k1", Map.of("nonce", nonceToEcho)));
+            return new TokenResponse(
+                idToken(keys, "k1", Map.of("nonce", nonceToEcho))
+            );
         }
-        @Override public String fetchJwks() { return jwks(keys, "k1"); }
+
+        @Override
+        public String fetchJwks() {
+            return jwks(keys, "k1");
+        }
     }
 
     private FakeGubUy gubuy;
@@ -56,7 +73,13 @@ class GubUyLoginServiceTest {
         Map<String, String> out = new HashMap<>();
         for (String pair : uri.getRawQuery().split("&")) {
             String[] kv = pair.split("=", 2);
-            out.put(kv[0], java.net.URLDecoder.decode(kv[1], java.nio.charset.StandardCharsets.UTF_8));
+            out.put(
+                kv[0],
+                java.net.URLDecoder.decode(
+                    kv[1],
+                    java.nio.charset.StandardCharsets.UTF_8
+                )
+            );
         }
         return out;
     }
@@ -66,10 +89,18 @@ class GubUyLoginServiceTest {
         var start = service(false).start("https://app.carga.uy/inicio");
         var q = query(start.authorizationUri());
 
-        assertTrue(start.authorizationUri().toString().startsWith(ISSUER + "/authorize?"));
+        assertTrue(
+            start
+                .authorizationUri()
+                .toString()
+                .startsWith(ISSUER + "/authorize?")
+        );
         assertEquals("code", q.get("response_type"));
         assertEquals(CLIENT_ID, q.get("client_id"));
-        assertEquals("https://api.carga.uy/auth/gubuy/callback", q.get("redirect_uri"));
+        assertEquals(
+            "https://api.carga.uy/auth/gubuy/callback",
+            q.get("redirect_uri")
+        );
         assertEquals("openid personal_info document email", q.get("scope"));
         assertNotNull(q.get("state"));
         assertNotNull(q.get("nonce"));
@@ -83,7 +114,9 @@ class GubUyLoginServiceTest {
         var q = query(start.authorizationUri());
         assertEquals("S256", q.get("code_challenge_method"));
         assertNotNull(q.get("code_challenge"));
-        assertFalse(start.authorizationUri().toString().contains("code_verifier"));
+        assertFalse(
+            start.authorizationUri().toString().contains("code_verifier")
+        );
     }
 
     @Test
@@ -117,15 +150,22 @@ class GubUyLoginServiceTest {
     void rechazaStateQueNoCoincideYNoCanjeaElCodigo() {
         var svc = service(false);
         var start = svc.start(null);
-        var e = assertThrows(GubUyAuthException.class, () -> svc.complete("c", "state-ajeno", start.flowToken()));
+        var e = assertThrows(GubUyAuthException.class, () ->
+            svc.complete("c", "state-ajeno", start.flowToken())
+        );
         assertEquals(CodigoError.GUBUY_ESTADO_INVALIDO, e.codigo());
-        assertTrue(gubuy.codes.isEmpty(), "con state invalido no se debe canjear el code");
+        assertTrue(
+            gubuy.codes.isEmpty(),
+            "con state invalido no se debe canjear el code"
+        );
     }
 
     @Test
     void rechazaCallbackSinCookieDeFlujo() {
         var svc = service(false);
-        assertThrows(GubUyAuthException.class, () -> svc.complete("c", "s", null));
+        assertThrows(GubUyAuthException.class, () ->
+            svc.complete("c", "s", null)
+        );
     }
 
     @Test
@@ -134,28 +174,39 @@ class GubUyLoginServiceTest {
         var start = svc.start(null);
         var q = query(start.authorizationUri());
         gubuy.nonceToEcho = "nonce-de-otro-login";
-        assertThrows(GubUyAuthException.class, () -> svc.complete("c", q.get("state"), start.flowToken()));
+        assertThrows(GubUyAuthException.class, () ->
+            svc.complete("c", q.get("state"), start.flowToken())
+        );
     }
 
     @Test
     void returnToPorDefectoEsElPrimeroPermitido() {
         var start = service(false).start(null);
-        assertEquals("https://app.carga.uy/", new FlowStateService(config(false), CLOCK)
-                .verify(start.flowToken()).returnTo());
+        assertEquals(
+            "https://app.carga.uy/",
+            new FlowStateService(config(false), CLOCK)
+                .verify(start.flowToken())
+                .returnTo()
+        );
     }
 
     @Test
     void returnToFueraDeLaListaSeRechaza() {
         var svc = service(false);
         for (String malo : List.of(
-                "https://evil.example/",
-                "https://app.carga.uy.evil.example/",
-                "https://app.carga.uy@evil.example/",
-                "cargauy://auth.evil",
-                "javascript:alert(1)",
-                "https://app.carga.uy/ok#token=x",
-                "https://app.carga.uy/ok\r\nSet-Cookie: a=b")) {
-            var e = assertThrows(ValidacionNegocioException.class, () -> svc.start(malo), malo);
+            "https://evil.example/",
+            "https://app.carga.uy.evil.example/",
+            "https://app.carga.uy@evil.example/",
+            "cargauy://auth.evil",
+            "javascript:alert(1)",
+            "https://app.carga.uy/ok#token=x",
+            "https://app.carga.uy/ok\r\nSet-Cookie: a=b"
+        )) {
+            var e = assertThrows(
+                ValidacionNegocioException.class,
+                () -> svc.start(malo),
+                malo
+            );
             assertEquals(CodigoError.RETURN_TO_INVALIDO, e.codigo());
         }
     }
@@ -163,7 +214,9 @@ class GubUyLoginServiceTest {
     @Test
     void returnToPermitidos() {
         var svc = service(false);
-        assertDoesNotThrow(() -> svc.start("https://app.carga.uy/empresas?x=1"));
+        assertDoesNotThrow(() ->
+            svc.start("https://app.carga.uy/empresas?x=1")
+        );
         assertDoesNotThrow(() -> svc.start("cargauy://auth"));
         assertDoesNotThrow(() -> svc.start("cargauy://auth?x=1"));
     }
@@ -172,13 +225,18 @@ class GubUyLoginServiceTest {
     void returnToFromDevuelveVacioSiElFlujoEsInvalido() {
         var svc = service(false);
         assertTrue(svc.returnToFrom("basura").isEmpty());
-        assertEquals("https://app.carga.uy/", svc.returnToFrom(svc.start(null).flowToken()).orElseThrow());
+        assertEquals(
+            "https://app.carga.uy/",
+            svc.returnToFrom(svc.start(null).flowToken()).orElseThrow()
+        );
     }
 
     @Test
     void siGubUyNoEstaDisponibleStartFallaConUnavailable() {
         gubuy.down = true;
-        assertThrows(ServicioNoDisponibleException.class, () -> service(false).start(null));
+        assertThrows(ServicioNoDisponibleException.class, () ->
+            service(false).start(null)
+        );
     }
 
     @Test
@@ -198,6 +256,14 @@ class GubUyLoginServiceTest {
         var svc = service(false);
         var start = svc.start(null);
         gubuy.nonceToEcho = query(start.authorizationUri()).get("nonce");
-        assertNull(svc.complete("c", query(start.authorizationUri()).get("state"), start.flowToken()).rol());
+        assertNull(
+            svc
+                .complete(
+                    "c",
+                    query(start.authorizationUri()).get("state"),
+                    start.flowToken()
+                )
+                .rol()
+        );
     }
 }

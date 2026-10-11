@@ -42,7 +42,8 @@ public class ArchivoServicio implements ArchivoServicioLocal {
     // Tika es thread-safe para detect()
     private static final Tika TIKA = new Tika();
     private static final Logger log = LoggerFactory.getLogger(
-            ArchivoServicio.class);
+        ArchivoServicio.class
+    );
 
     @Inject
     ArchivoRepositorio archivoRepositorio;
@@ -58,14 +59,17 @@ public class ArchivoServicio implements ArchivoServicioLocal {
 
     @Override
     public Archivo adjuntar(
-            EntidadBase entidad,
-            String nombre,
-            ArchivoSubido subido) {
+        EntidadBase entidad,
+        String nombre,
+        ArchivoSubido subido
+    ) {
         String tipoEntidad = tipoDe(entidad);
         validarRelacion(nombre);
         if (subido == null || subido.contenido() == null) {
             throw new ValidacionNegocioException(
-                    CodigoError.ARCHIVO_SIN_CONTENIDO, "Falta el contenido del archivo");
+                CodigoError.ARCHIVO_SIN_CONTENIDO,
+                "Falta el contenido del archivo"
+            );
         }
 
         String clave = almacenamiento.generarClave();
@@ -97,19 +101,29 @@ public class ArchivoServicio implements ArchivoServicioLocal {
 
     @Override
     public Archivo reemplazar(
-            EntidadBase entidad,
-            String nombre,
-            ArchivoSubido subido) {
+        EntidadBase entidad,
+        String nombre,
+        ArchivoSubido subido
+    ) {
         validarRelacion(nombre);
         eliminarAdjuntos(
-                adjuntoRepositorio.deRelacion(tipoDe(entidad), entidad.getId(), nombre));
+            adjuntoRepositorio.deRelacion(
+                tipoDe(entidad),
+                entidad.getId(),
+                nombre
+            )
+        );
         return adjuntar(entidad, nombre, subido);
     }
 
     @Override
     public List<Archivo> listar(EntidadBase entidad, String nombre) {
         validarRelacion(nombre);
-        return adjuntoRepositorio.archivos(tipoDe(entidad), entidad.getId(), nombre);
+        return adjuntoRepositorio.archivos(
+            tipoDe(entidad),
+            entidad.getId(),
+            nombre
+        );
     }
 
     @Override
@@ -136,7 +150,8 @@ public class ArchivoServicio implements ArchivoServicioLocal {
     @Override
     public void eliminarTodos(EntidadBase entidad) {
         eliminarAdjuntos(
-                adjuntoRepositorio.deEntidad(tipoDe(entidad), entidad.getId()));
+            adjuntoRepositorio.deEntidad(tipoDe(entidad), entidad.getId())
+        );
     }
 
     @Override
@@ -184,39 +199,49 @@ public class ArchivoServicio implements ArchivoServicioLocal {
     }
 
     private ArchivoAdjunto buscarVinculo(
-            EntidadBase entidad,
-            String nombre,
-            UUID archivoId) {
+        EntidadBase entidad,
+        String nombre,
+        UUID archivoId
+    ) {
         validarRelacion(nombre);
         return adjuntoRepositorio
-                .vinculo(tipoDe(entidad), entidad.getId(), nombre, archivoId)
-                .orElseThrow(() -> new RecursoNoEncontradoException(
-                        CodigoError.ARCHIVO_NO_ENCONTRADO,
-                        "Archivo " + archivoId + " no adjunto a " + entidad +
-                                " en '" + nombre + "'"));
+            .vinculo(tipoDe(entidad), entidad.getId(), nombre, archivoId)
+            .orElseThrow(() ->
+                new RecursoNoEncontradoException(
+                    CodigoError.ARCHIVO_NO_ENCONTRADO,
+                    "Archivo " +
+                        archivoId +
+                        " no adjunto a " +
+                        entidad +
+                        " en '" +
+                        nombre +
+                        "'"
+                )
+            );
     }
 
     /** Ejecuta la accion al terminar la transaccion actual, con su resultado. */
     private void alTerminarTransaccion(Consumer<Boolean> accion) {
         transacciones.registerInterposedSynchronization(
-                new Synchronization() {
-                    @Override
-                    public void beforeCompletion() {
-                    }
+            new Synchronization() {
+                @Override
+                public void beforeCompletion() {}
 
-                    @Override
-                    public void afterCompletion(int estado) {
-                        accion.accept(estado == Status.STATUS_COMMITTED);
-                    }
-                });
+                @Override
+                public void afterCompletion(int estado) {
+                    accion.accept(estado == Status.STATUS_COMMITTED);
+                }
+            }
+        );
     }
 
     /** Nombre simple de la clase real de la entidad (sin el proxy de Hibernate). */
     static String tipoDe(EntidadBase entidad) {
         if (entidad == null || entidad.getId() == null) {
             throw new ValidacionNegocioException(
-                    CodigoError.ADJUNTO_INVALIDO,
-                    "La entidad tiene que estar persistida para adjuntarle archivos");
+                CodigoError.ADJUNTO_INVALIDO,
+                "La entidad tiene que estar persistida para adjuntarle archivos"
+            );
         }
         return Hibernate.getClass(entidad).getSimpleName();
     }
@@ -224,8 +249,9 @@ public class ArchivoServicio implements ArchivoServicioLocal {
     private static void validarRelacion(String nombre) {
         if (nombre == null || nombre.isBlank()) {
             throw new ValidacionNegocioException(
-                    CodigoError.ADJUNTO_INVALIDO,
-                    "Falta el nombre de la relacion del archivo");
+                CodigoError.ADJUNTO_INVALIDO,
+                "Falta el nombre de la relacion del archivo"
+            );
         }
     }
 
@@ -242,8 +268,8 @@ public class ArchivoServicio implements ArchivoServicioLocal {
         // Si no entra en la columna se recorta el principio, para conservar la
         // extension
         return nombre.length() > LARGO_MAXIMO_NOMBRE
-                ? nombre.substring(nombre.length() - LARGO_MAXIMO_NOMBRE)
-                : nombre;
+            ? nombre.substring(nombre.length() - LARGO_MAXIMO_NOMBRE)
+            : nombre;
     }
 
     /**

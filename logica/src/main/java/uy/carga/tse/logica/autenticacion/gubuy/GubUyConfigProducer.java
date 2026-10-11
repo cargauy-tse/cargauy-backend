@@ -3,7 +3,6 @@ package uy.carga.tse.logica.autenticacion.gubuy;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Singleton;
-
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.Base64;
@@ -36,33 +35,46 @@ public class GubUyConfigProducer {
     }
 
     static GubUyConfig fromLookup(Function<String, String> get) {
-        String scopes = orDefault(get.apply("GUBUY_SCOPES"), "openid personal_info document email auth_info");
+        String scopes = orDefault(
+            get.apply("GUBUY_SCOPES"),
+            "openid personal_info document email auth_info"
+        );
         String levelClaim = orDefault(get.apply("GUBUY_LEVEL_CLAIM"), "nid");
         String flowKey = get.apply("AUTH_FLOW_KEY");
         if (flowKey == null || flowKey.isBlank()) {
-            throw new IllegalStateException("Falta configuracion: AUTH_FLOW_KEY");
+            throw new IllegalStateException(
+                "Falta configuracion: AUTH_FLOW_KEY"
+            );
         }
         String allowed = get.apply("GUBUY_ALLOWED_RETURN");
         if (allowed == null || allowed.isBlank()) {
-            throw new IllegalStateException("Falta configuracion: GUBUY_ALLOWED_RETURN");
+            throw new IllegalStateException(
+                "Falta configuracion: GUBUY_ALLOWED_RETURN"
+            );
         }
         return new GubUyConfig(
-                get.apply("GUBUY_ISSUER"),
-                get.apply("GUBUY_CLIENT_ID"),
-                get.apply("GUBUY_CLIENT_SECRET"),
-                get.apply("GUBUY_REDIRECT_URI"),
-                Arrays.asList(scopes.trim().split("\\s+")),
-                Arrays.stream(allowed.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList(),
-                Base64.getDecoder().decode(flowKey.trim()),
-                Boolean.parseBoolean(orDefault(get.apply("GUBUY_PKCE"), "false")),
-                orDefault(get.apply("GUBUY_DOCUMENT_CLAIM"), "numero_documento"),
-                levelClaim.isBlank() ? null : levelClaim,
-                Duration.ofSeconds(3),
-                Duration.ofSeconds(5),
-                5,
-                Duration.ofSeconds(30),
-                Duration.ofMinutes(5),
-                Boolean.parseBoolean(orDefault(get.apply("GUBUY_COOKIE_SECURE"), "true")));
+            get.apply("GUBUY_ISSUER"),
+            get.apply("GUBUY_CLIENT_ID"),
+            get.apply("GUBUY_CLIENT_SECRET"),
+            get.apply("GUBUY_REDIRECT_URI"),
+            Arrays.asList(scopes.trim().split("\\s+")),
+            Arrays.stream(allowed.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .toList(),
+            Base64.getDecoder().decode(flowKey.trim()),
+            Boolean.parseBoolean(orDefault(get.apply("GUBUY_PKCE"), "false")),
+            orDefault(get.apply("GUBUY_DOCUMENT_CLAIM"), "numero_documento"),
+            levelClaim.isBlank() ? null : levelClaim,
+            Duration.ofSeconds(3),
+            Duration.ofSeconds(5),
+            5,
+            Duration.ofSeconds(30),
+            Duration.ofMinutes(5),
+            Boolean.parseBoolean(
+                orDefault(get.apply("GUBUY_COOKIE_SECURE"), "true")
+            )
+        );
     }
 
     private static String lookup(String name) {

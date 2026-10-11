@@ -56,9 +56,14 @@ class AlmacenamientoDiscoTest {
     @Test
     void guardarAbrirYEliminar() throws IOException {
         String clave = almacenamiento.generarClave();
-        byte[] contenido = "contenido de prueba".getBytes(StandardCharsets.UTF_8);
+        byte[] contenido = "contenido de prueba".getBytes(
+            StandardCharsets.UTF_8
+        );
 
-        long bytes = almacenamiento.guardar(clave, new ByteArrayInputStream(contenido));
+        long bytes = almacenamiento.guardar(
+            clave,
+            new ByteArrayInputStream(contenido)
+        );
 
         assertEquals(contenido.length, bytes);
         Path ruta = almacenamiento.ruta(clave);
@@ -71,34 +76,46 @@ class AlmacenamientoDiscoTest {
         almacenamiento.eliminar(clave);
 
         assertFalse(Files.exists(ruta));
-        assertThrows(RecursoNoEncontradoException.class, () -> almacenamiento.abrir(clave));
+        assertThrows(RecursoNoEncontradoException.class, () ->
+            almacenamiento.abrir(clave)
+        );
     }
 
     @Test
     void noSobrescribeUnArchivoExistente() {
         String clave = almacenamiento.generarClave();
-        almacenamiento.guardar(clave, new ByteArrayInputStream(new byte[] { 1 }));
+        almacenamiento.guardar(
+            clave,
+            new ByteArrayInputStream(new byte[] { 1 })
+        );
 
-        assertThrows(
-            IllegalStateException.class,
-            () -> almacenamiento.guardar(clave, new ByteArrayInputStream(new byte[] { 2 }))
+        assertThrows(IllegalStateException.class, () ->
+            almacenamiento.guardar(
+                clave,
+                new ByteArrayInputStream(new byte[] { 2 })
+            )
         );
     }
 
     @Test
     void rechazaClavesInvalidas() {
-        assertThrows(IllegalArgumentException.class, () -> almacenamiento.ruta("../../etc/passwd"));
-        assertThrows(IllegalArgumentException.class, () -> almacenamiento.ruta("ABC"));
-        assertThrows(IllegalArgumentException.class, () -> almacenamiento.ruta(null));
+        assertThrows(IllegalArgumentException.class, () ->
+            almacenamiento.ruta("../../etc/passwd")
+        );
+        assertThrows(IllegalArgumentException.class, () ->
+            almacenamiento.ruta("ABC")
+        );
+        assertThrows(IllegalArgumentException.class, () ->
+            almacenamiento.ruta(null)
+        );
     }
 
     @Test
     void fallaSinDirectorioConfigurado() {
         entorno.remove(AlmacenamientoDisco.VARIABLE_DIRECTORIO);
 
-        assertThrows(
-            IllegalStateException.class,
-            () -> new AlmacenamientoDisco().iniciar(entorno::get)
+        assertThrows(IllegalStateException.class, () ->
+            new AlmacenamientoDisco().iniciar(entorno::get)
         );
     }
 

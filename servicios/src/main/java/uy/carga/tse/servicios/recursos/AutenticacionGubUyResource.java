@@ -64,7 +64,12 @@ public class AutenticacionGubUyResource {
         RolesUsuario.parsear(rol); // falla antes de mandar al usuario a gub.uy
         GubUyLoginService.LoginStart inicio = login.start(returnTo, rol);
         return Response.seeOther(inicio.authorizationUri())
-            .cookie(cookieFlujo(inicio.flowToken(), (int) inicio.flowTtl().toSeconds()))
+            .cookie(
+                cookieFlujo(
+                    inicio.flowToken(),
+                    (int) inicio.flowTtl().toSeconds()
+                )
+            )
             .header("Cache-Control", "no-store")
             .build();
     }
@@ -91,7 +96,11 @@ public class AutenticacionGubUyResource {
             );
         }
         try {
-            GubUyLoginService.LoginResult resultado = login.complete(code, state, flujo);
+            GubUyLoginService.LoginResult resultado = login.complete(
+                code,
+                state,
+                flujo
+            );
             String token = sesiones.emitirToken(
                 resultado.identity(),
                 RolesUsuario.parsear(resultado.rol())

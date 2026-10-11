@@ -6,10 +6,9 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-
-import javax.crypto.SecretKey;
 import java.time.Clock;
 import java.util.Date;
+import javax.crypto.SecretKey;
 import uy.carga.tse.datatypes.error.CodigoError;
 
 /**
@@ -21,8 +20,13 @@ public class FlowStateService {
 
     private static final String ISSUER = "cargauy-gubuy-flow";
 
-    public record Flow(String state, String nonce, String codeVerifier, String returnTo, String rol) {
-    }
+    public record Flow(
+        String state,
+        String nonce,
+        String codeVerifier,
+        String returnTo,
+        String rol
+    ) {}
 
     private final SecretKey key;
     private final GubUyConfig config;
@@ -48,12 +52,12 @@ public class FlowStateService {
     public String sign(Flow flow) {
         Date now = Date.from(clock.instant());
         var builder = Jwts.builder()
-                .issuer(ISSUER)
-                .issuedAt(now)
-                .expiration(Date.from(clock.instant().plus(config.flowTtl())))
-                .claim("state", flow.state())
-                .claim("nonce", flow.nonce())
-                .claim("returnTo", flow.returnTo());
+            .issuer(ISSUER)
+            .issuedAt(now)
+            .expiration(Date.from(clock.instant().plus(config.flowTtl())))
+            .claim("state", flow.state())
+            .claim("nonce", flow.nonce())
+            .claim("returnTo", flow.returnTo());
         if (flow.rol() != null) {
             builder.claim("rol", flow.rol());
         }
@@ -65,24 +69,32 @@ public class FlowStateService {
 
     public Flow verify(String token) {
         if (token == null || token.isBlank()) {
-            throw new GubUyAuthException(CodigoError.GUBUY_ESTADO_INVALIDO, "Falta el estado del flujo de autenticacion");
+            throw new GubUyAuthException(
+                CodigoError.GUBUY_ESTADO_INVALIDO,
+                "Falta el estado del flujo de autenticacion"
+            );
         }
         try {
             Claims c = Jwts.parser()
-                    .verifyWith(key)
-                    .requireIssuer(ISSUER)
-                    .clock(() -> Date.from(clock.instant()))
-                    .build()
-                    .parseSignedClaims(token)
-                    .getPayload();
+                .verifyWith(key)
+                .requireIssuer(ISSUER)
+                .clock(() -> Date.from(clock.instant()))
+                .build()
+                .parseSignedClaims(token)
+                .getPayload();
             return new Flow(
-                    c.get("state", String.class),
-                    c.get("nonce", String.class),
-                    c.get("cv", String.class),
-                    c.get("returnTo", String.class),
-                    c.get("rol", String.class));
+                c.get("state", String.class),
+                c.get("nonce", String.class),
+                c.get("cv", String.class),
+                c.get("returnTo", String.class),
+                c.get("rol", String.class)
+            );
         } catch (JwtException | IllegalArgumentException e) {
-            throw new GubUyAuthException(CodigoError.GUBUY_ESTADO_INVALIDO, "El estado del flujo de autenticacion es invalido o expiro", e);
+            throw new GubUyAuthException(
+                CodigoError.GUBUY_ESTADO_INVALIDO,
+                "El estado del flujo de autenticacion es invalido o expiro",
+                e
+            );
         }
     }
 }

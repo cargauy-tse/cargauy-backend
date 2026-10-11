@@ -14,7 +14,7 @@ import lombok.Setter;
 @NoArgsConstructor
 public class EventoFin extends EventoViaje {
 
-  // true si el sistema genero el fin del viaje (no lo reporto el chofer)
-  @Column
-  private Boolean autogenerado;
+    // true si el sistema genero el fin del viaje (no lo reporto el chofer)
+    @Column
+    private Boolean autogenerado;
 }

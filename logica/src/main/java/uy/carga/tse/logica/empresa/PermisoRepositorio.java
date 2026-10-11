@@ -13,7 +13,6 @@ import uy.carga.tse.entidades.Permiso;
 @Transactional
 @Repository
 public interface PermisoRepositorio extends CrudRepository<Permiso, UUID> {
-
     @Find
     Optional<Permiso> deEmpresa(@By("empresa") Empresa empresa);
 }

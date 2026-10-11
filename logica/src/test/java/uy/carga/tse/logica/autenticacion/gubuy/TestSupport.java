@@ -3,7 +3,6 @@ package uy.carga.tse.logica.autenticacion.gubuy;
 import io.jsonwebtoken.Jwts;
 import jakarta.json.Json;
 import jakarta.json.JsonObjectBuilder;
-
 import java.math.BigInteger;
 import java.security.KeyPair;
 import java.security.interfaces.RSAPublicKey;
@@ -23,8 +22,7 @@ final class TestSupport {
     static final Instant NOW = Instant.parse("2026-10-08T12:00:00Z");
     static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
 
-    private TestSupport() {
-    }
+    private TestSupport() {}
 
     static GubUyConfig config(boolean pkce) {
         return config(pkce, "http://unused.invalid");
@@ -33,12 +31,24 @@ final class TestSupport {
     static GubUyConfig config(boolean pkce, String issuer) {
         byte[] key = new byte[32];
         java.util.Arrays.fill(key, (byte) 7);
-        return new GubUyConfig(issuer, CLIENT_ID, "s3cret:/+", "https://api.carga.uy/auth/gubuy/callback",
-                List.of("openid", "personal_info", "document", "email"),
-                List.of("https://app.carga.uy/", "cargauy://auth"),
-                key, pkce, "numero_documento", "nid",
-                Duration.ofSeconds(1), Duration.ofSeconds(1), 3, Duration.ofSeconds(30),
-                Duration.ofMinutes(5), true);
+        return new GubUyConfig(
+            issuer,
+            CLIENT_ID,
+            "s3cret:/+",
+            "https://api.carga.uy/auth/gubuy/callback",
+            List.of("openid", "personal_info", "document", "email"),
+            List.of("https://app.carga.uy/", "cargauy://auth"),
+            key,
+            pkce,
+            "numero_documento",
+            "nid",
+            Duration.ofSeconds(1),
+            Duration.ofSeconds(1),
+            3,
+            Duration.ofSeconds(30),
+            Duration.ofMinutes(5),
+            true
+        );
     }
 
     static KeyPair rsaKeys() {
@@ -49,32 +59,50 @@ final class TestSupport {
     static String jwks(KeyPair keys, String kid) {
         RSAPublicKey pub = (RSAPublicKey) keys.getPublic();
         JsonObjectBuilder jwk = Json.createObjectBuilder()
-                .add("kty", "RSA").add("kid", kid).add("use", "sig").add("alg", "RS256")
-                .add("n", b64(pub.getModulus())).add("e", b64(pub.getPublicExponent()));
-        return Json.createObjectBuilder().add("keys", Json.createArrayBuilder().add(jwk)).build().toString();
+            .add("kty", "RSA")
+            .add("kid", kid)
+            .add("use", "sig")
+            .add("alg", "RS256")
+            .add("n", b64(pub.getModulus()))
+            .add("e", b64(pub.getPublicExponent()));
+        return Json.createObjectBuilder()
+            .add("keys", Json.createArrayBuilder().add(jwk))
+            .build()
+            .toString();
     }
 
-    static String idToken(KeyPair keys, String kid, Map<String, Object> overrides) {
+    static String idToken(
+        KeyPair keys,
+        String kid,
+        Map<String, Object> overrides
+    ) {
         // la audiencia se resuelve antes de armar el builder: jjwt no permite reemplazarla despues
-        String audiencia = overrides.containsKey("aud") ? (String) overrides.get("aud") : CLIENT_ID;
+        String audiencia = overrides.containsKey("aud")
+            ? (String) overrides.get("aud")
+            : CLIENT_ID;
         var builder = Jwts.builder()
-                .header().keyId(kid).and()
-                .issuer(ISSUER)
-                .subject("uid-123")
-                .audience().add(audiencia).and()
-                .issuedAt(Date.from(NOW.minusSeconds(10)))
-                .expiration(Date.from(NOW.plusSeconds(300)))
-                .claim("nonce", "nonce-1")
-                .claim("numero_documento", "12345678")
-                .claim("email", "chofer@example.uy")
-                .claim("nid", 2);
+            .header()
+            .keyId(kid)
+            .and()
+            .issuer(ISSUER)
+            .subject("uid-123")
+            .audience()
+            .add(audiencia)
+            .and()
+            .issuedAt(Date.from(NOW.minusSeconds(10)))
+            .expiration(Date.from(NOW.plusSeconds(300)))
+            .claim("nonce", "nonce-1")
+            .claim("numero_documento", "12345678")
+            .claim("email", "chofer@example.uy")
+            .claim("nid", 2);
         overrides.forEach((k, v) -> {
             if (v == null) {
                 builder.claims().delete(k);
             } else {
                 switch (k) {
                     case "iss" -> builder.issuer((String) v);
-                    case "aud" -> { } // ya aplicada arriba
+                    case "aud" -> {
+                    } // ya aplicada arriba
                     case "exp" -> builder.expiration((Date) v);
                     default -> builder.claim(k, v);
                 }

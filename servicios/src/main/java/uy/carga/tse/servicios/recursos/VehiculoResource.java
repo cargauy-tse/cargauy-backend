@@ -58,9 +58,14 @@ public class VehiculoResource {
     ) {
         var pageRequest = params.toPageRequest();
         var sorts = params.toSorts(CAMPOS_ORDENABLES);
-        var pagina = empresaId == null
-            ? vehiculoServicio.listar(pageRequest, sorts)
-            : vehiculoServicio.listarPorEmpresa(empresaId, pageRequest, sorts);
+        var pagina =
+            empresaId == null
+                ? vehiculoServicio.listar(pageRequest, sorts)
+                : vehiculoServicio.listarPorEmpresa(
+                      empresaId,
+                      pageRequest,
+                      sorts
+                  );
         return PaginaDto.de(pagina);
     }
 
@@ -74,7 +79,10 @@ public class VehiculoResource {
     public Response crear(@Valid CrearVehiculoDto dto) {
         DetalleVehiculoDto creado = vehiculoServicio.crearVehiculo(dto);
         return Response.created(
-            uriInfo.getAbsolutePathBuilder().path(creado.id().toString()).build()
+            uriInfo
+                .getAbsolutePathBuilder()
+                .path(creado.id().toString())
+                .build()
         )
             .entity(creado)
             .build();

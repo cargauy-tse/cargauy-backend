@@ -29,7 +29,9 @@ class LimpiezaArchivosTest {
 
         limpieza.limpiar();
 
-        Instant despues = Instant.now().minus(LimpiezaArchivos.ANTIGUEDAD_MINIMA);
+        Instant despues = Instant.now().minus(
+            LimpiezaArchivos.ANTIGUEDAD_MINIMA
+        );
         ArgumentCaptor<Instant> limite = ArgumentCaptor.forClass(Instant.class);
         verify(limpieza.archivoRepositorio).huerfanos(limite.capture());
         assertFalse(limite.getValue().isBefore(antes));
@@ -40,11 +42,15 @@ class LimpiezaArchivosTest {
     void unErrorNoFrenaLaLimpiezaDeLosDemas() {
         UUID falla = UUID.randomUUID();
         UUID siguiente = UUID.randomUUID();
-        when(limpieza.archivoRepositorio.huerfanos(any()))
-                .thenReturn(List.of(falla, siguiente));
-        when(limpieza.servicioArchivos.eliminarHuerfano(falla))
-                .thenThrow(new IllegalStateException("falla"));
-        when(limpieza.servicioArchivos.eliminarHuerfano(siguiente)).thenReturn(true);
+        when(limpieza.archivoRepositorio.huerfanos(any())).thenReturn(
+            List.of(falla, siguiente)
+        );
+        when(limpieza.servicioArchivos.eliminarHuerfano(falla)).thenThrow(
+            new IllegalStateException("falla")
+        );
+        when(limpieza.servicioArchivos.eliminarHuerfano(siguiente)).thenReturn(
+            true
+        );
 
         limpieza.limpiar();
 

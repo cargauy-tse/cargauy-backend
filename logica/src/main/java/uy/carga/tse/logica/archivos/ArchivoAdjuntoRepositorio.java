@@ -15,8 +15,8 @@ import uy.carga.tse.entidades.ArchivoAdjunto;
 @Transactional
 @Repository
 public interface ArchivoAdjuntoRepositorio
-    extends CrudRepository<ArchivoAdjunto, UUID> {
-
+    extends CrudRepository<ArchivoAdjunto, UUID>
+{
     /** Archivos de una relacion de la entidad, en orden de alta. */
     @Query(
         "select a.archivo from ArchivoAdjunto a" +
@@ -44,6 +44,8 @@ public interface ArchivoAdjuntoRepositorio
     );
 
     /** Cantidad de adjuntos que apuntan al archivo. */
-    @Query("select count(a) from ArchivoAdjunto a where a.archivo.id = :archivoId")
+    @Query(
+        "select count(a) from ArchivoAdjunto a where a.archivo.id = :archivoId"
+    )
     long referencias(UUID archivoId);
 }

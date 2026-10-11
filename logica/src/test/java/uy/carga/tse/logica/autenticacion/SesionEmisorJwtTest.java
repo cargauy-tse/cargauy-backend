@@ -118,9 +118,14 @@ class SesionEmisorJwtTest {
     private UUID registroConcurrente(RuntimeException falla) {
         UUID id = UUID.randomUUID();
         doAnswer(i -> {
-            cuentas.put(IDENTIDAD.documento(), new Cuenta(id, Set.of(Rol.CHOFER)));
+            cuentas.put(
+                IDENTIDAD.documento(),
+                new Cuenta(id, Set.of(Rol.CHOFER))
+            );
             throw falla;
-        }).when(usuarios).registrarCiudadano(any());
+        })
+            .when(usuarios)
+            .registrarCiudadano(any());
         return id;
     }
 
@@ -154,7 +159,10 @@ class SesionEmisorJwtTest {
     @Test
     void conVariosRolesYSinIndicarCualEsAmbiguo() {
         alta(Rol.CHOFER, Rol.ENCARGADO_EMPRESA);
-        assertEquals(CodigoError.ROL_REQUERIDO, rechazo(IDENTIDAD, null).codigo());
+        assertEquals(
+            CodigoError.ROL_REQUERIDO,
+            rechazo(IDENTIDAD, null).codigo()
+        );
     }
 
     @Test
@@ -176,7 +184,10 @@ class SesionEmisorJwtTest {
             );
         }
         // sin pedir rol: sus roles internos no cuentan
-        assertEquals(CodigoError.USUARIO_SIN_ROLES, rechazo(IDENTIDAD, null).codigo());
+        assertEquals(
+            CodigoError.USUARIO_SIN_ROLES,
+            rechazo(IDENTIDAD, null).codigo()
+        );
     }
 
     @Test
@@ -214,7 +225,10 @@ class SesionEmisorJwtTest {
         persona = Optional.of(
             new DatosPersona("Ana", "Perez", HOY.minusYears(18).plusDays(1))
         );
-        assertEquals(CodigoError.MENOR_DE_EDAD, rechazo(IDENTIDAD, null).codigo());
+        assertEquals(
+            CodigoError.MENOR_DE_EDAD,
+            rechazo(IDENTIDAD, null).codigo()
+        );
         assertEquals(0, registrados.size());
     }
 
@@ -224,7 +238,10 @@ class SesionEmisorJwtTest {
             new DatosPersona("Ana", "Perez", HOY.minusYears(18))
         );
         // sin rol, pero quedo registrado
-        assertEquals(CodigoError.USUARIO_SIN_ROLES, rechazo(IDENTIDAD, null).codigo());
+        assertEquals(
+            CodigoError.USUARIO_SIN_ROLES,
+            rechazo(IDENTIDAD, null).codigo()
+        );
         assertEquals(1, registrados.size());
     }
 
@@ -240,8 +257,16 @@ class SesionEmisorJwtTest {
 
     @Test
     void sinCorreoNoSeRegistraNiSeConsultaLaPdi() {
-        GubUyIdentity sinCorreo = new GubUyIdentity("uid-1", "12345678", null, null);
-        assertEquals(CodigoError.EMAIL_REQUERIDO, rechazo(sinCorreo, null).codigo());
+        GubUyIdentity sinCorreo = new GubUyIdentity(
+            "uid-1",
+            "12345678",
+            null,
+            null
+        );
+        assertEquals(
+            CodigoError.EMAIL_REQUERIDO,
+            rechazo(sinCorreo, null).codigo()
+        );
         assertEquals(0, consultasPdi);
     }
 
@@ -288,15 +313,22 @@ class SesionEmisorJwtTest {
         doThrow(falla).when(usuarios).registrarCiudadano(any());
         assertSame(
             falla,
-            assertThrows(EJBException.class, () -> emisor.emitirToken(IDENTIDAD, null))
+            assertThrows(EJBException.class, () ->
+                emisor.emitirToken(IDENTIDAD, null)
+            )
         );
     }
 
     @Test
     void siElCorreoLoUsaOtroUsuarioSeInforma() {
-        doThrow(new ConflictoException(CodigoError.EMAIL_EN_USO, "email repetido"))
+        doThrow(
+            new ConflictoException(CodigoError.EMAIL_EN_USO, "email repetido")
+        )
             .when(usuarios)
             .registrarCiudadano(any());
-        assertEquals(CodigoError.EMAIL_EN_USO, rechazo(IDENTIDAD, null).codigo());
+        assertEquals(
+            CodigoError.EMAIL_EN_USO,
+            rechazo(IDENTIDAD, null).codigo()
+        );
     }
 }

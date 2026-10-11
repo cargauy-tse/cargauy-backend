@@ -13,7 +13,6 @@ import uy.carga.tse.entidades.Usuario;
 @Transactional
 @Repository
 public interface ChoferRepositorio extends CrudRepository<Chofer, UUID> {
-
     @Find
     Optional<Chofer> porUsuario(@By("usuario") Usuario usuario);
 }

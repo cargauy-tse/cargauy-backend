@@ -23,7 +23,8 @@ public class LimpiezaArchivos {
     static final Duration ANTIGUEDAD_MINIMA = Duration.ofDays(1);
 
     private static final Logger log = LoggerFactory.getLogger(
-            LimpiezaArchivos.class);
+        LimpiezaArchivos.class
+    );
 
     @Inject
     ArchivoRepositorio archivoRepositorio;
@@ -45,7 +46,11 @@ public class LimpiezaArchivos {
                     eliminados++;
                 }
             } catch (RuntimeException e) {
-                log.warn("No se pudo eliminar el archivo huerfano {}", archivoId, e);
+                log.warn(
+                    "No se pudo eliminar el archivo huerfano {}",
+                    archivoId,
+                    e
+                );
             }
         }
         if (eliminados > 0) {

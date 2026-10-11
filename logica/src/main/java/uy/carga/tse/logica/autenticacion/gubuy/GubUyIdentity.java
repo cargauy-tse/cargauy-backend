@@ -8,5 +8,9 @@ package uy.carga.tse.logica.autenticacion.gubuy;
  * @param email     correo electronico (puede ser null si no se solicito el scope)
  * @param nivel     nivel de seguridad de la identidad (puede ser null)
  */
-public record GubUyIdentity(String subject, String documento, String email, String nivel) {
-}
+public record GubUyIdentity(
+    String subject,
+    String documento,
+    String email,
+    String nivel
+) {}

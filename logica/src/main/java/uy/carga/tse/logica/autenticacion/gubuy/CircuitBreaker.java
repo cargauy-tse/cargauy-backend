@@ -17,7 +17,11 @@ import uy.carga.tse.logica.comun.excepciones.ServicioNoDisponibleException;
  */
 public class CircuitBreaker {
 
-    public enum State { CLOSED, OPEN, HALF_OPEN }
+    public enum State {
+        CLOSED,
+        OPEN,
+        HALF_OPEN,
+    }
 
     private final int failureThreshold;
     private final Duration openDuration;
@@ -28,9 +32,15 @@ public class CircuitBreaker {
     private Instant openedAt;
     private boolean probeInFlight;
 
-    public CircuitBreaker(int failureThreshold, Duration openDuration, Clock clock) {
+    public CircuitBreaker(
+        int failureThreshold,
+        Duration openDuration,
+        Clock clock
+    ) {
         if (failureThreshold < 1) {
-            throw new IllegalArgumentException("failureThreshold debe ser >= 1");
+            throw new IllegalArgumentException(
+                "failureThreshold debe ser >= 1"
+            );
         }
         this.failureThreshold = failureThreshold;
         this.openDuration = openDuration;
@@ -60,14 +70,20 @@ public class CircuitBreaker {
     private synchronized void acquire() {
         if (state == State.OPEN) {
             if (clock.instant().isBefore(openedAt.plus(openDuration))) {
-                throw new ServicioNoDisponibleException(CodigoError.GUBUY_NO_DISPONIBLE, "gub.uy no disponible (circuit breaker abierto)");
+                throw new ServicioNoDisponibleException(
+                    CodigoError.GUBUY_NO_DISPONIBLE,
+                    "gub.uy no disponible (circuit breaker abierto)"
+                );
             }
             state = State.HALF_OPEN;
             probeInFlight = false;
         }
         if (state == State.HALF_OPEN) {
             if (probeInFlight) {
-                throw new ServicioNoDisponibleException(CodigoError.GUBUY_NO_DISPONIBLE, "gub.uy no disponible (probando recuperacion)");
+                throw new ServicioNoDisponibleException(
+                    CodigoError.GUBUY_NO_DISPONIBLE,
+                    "gub.uy no disponible (probando recuperacion)"
+                );
             }
             probeInFlight = true; // un unico pedido de prueba
         }
@@ -82,7 +98,9 @@ public class CircuitBreaker {
     private synchronized void onFailure() {
         probeInFlight = false;
         consecutiveFailures++;
-        if (state == State.HALF_OPEN || consecutiveFailures >= failureThreshold) {
+        if (
+            state == State.HALF_OPEN || consecutiveFailures >= failureThreshold
+        ) {
             state = State.OPEN;
             openedAt = clock.instant();
         }

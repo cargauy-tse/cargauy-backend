@@ -34,10 +34,14 @@ import uy.carga.tse.logica.usuario.EncargadoEmpresaRepositorio;
 class EmpresaServicioTest {
 
     private static final UUID USUARIO_ID = UUID.randomUUID();
-    private static final ReemplazarPermisoDto DATOS =
-        new ReemplazarPermisoDto("ABC123", "2027-12-31");
-    private static final ArchivoSubido SUBIDO =
-        new ArchivoSubido("permiso.pdf", new ByteArrayInputStream(new byte[0]));
+    private static final ReemplazarPermisoDto DATOS = new ReemplazarPermisoDto(
+        "ABC123",
+        "2027-12-31"
+    );
+    private static final ArchivoSubido SUBIDO = new ArchivoSubido(
+        "permiso.pdf",
+        new ByteArrayInputStream(new byte[0])
+    );
 
     private final EmpresaServicio servicio = new EmpresaServicio();
     private final Empresa empresa = conId(new Empresa());
@@ -52,12 +56,15 @@ class EmpresaServicioTest {
 
         Principal caller = () -> USUARIO_ID.toString();
         when(servicio.contexto.getCallerPrincipal()).thenReturn(caller);
-        when(servicio.empresaRepositorio.findById(empresa.getId()))
-            .thenReturn(Optional.of(empresa));
-        when(servicio.permisoRepositorio.insert(any()))
-            .thenAnswer(i -> conId(i.getArgument(0)));
-        when(servicio.permisoRepositorio.update(any()))
-            .thenAnswer(i -> i.getArgument(0));
+        when(servicio.empresaRepositorio.findById(empresa.getId())).thenReturn(
+            Optional.of(empresa)
+        );
+        when(servicio.permisoRepositorio.insert(any())).thenAnswer(i ->
+            conId(i.getArgument(0))
+        );
+        when(servicio.permisoRepositorio.update(any())).thenAnswer(i ->
+            i.getArgument(0)
+        );
     }
 
     @Test
@@ -65,7 +72,11 @@ class EmpresaServicioTest {
         comoEncargado(true);
         archivoSubidoDeTipo("application/pdf");
 
-        DetallePermisoDto detalle = servicio.reemplazarPermiso(empresa.getId(), DATOS, SUBIDO);
+        DetallePermisoDto detalle = servicio.reemplazarPermiso(
+            empresa.getId(),
+            DATOS,
+            SUBIDO
+        );
 
         assertEquals("ABC123", detalle.codigoValidacion());
         assertEquals(LocalDate.of(2027, 12, 31), detalle.fechaVencimiento());
@@ -80,15 +91,25 @@ class EmpresaServicioTest {
         archivoSubidoDeTipo("application/pdf");
         Permiso existente = conId(new Permiso());
         existente.setEmpresa(empresa);
-        when(servicio.permisoRepositorio.deEmpresa(empresa)).thenReturn(Optional.of(existente));
+        when(servicio.permisoRepositorio.deEmpresa(empresa)).thenReturn(
+            Optional.of(existente)
+        );
 
-        DetallePermisoDto detalle = servicio.reemplazarPermiso(empresa.getId(), DATOS, SUBIDO);
+        DetallePermisoDto detalle = servicio.reemplazarPermiso(
+            empresa.getId(),
+            DATOS,
+            SUBIDO
+        );
 
         assertEquals(existente.getId(), detalle.id());
         assertEquals("ABC123", existente.getCodigoValidacion());
         verify(servicio.permisoRepositorio).update(existente);
         verify(servicio.permisoRepositorio, never()).insert(any());
-        verify(servicio.servicioArchivos).reemplazar(existente, Permiso.ADJUNTO_ARCHIVO, SUBIDO);
+        verify(servicio.servicioArchivos).reemplazar(
+            existente,
+            Permiso.ADJUNTO_ARCHIVO,
+            SUBIDO
+        );
     }
 
     @Test
@@ -96,9 +117,8 @@ class EmpresaServicioTest {
         comoEncargado(true);
         archivoSubidoDeTipo("image/png");
 
-        assertThrows(
-            ValidacionNegocioException.class,
-            () -> servicio.reemplazarPermiso(empresa.getId(), DATOS, SUBIDO)
+        assertThrows(ValidacionNegocioException.class, () ->
+            servicio.reemplazarPermiso(empresa.getId(), DATOS, SUBIDO)
         );
     }
 
@@ -106,9 +126,8 @@ class EmpresaServicioTest {
     void rechazaAlEncargadoDeOtraEmpresa() {
         comoEncargado(false);
 
-        assertThrows(
-            EmpresaAjenaException.class,
-            () -> servicio.reemplazarPermiso(empresa.getId(), DATOS, SUBIDO)
+        assertThrows(EmpresaAjenaException.class, () ->
+            servicio.reemplazarPermiso(empresa.getId(), DATOS, SUBIDO)
         );
         verifyNoInteractions(servicio.servicioArchivos);
         verify(servicio.permisoRepositorio, never()).insert(any());
@@ -117,19 +136,25 @@ class EmpresaServicioTest {
     @Test
     void rechazaOtrosRoles() {
         when(servicio.contexto.isCallerInRole(anyString())).thenReturn(false);
-        when(servicio.contexto.isCallerInRole(Roles.ADMINISTRADOR)).thenReturn(true);
-
-        assertThrows(
-            EmpresaAjenaException.class,
-            () -> servicio.reemplazarPermiso(empresa.getId(), DATOS, SUBIDO)
+        when(servicio.contexto.isCallerInRole(Roles.ADMINISTRADOR)).thenReturn(
+            true
         );
-        verifyNoInteractions(servicio.servicioArchivos, servicio.encargadoRepositorio);
+
+        assertThrows(EmpresaAjenaException.class, () ->
+            servicio.reemplazarPermiso(empresa.getId(), DATOS, SUBIDO)
+        );
+        verifyNoInteractions(
+            servicio.servicioArchivos,
+            servicio.encargadoRepositorio
+        );
     }
 
     @Test
     void eliminarEmpresaBorraSuPermisoYArchivos() {
         Permiso permiso = conId(new Permiso());
-        when(servicio.permisoRepositorio.deEmpresa(empresa)).thenReturn(Optional.of(permiso));
+        when(servicio.permisoRepositorio.deEmpresa(empresa)).thenReturn(
+            Optional.of(permiso)
+        );
 
         servicio.eliminarEmpresa(empresa.getId());
 
@@ -139,17 +164,22 @@ class EmpresaServicioTest {
     }
 
     private void comoEncargado(boolean gestiona) {
-        when(servicio.contexto.isCallerInRole(Roles.ENCARGADO_EMPRESA)).thenReturn(true);
-        when(servicio.encargadoRepositorio.gestiona(USUARIO_ID, empresa.getId())).thenReturn(gestiona);
+        when(
+            servicio.contexto.isCallerInRole(Roles.ENCARGADO_EMPRESA)
+        ).thenReturn(true);
+        when(
+            servicio.encargadoRepositorio.gestiona(USUARIO_ID, empresa.getId())
+        ).thenReturn(gestiona);
     }
 
     private void archivoSubidoDeTipo(String tipoMime) {
-        when(servicio.servicioArchivos.reemplazar(any(), anyString(), any()))
-            .thenAnswer(i -> {
-                Archivo archivo = new Archivo();
-                archivo.setNombre(((ArchivoSubido) i.getArgument(2)).nombre());
-                archivo.setTipoMime(tipoMime);
-                return archivo;
-            });
+        when(
+            servicio.servicioArchivos.reemplazar(any(), anyString(), any())
+        ).thenAnswer(i -> {
+            Archivo archivo = new Archivo();
+            archivo.setNombre(((ArchivoSubido) i.getArgument(2)).nombre());
+            archivo.setTipoMime(tipoMime);
+            return archivo;
+        });
     }
 }

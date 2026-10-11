@@ -5,7 +5,6 @@ package uy.carga.tse.logica.autenticacion.gubuy;
  * en las pruebas (incluido el escenario "gub.uy no responde").
  */
 public interface GubUyClient {
-
     /** Metadatos del OpenID Provider (/.well-known/openid-configuration). */
     OidcEndpoints discover();
 
@@ -15,9 +14,12 @@ public interface GubUyClient {
     /** Descarga el JWKS (JSON) con las claves publicas que firman los id_token. */
     String fetchJwks();
 
-    record OidcEndpoints(String issuer, String authorizationEndpoint, String tokenEndpoint, String jwksUri) {
-    }
+    record OidcEndpoints(
+        String issuer,
+        String authorizationEndpoint,
+        String tokenEndpoint,
+        String jwksUri
+    ) {}
 
-    record TokenResponse(String idToken) {
-    }
+    record TokenResponse(String idToken) {}
 }
