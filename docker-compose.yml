@@ -125,6 +125,9 @@ services:
       GUBUY_LEVEL_CLAIM: ${GUBUY_LEVEL_CLAIM:-}
       GUBUY_ALLOW_WEAK_RSA: ${GUBUY_ALLOW_WEAK_RSA:-false}
       PDI_PERSONAS: ${PDI_PERSONAS:-}
+      # Origenes de los fronts permitidos por CORS (ver CorsFilter)
+      FRONTOFFICE_URL: ${FRONTOFFICE_URL:-}
+      BACKOFFICE_URL: ${BACKOFFICE_URL:-}
     volumes:
       - ./ear/target:/opt/jboss/wildfly/standalone/deployments
       # En desarrollo los archivos quedan en ./archivos para poder inspeccionarlos
