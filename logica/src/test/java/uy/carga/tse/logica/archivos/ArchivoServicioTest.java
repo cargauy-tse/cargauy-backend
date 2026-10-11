@@ -1,7 +1,9 @@
 package uy.carga.tse.logica.archivos;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -15,15 +17,22 @@ import jakarta.transaction.Synchronization;
 import jakarta.transaction.TransactionSynchronizationRegistry;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
+import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.entidades.Archivo;
+import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoDescarga;
+import uy.carga.tse.logica.comun.excepciones.AccesoDenegadoException;
+import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
+import uy.carga.tse.logica.testsupport.Entidades;
 
 class ArchivoServicioTest {
 
@@ -160,6 +169,93 @@ class ArchivoServicioTest {
         verify(servicio.archivoRepositorio, never()).delete(any());
     }
 
+    @Test
+    void urlLlevaLaBaseYUnIdFirmado(@TempDir Path dir) {
+        ArchivoServicio servicio = servicio(dir);
+        Archivo archivo = guardado(servicio);
+        when(servicio.archivoRepositorio.findById(archivo.getId())).thenReturn(
+            Optional.of(archivo)
+        );
+
+        String url = servicio.url(archivo);
+
+        String prefijo = FirmaArchivosTest.URL_BASE + "/archivos/";
+        assertTrue(url.startsWith(prefijo), url);
+        String idFirmado = url.substring(prefijo.length());
+        assertEquals(archivo.getId(), servicio.firma.verificar(idFirmado));
+    }
+
+    @Test
+    void abrirFirmadoDevuelveElContenidoYLosMetadatos(@TempDir Path dir)
+        throws IOException {
+        ArchivoServicio servicio = servicio(dir);
+        Archivo archivo = guardado(servicio);
+        when(servicio.archivoRepositorio.findById(archivo.getId())).thenReturn(
+            Optional.of(archivo)
+        );
+
+        ArchivoDescarga descarga = servicio.abrirFirmado(
+            servicio.firma.firmar(archivo.getId())
+        );
+
+        assertEquals("permiso.pdf", descarga.nombre());
+        assertEquals("application/pdf", descarga.tipoMime());
+        assertEquals(3L, descarga.tamano());
+        assertTrue(descarga.seMuestraEnNavegador());
+        try (InputStream contenido = descarga.contenido()) {
+            assertArrayEquals(new byte[] { 1, 2, 3 }, contenido.readAllBytes());
+        }
+    }
+
+    @Test
+    void abrirFirmadoDeUnArchivoBorradoDa404(@TempDir Path dir) {
+        ArchivoServicio servicio = servicio(dir);
+        String idFirmado = servicio.firma.firmar(UUID.randomUUID());
+
+        RecursoNoEncontradoException e = assertThrows(
+            RecursoNoEncontradoException.class,
+            () -> servicio.abrirFirmado(idFirmado)
+        );
+        assertEquals(CodigoError.ARCHIVO_NO_ENCONTRADO, e.codigo());
+    }
+
+    @Test
+    void abrirFirmadoInvalidoNoConsultaLaBase(@TempDir Path dir) {
+        ArchivoServicio servicio = servicio(dir);
+
+        assertThrows(RecursoNoEncontradoException.class, () ->
+            servicio.abrirFirmado("no-firmado")
+        );
+        verifyNoInteractions(servicio.archivoRepositorio);
+    }
+
+    @Test
+    void abrirFirmadoVencidoNoConsultaLaBase(@TempDir Path dir) {
+        ArchivoServicio servicio = servicio(dir);
+        String idFirmado = servicio.firma.firmar(UUID.randomUUID());
+        servicio.firma.reloj = Clock.offset(
+            servicio.firma.reloj,
+            FirmaArchivos.VIGENCIA_POR_DEFECTO
+        );
+
+        assertThrows(AccesoDenegadoException.class, () ->
+            servicio.abrirFirmado(idFirmado)
+        );
+        verifyNoInteractions(servicio.archivoRepositorio);
+    }
+
+    @Test
+    void seMuestraEnNavegadorSoloParaTiposSeguros() {
+        assertTrue(ArchivoServicio.seMuestraEnNavegador("application/pdf"));
+        assertTrue(ArchivoServicio.seMuestraEnNavegador("image/png"));
+        assertFalse(ArchivoServicio.seMuestraEnNavegador("text/html"));
+        assertFalse(ArchivoServicio.seMuestraEnNavegador("image/svg+xml"));
+        assertFalse(
+            ArchivoServicio.seMuestraEnNavegador("application/octet-stream")
+        );
+        assertFalse(ArchivoServicio.seMuestraEnNavegador(null));
+    }
+
     private static ArchivoServicio servicio(Path dir) {
         ArchivoServicio servicio = new ArchivoServicio();
         servicio.archivoRepositorio = mock(ArchivoRepositorio.class);
@@ -169,16 +265,21 @@ class ArchivoServicioTest {
         servicio.almacenamiento.iniciar(
             Map.of(AlmacenamientoDisco.VARIABLE_DIRECTORIO, dir.toString())::get
         );
+        servicio.firma = FirmaArchivosTest.firma(FirmaArchivosTest.entorno());
         return servicio;
     }
 
     /** Archivo con contenido en disco. */
     private static Archivo guardado(ArchivoServicio servicio) {
-        Archivo archivo = new Archivo();
+        Archivo archivo = Entidades.conId(new Archivo());
         archivo.setClave(servicio.almacenamiento.generarClave());
-        servicio.almacenamiento.guardar(
-            archivo.getClave(),
-            new ByteArrayInputStream(new byte[] { 1, 2, 3 })
+        archivo.setNombre("permiso.pdf");
+        archivo.setTipoMime("application/pdf");
+        archivo.setTamano(
+            servicio.almacenamiento.guardar(
+                archivo.getClave(),
+                new ByteArrayInputStream(new byte[] { 1, 2, 3 })
+            )
         );
         return archivo;
     }

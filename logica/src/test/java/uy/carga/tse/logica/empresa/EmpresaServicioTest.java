@@ -1,6 +1,7 @@
 package uy.carga.tse.logica.empresa;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -20,12 +21,16 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import uy.carga.tse.datatypes.empresa.CrearEmpresaDto;
+import uy.carga.tse.datatypes.empresa.DetalleEmpresaDto;
+import uy.carga.tse.datatypes.empresa.ModificarEmpresaDto;
 import uy.carga.tse.datatypes.permiso.DetallePermisoDto;
 import uy.carga.tse.datatypes.permiso.ReemplazarPermisoDto;
 import uy.carga.tse.entidades.Archivo;
 import uy.carga.tse.entidades.Empresa;
 import uy.carga.tse.entidades.Permiso;
 import uy.carga.tse.entidades.enums.Roles;
+import uy.carga.tse.entidades.enums.Rubro;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoSubido;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
@@ -43,11 +48,15 @@ class EmpresaServicioTest {
         new ByteArrayInputStream(new byte[0])
     );
 
+    private static final String URL_ARCHIVO =
+        "http://localhost:8080/api/archivos/firmado";
+
     private final EmpresaServicio servicio = new EmpresaServicio();
     private final Empresa empresa = conId(new Empresa());
 
     @BeforeEach
     void preparar() {
+        empresa.setRubro(Rubro.OTRO);
         servicio.empresaRepositorio = mock(EmpresaRepositorio.class);
         servicio.permisoRepositorio = mock(PermisoRepositorio.class);
         servicio.encargadoRepositorio = mock(EncargadoEmpresaRepositorio.class);
@@ -81,6 +90,7 @@ class EmpresaServicioTest {
         assertEquals("ABC123", detalle.codigoValidacion());
         assertEquals(LocalDate.of(2027, 12, 31), detalle.fechaVencimiento());
         assertEquals("permiso.pdf", detalle.nombreArchivo());
+        assertEquals(URL_ARCHIVO, detalle.urlArchivo());
         verify(servicio.permisoRepositorio).insert(any());
         verify(servicio.permisoRepositorio, never()).update(any());
     }
@@ -163,6 +173,91 @@ class EmpresaServicioTest {
         verify(servicio.empresaRepositorio).delete(empresa);
     }
 
+    @Test
+    void obtenerIncluyeElPermisoConLaUrlDeSuArchivo() {
+        Permiso permiso = permisoConArchivo();
+
+        DetalleEmpresaDto detalle = servicio.obtener(empresa.getId());
+
+        assertEquals(permiso.getId(), detalle.permiso().id());
+        assertEquals("ABC123", detalle.permiso().codigoValidacion());
+        assertEquals("permiso.pdf", detalle.permiso().nombreArchivo());
+        assertEquals(URL_ARCHIVO, detalle.permiso().urlArchivo());
+    }
+
+    @Test
+    void obtenerSinPermisoNoLoIncluye() {
+        DetalleEmpresaDto detalle = servicio.obtener(empresa.getId());
+
+        assertNull(detalle.permiso());
+        verifyNoInteractions(servicio.servicioArchivos);
+    }
+
+    @Test
+    void obtenerPermisoSinArchivoNoTieneUrl() {
+        Permiso permiso = conId(new Permiso());
+        when(servicio.permisoRepositorio.deEmpresa(empresa)).thenReturn(
+            Optional.of(permiso)
+        );
+
+        DetalleEmpresaDto detalle = servicio.obtener(empresa.getId());
+
+        assertEquals(permiso.getId(), detalle.permiso().id());
+        assertNull(detalle.permiso().nombreArchivo());
+        assertNull(detalle.permiso().urlArchivo());
+        verify(servicio.servicioArchivos, never()).url(any());
+    }
+
+    @Test
+    void modificarEmpresaIncluyeElPermiso() {
+        permisoConArchivo();
+        when(servicio.empresaRepositorio.update(empresa)).thenReturn(empresa);
+
+        DetalleEmpresaDto detalle = servicio.modificarEmpresa(
+            empresa.getId(),
+            new ModificarEmpresaDto(
+                "Nueva",
+                "Nueva SA",
+                "123",
+                "Calle 1",
+                "otro"
+            )
+        );
+
+        assertEquals("Nueva", detalle.nombre());
+        assertEquals(URL_ARCHIVO, detalle.permiso().urlArchivo());
+    }
+
+    @Test
+    void crearEmpresaNoTienePermiso() {
+        when(servicio.empresaRepositorio.insert(any())).thenAnswer(i ->
+            conId(i.getArgument(0))
+        );
+
+        DetalleEmpresaDto detalle = servicio.crearEmpresa(
+            new CrearEmpresaDto("Nueva", "Nueva SA", "123", "Calle 1", "otro")
+        );
+
+        assertNull(detalle.permiso());
+        verifyNoInteractions(servicio.permisoRepositorio);
+    }
+
+    /** Permiso de la empresa con un archivo adjunto. */
+    private Permiso permisoConArchivo() {
+        Permiso permiso = conId(new Permiso());
+        permiso.setCodigoValidacion("ABC123");
+        when(servicio.permisoRepositorio.deEmpresa(empresa)).thenReturn(
+            Optional.of(permiso)
+        );
+        Archivo archivo = conId(new Archivo());
+        archivo.setNombre("permiso.pdf");
+        when(
+            servicio.servicioArchivos.obtener(permiso, Permiso.ADJUNTO_ARCHIVO)
+        ).thenReturn(Optional.of(archivo));
+        when(servicio.servicioArchivos.url(archivo)).thenReturn(URL_ARCHIVO);
+        return permiso;
+    }
+
     private void comoEncargado(boolean gestiona) {
         when(
             servicio.contexto.isCallerInRole(Roles.ENCARGADO_EMPRESA)
@@ -181,5 +276,6 @@ class EmpresaServicioTest {
             archivo.setTipoMime(tipoMime);
             return archivo;
         });
+        when(servicio.servicioArchivos.url(any())).thenReturn(URL_ARCHIVO);
     }
 }

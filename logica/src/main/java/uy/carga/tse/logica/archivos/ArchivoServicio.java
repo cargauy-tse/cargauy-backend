@@ -38,6 +38,17 @@ public class ArchivoServicio implements ArchivoServicioLocal {
     static final String TIPO_MIME_POR_DEFECTO = "application/octet-stream";
     static final String NOMBRE_POR_DEFECTO = "archivo";
     static final int LARGO_MAXIMO_NOMBRE = 255;
+    static final String RUTA_DESCARGA = "/archivos/";
+
+    // Tipos que el navegador puede mostrar sin riesgo. El resto se descarga,
+    // asi un HTML o SVG subido no ejecuta scripts en el origen de la API
+    static final Set<String> TIPOS_MOSTRABLES_EN_NAVEGADOR = Set.of(
+        "application/pdf",
+        "image/png",
+        "image/jpeg",
+        "image/gif",
+        "image/webp"
+    );
 
     // Tika es thread-safe para detect()
     private static final Tika TIKA = new Tika();
@@ -53,6 +64,9 @@ public class ArchivoServicio implements ArchivoServicioLocal {
 
     @Inject
     AlmacenamientoDisco almacenamiento;
+
+    @Inject
+    FirmaArchivos firma;
 
     @Resource
     TransactionSynchronizationRegistry transacciones;
@@ -134,6 +148,31 @@ public class ArchivoServicio implements ArchivoServicioLocal {
     @Override
     public InputStream abrir(Archivo archivo) {
         return almacenamiento.abrir(archivo.getClave());
+    }
+
+    @Override
+    public String url(Archivo archivo) {
+        return firma.urlBase() + RUTA_DESCARGA + firma.firmar(archivo.getId());
+    }
+
+    @Override
+    public ArchivoDescarga abrirFirmado(String idFirmado) {
+        UUID archivoId = firma.verificar(idFirmado);
+        Archivo archivo = archivoRepositorio
+            .findById(archivoId)
+            .orElseThrow(() ->
+                new RecursoNoEncontradoException(
+                    CodigoError.ARCHIVO_NO_ENCONTRADO,
+                    "Archivo no encontrado: " + archivoId
+                )
+            );
+        return new ArchivoDescarga(
+            archivo.getNombre(),
+            archivo.getTipoMime(),
+            archivo.getTamano(),
+            seMuestraEnNavegador(archivo.getTipoMime()),
+            almacenamiento.abrir(archivo.getClave())
+        );
     }
 
     @Override
@@ -270,6 +309,13 @@ public class ArchivoServicio implements ArchivoServicioLocal {
         return nombre.length() > LARGO_MAXIMO_NOMBRE
             ? nombre.substring(nombre.length() - LARGO_MAXIMO_NOMBRE)
             : nombre;
+    }
+
+    static boolean seMuestraEnNavegador(String tipoMime) {
+        // Set.of no acepta contains(null)
+        return (
+            tipoMime != null && TIPOS_MOSTRABLES_EN_NAVEGADOR.contains(tipoMime)
+        );
     }
 
     /**

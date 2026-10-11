@@ -21,6 +21,19 @@ public interface ArchivoServicioLocal {
      */
     record ArchivoSubido(String nombre, InputStream contenido) {}
 
+    /**
+     * Archivo listo para descargar. {@code seMuestraEnNavegador} indica si el
+     * navegador puede mostrarlo (si no, se descarga). Quien lo recibe tiene
+     * que cerrar el contenido.
+     */
+    record ArchivoDescarga(
+        String nombre,
+        String tipoMime,
+        long tamano,
+        boolean seMuestraEnNavegador,
+        InputStream contenido
+    ) {}
+
     /** Guarda el archivo y lo agrega a la relacion {@code nombre} de la entidad. */
     Archivo adjuntar(EntidadBase entidad, String nombre, ArchivoSubido archivo);
 
@@ -42,6 +55,18 @@ public interface ArchivoServicioLocal {
 
     /** Contenido en disco del archivo. Quien lo llama tiene que cerrarlo. */
     InputStream abrir(Archivo archivo);
+
+    /**
+     * URL absoluta de descarga del archivo. Lleva el id firmado y vence segun
+     * {@code ARCHIVOS_URL_VIGENCIA_MINUTOS}, asi que no hay que guardarla.
+     */
+    String url(Archivo archivo);
+
+    /**
+     * Archivo de un id firmado por {@link #url}. Un id invalido da 404 y uno
+     * vencido 403 ({@code ENLACE_ARCHIVO_VENCIDO}).
+     */
+    ArchivoDescarga abrirFirmado(String idFirmado);
 
     /** Quita el vinculo; el Archivo y su contenido se conservan. */
     void quitar(EntidadBase entidad, String nombre, UUID archivoId);

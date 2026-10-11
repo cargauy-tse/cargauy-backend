@@ -12,12 +12,18 @@ public final class PermisoMapper {
 
     private PermisoMapper() {}
 
-    public static DetallePermisoDto aDetalle(Permiso p, Archivo archivo) {
+    /** {@code archivo} y {@code urlArchivo} pueden ser null. */
+    public static DetallePermisoDto aDetalle(
+        Permiso p,
+        Archivo archivo,
+        String urlArchivo
+    ) {
         return new DetallePermisoDto(
             p.getId(),
             p.getCodigoValidacion(),
             p.getFechaVencimiento(),
-            archivo.getNombre()
+            archivo == null ? null : archivo.getNombre(),
+            urlArchivo
         );
     }
 
