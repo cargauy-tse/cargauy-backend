@@ -9,13 +9,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.error.ErrorDto;
-import uy.carga.tse.logica.excepciones.AccesoDenegadoException;
-import uy.carga.tse.logica.excepciones.ConflictoException;
-import uy.carga.tse.logica.excepciones.ExcepcionNegocio;
-import uy.carga.tse.logica.excepciones.NoAutenticadoException;
-import uy.carga.tse.logica.excepciones.RecursoNoEncontradoException;
-import uy.carga.tse.logica.excepciones.ServicioNoDisponibleException;
-import uy.carga.tse.logica.excepciones.ValidacionNegocioException;
+import uy.carga.tse.logica.comun.excepciones.AccesoDenegadoException;
+import uy.carga.tse.logica.comun.excepciones.ConflictoException;
+import uy.carga.tse.logica.comun.excepciones.ExcepcionNegocio;
+import uy.carga.tse.logica.comun.excepciones.NoAutenticadoException;
+import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
+import uy.carga.tse.logica.comun.excepciones.ServicioNoDisponibleException;
+import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 
 /**
  * Traduce las excepciones de negocio a {@link ErrorDto}: la categoria de la

@@ -8,10 +8,10 @@ import jakarta.security.enterprise.identitystore.IdentityStore;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import uy.carga.tse.logica.api.AutenticacionServicioLocal;
-import uy.carga.tse.logica.excepciones.NoAutenticadoException;
-import uy.carga.tse.logica.seguridad.Identidad;
-import uy.carga.tse.logica.seguridad.ServicioJwt;
+import uy.carga.tse.logica.autenticacion.AutenticacionServicioLocal;
+import uy.carga.tse.logica.autenticacion.Identidad;
+import uy.carga.tse.logica.autenticacion.ServicioJwt;
+import uy.carga.tse.logica.comun.excepciones.NoAutenticadoException;
 
 /**
  * Valida un {@link CredencialJwt}: el token tiene que estar bien firmado y

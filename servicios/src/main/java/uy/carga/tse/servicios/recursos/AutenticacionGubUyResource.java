@@ -14,12 +14,12 @@ import java.nio.charset.StandardCharsets;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import uy.carga.tse.datatypes.error.CodigoError;
-import uy.carga.tse.logica.excepciones.ExcepcionNegocio;
-import uy.carga.tse.logica.seguridad.RolesUsuario;
-import uy.carga.tse.logica.seguridad.gubuy.GubUyAuthException;
-import uy.carga.tse.logica.seguridad.gubuy.GubUyConfig;
-import uy.carga.tse.logica.seguridad.gubuy.GubUyLoginService;
-import uy.carga.tse.logica.seguridad.gubuy.SesionEmisorJwt;
+import uy.carga.tse.logica.autenticacion.RolesUsuario;
+import uy.carga.tse.logica.autenticacion.gubuy.GubUyAuthException;
+import uy.carga.tse.logica.autenticacion.gubuy.GubUyConfig;
+import uy.carga.tse.logica.autenticacion.gubuy.GubUyLoginService;
+import uy.carga.tse.logica.autenticacion.gubuy.SesionEmisorJwt;
+import uy.carga.tse.logica.comun.excepciones.ExcepcionNegocio;
 
 /**
  * Login con gub.uy (ID Uruguay, OpenID Connect). Endpoints publicos: no llevan

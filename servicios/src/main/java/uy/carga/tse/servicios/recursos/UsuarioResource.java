@@ -18,14 +18,14 @@ import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
 import java.util.Set;
 import java.util.UUID;
-import uy.carga.tse.datatypes.paginacion.PaginaDTO;
+import uy.carga.tse.datatypes.paginacion.PaginaDto;
 import uy.carga.tse.datatypes.paginacion.PaginacionParams;
 import uy.carga.tse.datatypes.usuario.CrearUsuarioDto;
 import uy.carga.tse.datatypes.usuario.DetalleUsuarioDto;
 import uy.carga.tse.datatypes.usuario.ModificarUsuarioDto;
 import uy.carga.tse.datatypes.usuario.ResumenUsuarioDto;
 import uy.carga.tse.entidades.enums.Roles;
-import uy.carga.tse.logica.api.UsuarioServicioLocal;
+import uy.carga.tse.logica.usuario.UsuarioServicioLocal;
 
 @RolesAllowed(Roles.ADMINISTRADOR)
 @Path("/usuarios")
@@ -48,10 +48,10 @@ public class UsuarioResource {
     UriInfo uriInfo;
 
     @GET
-    public PaginaDTO<ResumenUsuarioDto> listar(
+    public PaginaDto<ResumenUsuarioDto> listar(
         @BeanParam @Valid PaginacionParams params
     ) {
-        return PaginaDTO.de(
+        return PaginaDto.de(
             usuarioServicio.listar(
                 params.toPageRequest(),
                 params.toSorts(CAMPOS_ORDENABLES)

@@ -20,7 +20,7 @@ import lombok.Setter;
 @NoArgsConstructor
 public class InspeccionTecnicaVehicular extends EntidadBase {
 
-  /** Nombre de la relacion con su archivo en ServicioArchivos (uno solo). */
+  /** Nombre de la relacion con su archivo en ArchivoServicioLocal (uno solo). */
   public static final String ADJUNTO_ARCHIVO = "archivo";
 
   @Column(name = "fecha_vencimiento", nullable = false)

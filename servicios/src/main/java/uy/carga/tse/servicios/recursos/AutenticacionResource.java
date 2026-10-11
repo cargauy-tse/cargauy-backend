@@ -10,7 +10,7 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import uy.carga.tse.datatypes.usuario.DetalleSesionDto;
 import uy.carga.tse.datatypes.usuario.IniciarSesionDto;
-import uy.carga.tse.logica.api.AutenticacionServicioLocal;
+import uy.carga.tse.logica.autenticacion.AutenticacionServicioLocal;
 
 @Path("/auth")
 @RequestScoped

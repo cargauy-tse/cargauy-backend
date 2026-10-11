@@ -30,7 +30,7 @@ services:
       postgis:
         condition: service_healthy
     volumes:
-      - ./base_de_datos/postgis/migrations:/flyway/sql:ro
+      - ./infra/postgis/migrations:/flyway/sql:ro
 
   mongodb:
     image: mongo:9.0.2
@@ -40,7 +40,7 @@ services:
       - "27017:27017"
     volumes:
       - mongodb_data:/data/db
-      - ./base_de_datos/mongodb/init:/docker-entrypoint-initdb.d
+      - ./infra/mongodb/init:/docker-entrypoint-initdb.d
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
       interval: 5s
@@ -80,7 +80,7 @@ services:
   wildfly-logica:
     build:
       context: .
-      dockerfile: wildfly/logica/Dockerfile
+      dockerfile: infra/wildfly/logica/Dockerfile
       target: dev
     depends_on:
       flyway:
@@ -137,7 +137,7 @@ services:
   wildfly-ingesta:
     build:
       context: .
-      dockerfile: wildfly/ingesta/Dockerfile
+      dockerfile: infra/wildfly/ingesta/Dockerfile
       target: dev
     depends_on:
       mongodb:

@@ -18,7 +18,7 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import uy.carga.tse.logica.excepciones.RecursoNoEncontradoException;
+import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 
 class AlmacenamientoDiscoTest {
 

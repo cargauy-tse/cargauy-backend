@@ -19,7 +19,7 @@ import lombok.Setter;
 @NoArgsConstructor
 public class PermisoNacionalDeCirculacion extends EntidadBase {
 
-  /** Nombre de la relacion con su archivo en ServicioArchivos (uno solo). */
+  /** Nombre de la relacion con su archivo en ArchivoServicioLocal (uno solo). */
   public static final String ADJUNTO_ARCHIVO = "archivo";
 
   @Column(nullable = false)

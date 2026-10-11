@@ -27,6 +27,7 @@ out/
 # VS Code
 .vscode/
 
+
 # WildFly / app server local
 standalone/data/
 standalone/log/

@@ -12,7 +12,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import uy.carga.tse.logica.repositorios.ArchivoRepositorio;
 
 class LimpiezaArchivosTest {
 
@@ -21,7 +20,7 @@ class LimpiezaArchivosTest {
     @BeforeEach
     void preparar() {
         limpieza.archivoRepositorio = mock(ArchivoRepositorio.class);
-        limpieza.servicioArchivos = mock(ServicioArchivos.class);
+        limpieza.servicioArchivos = mock(ArchivoServicioLocal.class);
     }
 
     @Test
