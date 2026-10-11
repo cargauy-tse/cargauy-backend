@@ -3,11 +3,9 @@ package uy.carga.tse.entidades;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
-import java.time.Instant;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.hibernate.annotations.CreationTimestamp;
 
 /**
  * Metadatos de un archivo. Los bytes se guardan en disco, en un archivo
@@ -35,10 +33,4 @@ public class Archivo extends EntidadBase {
     // Tamanio en bytes
     @Column(nullable = false)
     private Long tamano;
-
-    // Momento del alta; lo usa LimpiezaArchivos para borrar los que quedan sin
-    // adjuntar
-    @CreationTimestamp
-    @Column(nullable = false, updatable = false)
-    private Instant creado;
 }

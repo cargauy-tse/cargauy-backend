@@ -8,12 +8,10 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import java.time.Instant;
 import java.util.UUID;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.hibernate.annotations.CreationTimestamp;
 
 /**
  * Vinculo polimorfico entre una entidad cualquiera y un {@link Archivo}. La
@@ -55,11 +53,4 @@ public class ArchivoAdjunto extends EntidadBase {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "archivo_id", nullable = false)
     private Archivo archivo;
-
-    // Momento del alta; da el orden de los archivos de una relacion. Se toma
-    // del reloj de la JVM y no de la base: current_timestamp es el inicio de la
-    // transaccion y empataria los adjuntos creados en una misma transaccion
-    @CreationTimestamp
-    @Column(nullable = false, updatable = false)
-    private Instant creado;
 }
