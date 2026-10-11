@@ -4,13 +4,12 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * @param rol rol con el que se inicia la sesion; opcional si el usuario tiene
- *            un unico rol
+ * @param rol rol con el que se inicia la sesion
  */
 public record IniciarSesionDto(
     @NotBlank @Size(max = 255) String ci,
     @NotBlank @Size(max = 128) String contrasenia,
-    @Size(max = 64) String rol
+    @NotBlank @Size(max = 64) String rol
 ) {
     @Override
     public String toString() {

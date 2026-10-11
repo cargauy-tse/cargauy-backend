@@ -6,5 +6,8 @@ public record DetalleSesionDto(
     String token,
     String tipo,
     Instant expiraEn,
-    String rol
+    String rol,
+    String ci,
+    String nombre,
+    String apellido
 ) {}

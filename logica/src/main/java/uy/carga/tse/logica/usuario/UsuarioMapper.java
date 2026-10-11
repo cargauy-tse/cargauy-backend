@@ -82,12 +82,15 @@ public final class UsuarioMapper {
         );
     }
 
-    public static DetalleSesionDto aDetalle(Sesion s) {
+    public static DetalleSesionDto aDetalle(Sesion s, Usuario u) {
         return new DetalleSesionDto(
             s.token(),
             "Bearer",
             s.expiraEn(),
-            s.rol().name()
+            s.rol().name(),
+            u.getCi(),
+            u.getNombre(),
+            u.getApellido()
         );
     }
 

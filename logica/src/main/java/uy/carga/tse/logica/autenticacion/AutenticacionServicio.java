@@ -47,7 +47,7 @@ public class AutenticacionServicio implements AutenticacionServicioLocal {
         }
 
         Rol rol = RolesUsuario.elegir(roles.de(usuario), pedido);
-        return UsuarioMapper.aDetalle(servicioJwt.emitir(usuario.getId(), rol));
+        return UsuarioMapper.aDetalle(servicioJwt.emitir(usuario.getId(), rol), usuario);
     }
 
     @Override
