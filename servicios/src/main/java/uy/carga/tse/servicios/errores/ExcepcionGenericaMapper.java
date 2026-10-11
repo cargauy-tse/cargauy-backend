@@ -1,14 +1,13 @@
 package uy.carga.tse.servicios.errores;
 
 import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.Response.Status;
 import jakarta.ws.rs.ext.ExceptionMapper;
 import jakarta.ws.rs.ext.Provider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import uy.carga.tse.datatypes.error.ErrorDto;
+import uy.carga.tse.datatypes.error.CodigoError;
 
 @Provider
 public class ExcepcionGenericaMapper implements ExceptionMapper<Exception> {
@@ -23,21 +22,17 @@ public class ExcepcionGenericaMapper implements ExceptionMapper<Exception> {
             e instanceof WebApplicationException web &&
             web.getResponse().getStatus() < 500
         ) {
-            int estado = web.getResponse().getStatus();
-            return Response.status(estado)
-                .type(MediaType.APPLICATION_JSON)
-                .entity(new ErrorDto(estado, web.getMessage()))
-                .build();
+            return ExcepcionNegocioMapper.respuesta(
+                web.getResponse().getStatus(),
+                CodigoError.SOLICITUD_INVALIDA,
+                web.getMessage()
+            );
         }
         log.error("Error no controlado", e);
-        return Response.status(Status.INTERNAL_SERVER_ERROR)
-            .type(MediaType.APPLICATION_JSON)
-            .entity(
-                new ErrorDto(
-                    Status.INTERNAL_SERVER_ERROR.getStatusCode(),
-                    "Error interno del servidor"
-                )
-            )
-            .build();
+        return ExcepcionNegocioMapper.respuesta(
+            Status.INTERNAL_SERVER_ERROR,
+            CodigoError.ERROR_INTERNO,
+            "Error interno del servidor"
+        );
     }
 }

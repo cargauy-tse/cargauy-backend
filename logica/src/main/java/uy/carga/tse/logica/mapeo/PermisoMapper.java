@@ -2,6 +2,7 @@ package uy.carga.tse.logica.mapeo;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.permiso.DetallePermisoDto;
 import uy.carga.tse.entidades.Archivo;
 import uy.carga.tse.entidades.Permiso;
@@ -26,6 +27,7 @@ public final class PermisoMapper {
             return LocalDate.parse(valor.trim());
         } catch (DateTimeParseException e) {
             throw new ValidacionNegocioException(
+                CodigoError.FECHA_INVALIDA,
                 "Fecha invalida: " + valor + ". Formato esperado: yyyy-MM-dd"
             );
         }

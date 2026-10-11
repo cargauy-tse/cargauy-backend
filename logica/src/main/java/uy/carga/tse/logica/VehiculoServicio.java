@@ -7,6 +7,7 @@ import jakarta.ejb.Stateless;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.UUID;
+import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.vehiculo.CrearVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.DetalleVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.ModificarVehiculoDto;
@@ -34,6 +35,7 @@ public class VehiculoServicio implements VehiculoServicioLocal {
             .findById(dto.empresaId())
             .orElseThrow(() ->
                 new RecursoNoEncontradoException(
+                    CodigoError.EMPRESA_NO_ENCONTRADA,
                     "Empresa no encontrada: " + dto.empresaId()
                 )
             );
@@ -106,6 +108,7 @@ public class VehiculoServicio implements VehiculoServicioLocal {
             .findById(id)
             .orElseThrow(() ->
                 new RecursoNoEncontradoException(
+                    CodigoError.VEHICULO_NO_ENCONTRADO,
                     "Vehiculo no encontrado: " + id
                 )
             );

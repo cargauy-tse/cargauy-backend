@@ -8,6 +8,7 @@ import jakarta.ws.rs.core.Response.Status;
 import jakarta.ws.rs.ext.ExceptionMapper;
 import jakarta.ws.rs.ext.Provider;
 import java.util.List;
+import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.error.ErrorDto;
 
 /** Violaciones de Bean Validation (@Valid en los parametros de los resources). */
@@ -32,6 +33,7 @@ public class ValidacionMapper
             .entity(
                 new ErrorDto(
                     Status.BAD_REQUEST.getStatusCode(),
+                    CodigoError.DATOS_INVALIDOS,
                     "Datos invalidos",
                     detalles
                 )

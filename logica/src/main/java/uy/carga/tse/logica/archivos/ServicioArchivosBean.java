@@ -20,6 +20,7 @@ import org.apache.tika.Tika;
 import org.hibernate.Hibernate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.entidades.Archivo;
 import uy.carga.tse.entidades.ArchivoAdjunto;
 import uy.carga.tse.entidades.EntidadBase;
@@ -65,7 +66,8 @@ public class ServicioArchivosBean implements ServicioArchivos {
         String tipoEntidad = tipoDe(entidad);
         validarRelacion(nombre);
         if (subido == null || subido.contenido() == null) {
-            throw new ValidacionNegocioException("Falta el contenido del archivo");
+            throw new ValidacionNegocioException(
+                    CodigoError.ARCHIVO_SIN_CONTENIDO, "Falta el contenido del archivo");
         }
 
         String clave = almacenamiento.generarClave();
@@ -191,6 +193,7 @@ public class ServicioArchivosBean implements ServicioArchivos {
         return adjuntoRepositorio
                 .vinculo(tipoDe(entidad), entidad.getId(), nombre, archivoId)
                 .orElseThrow(() -> new RecursoNoEncontradoException(
+                        CodigoError.ARCHIVO_NO_ENCONTRADO,
                         "Archivo " + archivoId + " no adjunto a " + entidad +
                                 " en '" + nombre + "'"));
     }
@@ -214,6 +217,7 @@ public class ServicioArchivosBean implements ServicioArchivos {
     static String tipoDe(EntidadBase entidad) {
         if (entidad == null || entidad.getId() == null) {
             throw new ValidacionNegocioException(
+                    CodigoError.ADJUNTO_INVALIDO,
                     "La entidad tiene que estar persistida para adjuntarle archivos");
         }
         return Hibernate.getClass(entidad).getSimpleName();
@@ -222,6 +226,7 @@ public class ServicioArchivosBean implements ServicioArchivos {
     private static void validarRelacion(String nombre) {
         if (nombre == null || nombre.isBlank()) {
             throw new ValidacionNegocioException(
+                    CodigoError.ADJUNTO_INVALIDO,
                     "Falta el nombre de la relacion del archivo");
         }
     }

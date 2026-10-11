@@ -1,13 +1,19 @@
 package uy.carga.tse.logica.excepciones;
 
-/** Base de los fallos de autenticacion de una request (HTTP 401). */
-public abstract class NoAutenticadoException extends ExcepcionNegocio {
+import uy.carga.tse.datatypes.error.CodigoError;
 
-    protected NoAutenticadoException(String mensaje) {
-        super(mensaje);
+/** Fallo de autenticacion (HTTP 401). */
+public class NoAutenticadoException extends ExcepcionNegocio {
+
+    public NoAutenticadoException(CodigoError codigo, String mensaje) {
+        super(codigo, mensaje);
     }
 
-    protected NoAutenticadoException(String mensaje, Throwable causa) {
-        super(mensaje, causa);
+    public NoAutenticadoException(
+        CodigoError codigo,
+        String mensaje,
+        Throwable causa
+    ) {
+        super(codigo, mensaje, causa);
     }
 }

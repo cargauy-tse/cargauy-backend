@@ -5,6 +5,7 @@ import uy.carga.tse.datatypes.empresa.CrearEmpresaDto;
 import uy.carga.tse.datatypes.empresa.DetalleEmpresaDto;
 import uy.carga.tse.datatypes.empresa.ModificarEmpresaDto;
 import uy.carga.tse.datatypes.empresa.ResumenEmpresaDto;
+import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.entidades.Empresa;
 import uy.carga.tse.entidades.enums.Rubro;
 import uy.carga.tse.logica.excepciones.ValidacionNegocioException;
@@ -74,6 +75,7 @@ public final class EmpresaMapper {
             return Rubro.valueOf(valor.trim().toUpperCase());
         } catch (IllegalArgumentException e) {
             throw new ValidacionNegocioException(
+                CodigoError.RUBRO_INVALIDO,
                 "Rubro invalido: " +
                     valor +
                     ". Valores posibles: " +

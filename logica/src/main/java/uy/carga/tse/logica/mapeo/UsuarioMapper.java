@@ -1,6 +1,7 @@
 package uy.carga.tse.logica.mapeo;
 
 import java.util.Arrays;
+import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.usuario.CrearUsuarioDto;
 import uy.carga.tse.datatypes.usuario.DetalleSesionDto;
 import uy.carga.tse.datatypes.usuario.DetalleUsuarioDto;
@@ -8,6 +9,8 @@ import uy.carga.tse.datatypes.usuario.ModificarUsuarioDto;
 import uy.carga.tse.datatypes.usuario.ResumenUsuarioDto;
 import uy.carga.tse.entidades.Usuario;
 import uy.carga.tse.entidades.enums.RolInterno;
+import uy.carga.tse.logica.Cedula;
+import uy.carga.tse.logica.api.UsuarioServicioLocal.NuevoUsuario;
 import uy.carga.tse.logica.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.seguridad.Sesion;
 
@@ -35,11 +38,22 @@ public final class UsuarioMapper {
         );
     }
 
+    public static Usuario aEntidad(NuevoUsuario datos) {
+        return armar(
+            datos.ci(),
+            datos.nombre(),
+            datos.apellido(),
+            datos.email(),
+            datos.fechaNacimiento()
+        );
+    }
+
     public static RolInterno aRol(CrearUsuarioDto dto) {
         try {
             return RolInterno.valueOf(dto.rol().trim().toUpperCase());
         } catch (IllegalArgumentException e) {
             throw new ValidacionNegocioException(
+                CodigoError.ROL_INVALIDO,
                 "Rol invalido: " +
                     dto.rol() +
                     ". Valores posibles: " +
@@ -84,8 +98,15 @@ public final class UsuarioMapper {
         String email,
         java.time.LocalDate fechaNacimiento
     ) {
+        String cedula = Cedula.normalizar(ci);
+        if (cedula.isEmpty()) {
+            throw new ValidacionNegocioException(
+                CodigoError.CI_INVALIDA,
+                "La cedula no tiene digitos: " + ci
+            );
+        }
         Usuario usuario = new Usuario();
-        usuario.setCi(ci.trim());
+        usuario.setCi(cedula);
         usuario.setNombre(nombre);
         usuario.setApellido(apellido);
         usuario.setEmail(email.trim());
