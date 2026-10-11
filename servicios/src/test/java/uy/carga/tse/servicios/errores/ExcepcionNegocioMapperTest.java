@@ -8,16 +8,16 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.entidades.enums.Rol;
-import uy.carga.tse.logica.excepciones.AccesoDenegadoException;
-import uy.carga.tse.logica.excepciones.ConflictoException;
-import uy.carga.tse.logica.excepciones.CredencialesInvalidasException;
-import uy.carga.tse.logica.excepciones.EmpresaAjenaException;
-import uy.carga.tse.logica.excepciones.RecursoNoEncontradoException;
-import uy.carga.tse.logica.excepciones.RolRequeridoException;
-import uy.carga.tse.logica.excepciones.ServicioNoDisponibleException;
-import uy.carga.tse.logica.excepciones.TokenInvalidoException;
-import uy.carga.tse.logica.excepciones.ValidacionNegocioException;
-import uy.carga.tse.logica.seguridad.gubuy.GubUyAuthException;
+import uy.carga.tse.logica.autenticacion.CredencialesInvalidasException;
+import uy.carga.tse.logica.autenticacion.RolRequeridoException;
+import uy.carga.tse.logica.autenticacion.TokenInvalidoException;
+import uy.carga.tse.logica.autenticacion.gubuy.GubUyAuthException;
+import uy.carga.tse.logica.comun.excepciones.AccesoDenegadoException;
+import uy.carga.tse.logica.comun.excepciones.ConflictoException;
+import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
+import uy.carga.tse.logica.comun.excepciones.ServicioNoDisponibleException;
+import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
+import uy.carga.tse.logica.empresa.EmpresaAjenaException;
 
 /**
  * Solo el estado: armar la Response necesita la implementacion de JAX-RS,

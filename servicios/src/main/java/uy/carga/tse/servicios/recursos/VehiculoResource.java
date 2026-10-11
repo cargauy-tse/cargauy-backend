@@ -27,7 +27,7 @@ import uy.carga.tse.datatypes.vehiculo.DetalleVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.ModificarVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.ResumenVehiculoDto;
 import uy.carga.tse.entidades.enums.Roles;
-import uy.carga.tse.logica.api.VehiculoServicioLocal;
+import uy.carga.tse.logica.vehiculo.VehiculoServicioLocal;
 
 @RolesAllowed({ Roles.ADMINISTRADOR, Roles.AUTORIDAD })
 @Path("/vehiculos")

@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import uy.carga.tse.datatypes.error.CodigoError;
-import uy.carga.tse.logica.excepciones.RecursoNoEncontradoException;
+import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 
 /**
  * Guarda el contenido de los archivos en disco, bajo el directorio de

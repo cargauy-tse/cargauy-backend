@@ -31,8 +31,8 @@ import uy.carga.tse.datatypes.paginacion.PaginacionParams;
 import uy.carga.tse.datatypes.permiso.DetallePermisoDto;
 import uy.carga.tse.datatypes.permiso.ReemplazarPermisoDto;
 import uy.carga.tse.entidades.enums.Roles;
-import uy.carga.tse.logica.api.EmpresaServicioLocal;
-import uy.carga.tse.logica.archivos.ServicioArchivos.ArchivoSubido;
+import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoSubido;
+import uy.carga.tse.logica.empresa.EmpresaServicioLocal;
 
 @RolesAllowed({ Roles.ADMINISTRADOR, Roles.AUTORIDAD })
 @Path("/empresas")

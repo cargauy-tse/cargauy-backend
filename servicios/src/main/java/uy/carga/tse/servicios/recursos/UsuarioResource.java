@@ -25,7 +25,7 @@ import uy.carga.tse.datatypes.usuario.DetalleUsuarioDto;
 import uy.carga.tse.datatypes.usuario.ModificarUsuarioDto;
 import uy.carga.tse.datatypes.usuario.ResumenUsuarioDto;
 import uy.carga.tse.entidades.enums.Roles;
-import uy.carga.tse.logica.api.UsuarioServicioLocal;
+import uy.carga.tse.logica.usuario.UsuarioServicioLocal;
 
 @RolesAllowed(Roles.ADMINISTRADOR)
 @Path("/usuarios")

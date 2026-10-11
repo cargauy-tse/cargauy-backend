@@ -10,11 +10,10 @@ import java.time.Instant;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import uy.carga.tse.logica.repositorios.ArchivoRepositorio;
 
 /**
  * Borra todos los dias los archivos que quedaron sin adjuntar a ninguna
- * entidad (ej. por {@link ServicioArchivos#quitar}). Solo toma los creados hace
+ * entidad (ej. por {@link ArchivoServicioLocal#quitar}). Solo toma los creados hace
  * mas de {@link #ANTIGUEDAD_MINIMA}, para no borrar uno que se este por
  * adjuntar.
  */
@@ -30,7 +29,7 @@ public class LimpiezaArchivos {
     ArchivoRepositorio archivoRepositorio;
 
     @Inject
-    ServicioArchivos servicioArchivos;
+    ArchivoServicioLocal servicioArchivos;
 
     // No persistente: si el servidor estaba caido a esa hora, se limpia en la
     // corrida siguiente. Sin transaccion propia, para que cada archivo se borre
