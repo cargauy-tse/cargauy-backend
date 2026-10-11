@@ -10,10 +10,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static uy.carga.tse.logica.testsupport.Entidades.conId;
 
 import jakarta.ejb.SessionContext;
 import java.io.ByteArrayInputStream;
-import java.lang.reflect.Field;
 import java.security.Principal;
 import java.time.LocalDate;
 import java.util.Optional;
@@ -24,7 +24,6 @@ import uy.carga.tse.datatypes.permiso.DetallePermisoDto;
 import uy.carga.tse.datatypes.permiso.ReemplazarPermisoDto;
 import uy.carga.tse.entidades.Archivo;
 import uy.carga.tse.entidades.Empresa;
-import uy.carga.tse.entidades.EntidadBase;
 import uy.carga.tse.entidades.Permiso;
 import uy.carga.tse.entidades.enums.Roles;
 import uy.carga.tse.logica.archivos.ServicioArchivos;
@@ -155,17 +154,5 @@ class EmpresaServicioTest {
                 archivo.setTipoMime(tipoMime);
                 return archivo;
             });
-    }
-
-    /** El id lo genera Hibernate y no tiene setter. */
-    private static <T extends EntidadBase> T conId(T entidad) {
-        try {
-            Field id = EntidadBase.class.getDeclaredField("id");
-            id.setAccessible(true);
-            id.set(entidad, UUID.randomUUID());
-            return entidad;
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException(e);
-        }
     }
 }

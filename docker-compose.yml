@@ -110,6 +110,21 @@ services:
       JWT_EXPIRACION_MINUTOS_CHOFER: ${JWT_EXPIRACION_MINUTOS_CHOFER:-}
       # Directorio donde se guarda el contenido de los archivos (ver AlmacenamientoDisco)
       ARCHIVOS_DIRECTORIO: ${ARCHIVOS_DIRECTORIO:-/var/lib/cargauy/archivos}
+      # Login con gub.uy (ID Uruguay). Si faltan, el despliegue funciona pero
+      # /auth/gubuy/* responde con error (ver GubUyConfigProducer)
+      GUBUY_ISSUER: ${GUBUY_ISSUER:-}
+      GUBUY_CLIENT_ID: ${GUBUY_CLIENT_ID:-}
+      GUBUY_CLIENT_SECRET: ${GUBUY_CLIENT_SECRET:-}
+      GUBUY_REDIRECT_URI: ${GUBUY_REDIRECT_URI:-}
+      GUBUY_ALLOWED_RETURN: ${GUBUY_ALLOWED_RETURN:-}
+      AUTH_FLOW_KEY: ${AUTH_FLOW_KEY:-}
+      GUBUY_COOKIE_SECURE: ${GUBUY_COOKIE_SECURE:-}
+      GUBUY_SCOPES: ${GUBUY_SCOPES:-}
+      GUBUY_PKCE: ${GUBUY_PKCE:-}
+      GUBUY_DOCUMENT_CLAIM: ${GUBUY_DOCUMENT_CLAIM:-}
+      GUBUY_LEVEL_CLAIM: ${GUBUY_LEVEL_CLAIM:-}
+      GUBUY_ALLOW_WEAK_RSA: ${GUBUY_ALLOW_WEAK_RSA:-false}
+      PDI_PERSONAS: ${PDI_PERSONAS:-}
     volumes:
       - ./ear/target:/opt/jboss/wildfly/standalone/deployments
       # En desarrollo los archivos quedan en ./archivos para poder inspeccionarlos

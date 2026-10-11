@@ -6,7 +6,9 @@ import jakarta.data.page.PageRequest;
 import jakarta.ejb.Stateless;
 import jakarta.inject.Inject;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.usuario.CrearUsuarioDto;
 import uy.carga.tse.datatypes.usuario.DetalleUsuarioDto;
 import uy.carga.tse.datatypes.usuario.ModificarUsuarioDto;
@@ -16,6 +18,7 @@ import uy.carga.tse.entidades.Autoridad;
 import uy.carga.tse.entidades.Usuario;
 import uy.carga.tse.entidades.enums.RolInterno;
 import uy.carga.tse.logica.api.UsuarioServicioLocal;
+import uy.carga.tse.logica.excepciones.ConflictoException;
 import uy.carga.tse.logica.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.mapeo.UsuarioMapper;
 import uy.carga.tse.logica.repositorios.AdministradorRepositorio;
@@ -45,9 +48,15 @@ public class UsuarioServicio implements UsuarioServicioLocal {
         usuario.setContrasenia(
             hashContrasenia.hashear(dto.contrasenia().toCharArray())
         );
-        Usuario creado = usuarioRepositorio.insert(usuario);
+        Usuario creado = insertar(usuario);
         asignarRol(creado, rol);
         return UsuarioMapper.aDetalle(creado);
+    }
+
+    @Override
+    public UUID registrarCiudadano(NuevoUsuario datos) {
+        // sin contrasenia: se autentica solo con gub.uy (migracion V3)
+        return insertar(UsuarioMapper.aEntidad(datos)).getId();
     }
 
     @Override
@@ -57,6 +66,7 @@ public class UsuarioServicio implements UsuarioServicioLocal {
     ) {
         Usuario datos = UsuarioMapper.aEntidad(dto);
         Usuario usuario = buscar(id);
+        verificarUnicos(datos.getCi(), datos.getEmail(), id);
         usuario.setCi(datos.getCi());
         usuario.setNombre(datos.getNombre());
         usuario.setApellido(datos.getApellido());
@@ -84,6 +94,39 @@ public class UsuarioServicio implements UsuarioServicioLocal {
         );
     }
 
+    private Usuario insertar(Usuario usuario) {
+        verificarUnicos(usuario.getCi(), usuario.getEmail(), null);
+        return usuarioRepositorio.insert(usuario);
+    }
+
+    /**
+     * Rechaza una cedula o un correo que ya usa otro usuario. La constraint
+     * unique de la base sigue siendo la garantia ante escrituras concurrentes.
+     *
+     * @param excluir usuario que se esta modificando; null en un alta
+     */
+    private void verificarUnicos(String ci, String email, UUID excluir) {
+        if (usadoPorOtro(usuarioRepositorio.porCi(ci), excluir)) {
+            throw new ConflictoException(
+                CodigoError.CI_EN_USO,
+                "Ya existe un usuario con esa cedula"
+            );
+        }
+        if (usadoPorOtro(usuarioRepositorio.porEmail(email), excluir)) {
+            throw new ConflictoException(
+                CodigoError.EMAIL_EN_USO,
+                "Ya existe un usuario con ese correo electronico"
+            );
+        }
+    }
+
+    private static boolean usadoPorOtro(
+        Optional<Usuario> existente,
+        UUID excluir
+    ) {
+        return existente.filter(u -> !u.getId().equals(excluir)).isPresent();
+    }
+
     private void asignarRol(Usuario usuario, RolInterno rol) {
         switch (rol) {
             case ADMINISTRADOR -> {
@@ -104,6 +147,7 @@ public class UsuarioServicio implements UsuarioServicioLocal {
             .findById(id)
             .orElseThrow(() ->
                 new RecursoNoEncontradoException(
+                    CodigoError.USUARIO_NO_ENCONTRADO,
                     "Usuario no encontrado: " + id
                 )
             );

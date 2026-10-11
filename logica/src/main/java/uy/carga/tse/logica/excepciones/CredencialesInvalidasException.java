@@ -1,8 +1,10 @@
 package uy.carga.tse.logica.excepciones;
 
-public class CredencialesInvalidasException extends ExcepcionNegocio {
+import uy.carga.tse.datatypes.error.CodigoError;
+
+public class CredencialesInvalidasException extends NoAutenticadoException {
 
     public CredencialesInvalidasException() {
-        super("Credenciales invalidas");
+        super(CodigoError.CREDENCIALES_INVALIDAS, "Credenciales invalidas");
     }
 }

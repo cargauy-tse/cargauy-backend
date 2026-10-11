@@ -17,6 +17,7 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.logica.excepciones.RecursoNoEncontradoException;
 
 /**
@@ -121,6 +122,7 @@ public class AlmacenamientoDisco {
             return Files.newInputStream(archivo);
         } catch (NoSuchFileException e) {
             throw new RecursoNoEncontradoException(
+                CodigoError.ARCHIVO_NO_ENCONTRADO,
                 "No se encontro el contenido del archivo " + clave
             );
         } catch (IOException e) {

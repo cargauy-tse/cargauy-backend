@@ -1,5 +1,6 @@
 package uy.carga.tse.logica.excepciones;
 
+import uy.carga.tse.datatypes.error.CodigoError;
 /**
  * El token no se puede aceptar: firma o emisor incorrectos, vencido, o con un
  * subject o rol que no se pueden interpretar.
@@ -7,10 +8,10 @@ package uy.carga.tse.logica.excepciones;
 public class TokenInvalidoException extends NoAutenticadoException {
 
     public TokenInvalidoException(Throwable causa) {
-        super("Token invalido", causa);
+        super(CodigoError.TOKEN_INVALIDO, "Token invalido", causa);
     }
 
     public TokenInvalidoException(String mensaje) {
-        super(mensaje);
+        super(CodigoError.TOKEN_INVALIDO, mensaje);
     }
 }

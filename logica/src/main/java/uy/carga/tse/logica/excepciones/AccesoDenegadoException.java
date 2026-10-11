@@ -1,9 +1,11 @@
 package uy.carga.tse.logica.excepciones;
 
-/** Base de los rechazos por falta de permisos (HTTP 403). */
-public abstract class AccesoDenegadoException extends ExcepcionNegocio {
+import uy.carga.tse.datatypes.error.CodigoError;
 
-    protected AccesoDenegadoException(String mensaje) {
-        super(mensaje);
+/** Rechazo por falta de permisos (HTTP 403). */
+public class AccesoDenegadoException extends ExcepcionNegocio {
+
+    public AccesoDenegadoException(CodigoError codigo, String mensaje) {
+        super(codigo, mensaje);
     }
 }

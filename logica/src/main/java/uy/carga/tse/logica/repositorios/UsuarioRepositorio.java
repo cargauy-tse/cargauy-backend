@@ -14,4 +14,7 @@ public interface UsuarioRepositorio extends CrudRepository<Usuario, UUID> {
 
     @Find
     Optional<Usuario> porCi(String ci);
+
+    @Find
+    Optional<Usuario> porEmail(String email);
 }

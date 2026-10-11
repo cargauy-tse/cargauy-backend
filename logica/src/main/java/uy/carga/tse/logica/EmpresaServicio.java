@@ -13,6 +13,7 @@ import uy.carga.tse.datatypes.empresa.CrearEmpresaDto;
 import uy.carga.tse.datatypes.empresa.DetalleEmpresaDto;
 import uy.carga.tse.datatypes.empresa.ModificarEmpresaDto;
 import uy.carga.tse.datatypes.empresa.ResumenEmpresaDto;
+import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.permiso.DetallePermisoDto;
 import uy.carga.tse.datatypes.permiso.ReemplazarPermisoDto;
 import uy.carga.tse.entidades.Archivo;
@@ -139,6 +140,7 @@ public class EmpresaServicio implements EmpresaServicioLocal {
         );
         if (!TIPO_MIME_PERMISO.equals(archivo.getTipoMime())) {
             throw new ValidacionNegocioException(
+                CodigoError.PERMISO_NO_PDF,
                 "El permiso tiene que ser un PDF"
             );
         }
@@ -150,6 +152,7 @@ public class EmpresaServicio implements EmpresaServicioLocal {
             .findById(id)
             .orElseThrow(() ->
                 new RecursoNoEncontradoException(
+                    CodigoError.EMPRESA_NO_ENCONTRADA,
                     "Empresa no encontrada: " + id
                 )
             );
