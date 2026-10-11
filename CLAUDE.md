@@ -10,7 +10,7 @@ Stack: Java 25, Jakarta EE 11 on WildFly 41, Hibernate 7 + Jakarta Data reposito
 
 - Dev: `cp .env.example .env`, fill it in, `docker compose up`, then `mvn package` on the host. `./ear/target` is bind-mounted as WildFly's `standalone/deployments`, so `mvn package` hot-deploys. API at http://localhost:8080/api, debug port 8787 (ingesta: 8081 / 8788).
 - `mvn clean` wipes the bind-mounted deployments dir and undeploys the app. Don't run it in the normal loop, but DO run it after changing dependencies: jar names in the EAR carry no version and the ear plugin only copies newer files, so stale jars survive in `ear/ear-work` (this broke Tika once).
-- `JWT_SECRET` (>= 32 chars) is required or the EAR deployment fails. `FRONTOFFICE_URL` / `BACKOFFICE_URL` feed the CORS allow-list; if missing, no origin is allowed.
+- `JWT_SECRET` (>= 32 chars), `ARCHIVOS_URL_SECRETO` (base64, >= 32 bytes) and `ARCHIVOS_URL_BASE` are required or the EAR deployment fails. `FRONTOFFICE_URL` / `BACKOFFICE_URL` feed the CORS allow-list; if missing, no origin is allowed.
 - New annotation processors must be added to `annotationProcessorPaths` in the root `pom.xml` (JDK 23+ ignores processors on the classpath).
 
 ## Tests

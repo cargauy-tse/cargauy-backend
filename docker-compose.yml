@@ -110,6 +110,12 @@ services:
       JWT_EXPIRACION_MINUTOS_CHOFER: ${JWT_EXPIRACION_MINUTOS_CHOFER:-}
       # Directorio donde se guarda el contenido de los archivos (ver AlmacenamientoDisco)
       ARCHIVOS_DIRECTORIO: ${ARCHIVOS_DIRECTORIO:-/var/lib/cargauy/archivos}
+      # URLs firmadas de descarga de archivos. ARCHIVOS_URL_BASE y
+      # ARCHIVOS_URL_SECRETO son obligatorias: si faltan, el despliegue de la
+      # logica falla (ver FirmaArchivos). La vigencia por defecto es de 5 minutos
+      ARCHIVOS_URL_BASE: ${ARCHIVOS_URL_BASE:-}
+      ARCHIVOS_URL_SECRETO: ${ARCHIVOS_URL_SECRETO:-}
+      ARCHIVOS_URL_VIGENCIA_MINUTOS: ${ARCHIVOS_URL_VIGENCIA_MINUTOS:-}
       # Login con gub.uy (ID Uruguay). Si faltan, el despliegue funciona pero
       # /auth/gubuy/* responde con error (ver GubUyConfigProducer)
       GUBUY_ISSUER: ${GUBUY_ISSUER:-}

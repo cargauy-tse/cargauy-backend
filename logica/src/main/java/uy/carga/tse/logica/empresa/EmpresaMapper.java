@@ -6,6 +6,7 @@ import uy.carga.tse.datatypes.empresa.DetalleEmpresaDto;
 import uy.carga.tse.datatypes.empresa.ModificarEmpresaDto;
 import uy.carga.tse.datatypes.empresa.ResumenEmpresaDto;
 import uy.carga.tse.datatypes.error.CodigoError;
+import uy.carga.tse.datatypes.permiso.DetallePermisoDto;
 import uy.carga.tse.entidades.Empresa;
 import uy.carga.tse.entidades.enums.Rubro;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
@@ -43,14 +44,18 @@ public final class EmpresaMapper {
         );
     }
 
-    public static DetalleEmpresaDto aDetalle(Empresa e) {
+    public static DetalleEmpresaDto aDetalle(
+        Empresa e,
+        DetallePermisoDto permiso
+    ) {
         return new DetalleEmpresaDto(
             e.getId(),
             e.getNombre(),
             e.getRazonSocial(),
             e.getNumero(),
             e.getDireccion(),
-            e.getRubro().name()
+            e.getRubro().name(),
+            permiso
         );
     }
 

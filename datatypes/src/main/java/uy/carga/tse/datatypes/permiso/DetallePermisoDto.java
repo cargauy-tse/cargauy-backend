@@ -7,5 +7,6 @@ public record DetallePermisoDto(
     UUID id,
     String codigoValidacion,
     LocalDate fechaVencimiento,
-    String nombreArchivo
+    String nombreArchivo,
+    String urlArchivo
 ) {}

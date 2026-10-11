@@ -52,7 +52,8 @@ public class EmpresaServicio implements EmpresaServicioLocal {
     @Override
     public DetalleEmpresaDto crearEmpresa(CrearEmpresaDto dto) {
         Empresa empresa = EmpresaMapper.aEntidad(dto);
-        return EmpresaMapper.aDetalle(empresaRepositorio.insert(empresa));
+        // Recien creada no puede tener permiso
+        return EmpresaMapper.aDetalle(empresaRepositorio.insert(empresa), null);
     }
 
     @Override
@@ -67,7 +68,7 @@ public class EmpresaServicio implements EmpresaServicioLocal {
         empresa.setNumero(datos.getNumero());
         empresa.setDireccion(datos.getDireccion());
         empresa.setRubro(datos.getRubro());
-        return EmpresaMapper.aDetalle(empresaRepositorio.update(empresa));
+        return detalle(empresaRepositorio.update(empresa));
     }
 
     @Override
@@ -84,7 +85,7 @@ public class EmpresaServicio implements EmpresaServicioLocal {
     @Override
     public DetalleEmpresaDto obtener(UUID id)
         throws RecursoNoEncontradoException {
-        return EmpresaMapper.aDetalle(buscar(id));
+        return detalle(buscar(id));
     }
 
     /** Listado paginado. La pagina empieza en 1. */
@@ -137,7 +138,32 @@ public class EmpresaServicio implements EmpresaServicioLocal {
                 "El permiso tiene que ser un PDF"
             );
         }
-        return PermisoMapper.aDetalle(permiso, archivo);
+        return detallePermiso(permiso, archivo);
+    }
+
+    /** Detalle de la empresa con su permiso, si tiene. */
+    private DetalleEmpresaDto detalle(Empresa empresa) {
+        DetallePermisoDto permiso = permisoRepositorio
+            .deEmpresa(empresa)
+            .map(p ->
+                detallePermiso(
+                    p,
+                    servicioArchivos
+                        .obtener(p, Permiso.ADJUNTO_ARCHIVO)
+                        .orElse(null)
+                )
+            )
+            .orElse(null);
+        return EmpresaMapper.aDetalle(empresa, permiso);
+    }
+
+    /** Detalle del permiso con la URL firmada de su archivo. */
+    private DetallePermisoDto detallePermiso(Permiso permiso, Archivo archivo) {
+        return PermisoMapper.aDetalle(
+            permiso,
+            archivo,
+            archivo == null ? null : servicioArchivos.url(archivo)
+        );
     }
 
     private Empresa buscar(UUID id) {

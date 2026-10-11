@@ -35,6 +35,7 @@ public enum CodigoError {
     CI_EN_USO,
     EMAIL_EN_USO,
     EMPRESA_AJENA,
+    ENLACE_ARCHIVO_VENCIDO,
 
     // Validaciones de negocio
     CI_INVALIDA,
