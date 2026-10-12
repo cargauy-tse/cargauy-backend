@@ -20,6 +20,7 @@ import jakarta.ws.rs.core.EntityPart;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import uy.carga.tse.datatypes.empresa.CrearEmpresaDto;
@@ -64,6 +65,14 @@ public class EmpresaResource {
                 params.toSorts(CAMPOS_ORDENABLES)
             )
         );
+    }
+
+    /** Empresas del encargado, para elegir con cual trabajar. */
+    @GET
+    @Path("/mias")
+    @RolesAllowed(Roles.ENCARGADO_EMPRESA)
+    public List<ResumenEmpresaDto> listarMias() {
+        return empresaServicio.listarDelEncargado();
     }
 
     @GET

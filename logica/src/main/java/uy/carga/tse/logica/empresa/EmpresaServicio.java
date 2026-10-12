@@ -19,7 +19,6 @@ import uy.carga.tse.datatypes.permiso.ReemplazarPermisoDto;
 import uy.carga.tse.entidades.Archivo;
 import uy.carga.tse.entidades.Empresa;
 import uy.carga.tse.entidades.Permiso;
-import uy.carga.tse.entidades.enums.Roles;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoSubido;
 import uy.carga.tse.logica.comun.Fechas;
@@ -44,6 +43,9 @@ public class EmpresaServicio implements EmpresaServicioLocal {
 
     @Inject
     ArchivoServicioLocal servicioArchivos;
+
+    @Inject
+    AccesoEmpresa accesoEmpresa;
 
     // El caller es el id del usuario y su unico rol el activo (ver
     // IdentityStoreJwt)
@@ -99,6 +101,17 @@ public class EmpresaServicio implements EmpresaServicioLocal {
             empresaRepositorio.findAll(pageRequest, Persistencia.orden(sorts)),
             EmpresaMapper::aResumen
         );
+    }
+
+    @Override
+    public List<ResumenEmpresaDto> listarDelEncargado() {
+        return encargadoRepositorio
+            .empresasDe(
+                UUID.fromString(contexto.getCallerPrincipal().getName())
+            )
+            .stream()
+            .map(EmpresaMapper::aResumen)
+            .toList();
     }
 
     @Override
@@ -176,13 +189,7 @@ public class EmpresaServicio implements EmpresaServicioLocal {
      * empresa no existiera, para no revelar que existe.
      */
     private void exigirEncargado(Empresa empresa) {
-        if (
-            !contexto.isCallerInRole(Roles.ENCARGADO_EMPRESA) ||
-            !encargadoRepositorio.gestiona(
-                UUID.fromString(contexto.getCallerPrincipal().getName()),
-                empresa.getId()
-            )
-        ) {
+        if (!accesoEmpresa.esEncargadoDe(empresa.getId())) {
             throw noEncontrada(empresa.getId());
         }
     }

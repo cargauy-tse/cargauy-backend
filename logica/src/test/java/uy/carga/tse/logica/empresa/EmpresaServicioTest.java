@@ -17,6 +17,7 @@ import jakarta.ejb.SessionContext;
 import java.io.ByteArrayInputStream;
 import java.security.Principal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,13 +25,13 @@ import org.junit.jupiter.api.Test;
 import uy.carga.tse.datatypes.empresa.CrearEmpresaDto;
 import uy.carga.tse.datatypes.empresa.DetalleEmpresaDto;
 import uy.carga.tse.datatypes.empresa.ModificarEmpresaDto;
+import uy.carga.tse.datatypes.empresa.ResumenEmpresaDto;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.permiso.DetallePermisoDto;
 import uy.carga.tse.datatypes.permiso.ReemplazarPermisoDto;
 import uy.carga.tse.entidades.Archivo;
 import uy.carga.tse.entidades.Empresa;
 import uy.carga.tse.entidades.Permiso;
-import uy.carga.tse.entidades.enums.Roles;
 import uy.carga.tse.entidades.enums.Rubro;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoSubido;
@@ -64,6 +65,7 @@ class EmpresaServicioTest {
         servicio.encargadoRepositorio = mock(EncargadoEmpresaRepositorio.class);
         servicio.servicioArchivos = mock(ArchivoServicioLocal.class);
         servicio.contexto = mock(SessionContext.class);
+        servicio.accesoEmpresa = mock(AccesoEmpresa.class);
 
         Principal caller = () -> USUARIO_ID.toString();
         when(servicio.contexto.getCallerPrincipal()).thenReturn(caller);
@@ -148,19 +150,17 @@ class EmpresaServicioTest {
     }
 
     @Test
-    void respondeNoEncontradaAOtrosRoles() {
-        when(servicio.contexto.isCallerInRole(anyString())).thenReturn(false);
-        when(servicio.contexto.isCallerInRole(Roles.ADMINISTRADOR)).thenReturn(
-            true
+    void listarDelEncargadoDevuelveSusEmpresas() {
+        empresa.setNombre("Transportes SA");
+        when(servicio.encargadoRepositorio.empresasDe(USUARIO_ID)).thenReturn(
+            List.of(empresa)
         );
 
-        assertThrows(RecursoNoEncontradoException.class, () ->
-            servicio.reemplazarPermiso(empresa.getId(), DATOS, SUBIDO)
-        );
-        verifyNoInteractions(
-            servicio.servicioArchivos,
-            servicio.encargadoRepositorio
-        );
+        List<ResumenEmpresaDto> empresas = servicio.listarDelEncargado();
+
+        assertEquals(1, empresas.size());
+        assertEquals(empresa.getId(), empresas.get(0).id());
+        assertEquals("Transportes SA", empresas.get(0).nombre());
     }
 
     @Test
@@ -263,12 +263,9 @@ class EmpresaServicioTest {
     }
 
     private void comoEncargado(boolean gestiona) {
-        when(
-            servicio.contexto.isCallerInRole(Roles.ENCARGADO_EMPRESA)
-        ).thenReturn(true);
-        when(
-            servicio.encargadoRepositorio.gestiona(USUARIO_ID, empresa.getId())
-        ).thenReturn(gestiona);
+        when(servicio.accesoEmpresa.esEncargadoDe(empresa.getId())).thenReturn(
+            gestiona
+        );
     }
 
     private void archivoSubidoDeTipo(String tipoMime) {

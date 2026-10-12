@@ -33,6 +33,10 @@ public interface VehiculoServicioLocal {
         List<Sort<Object>> sorts
     );
 
+    /**
+     * Listado paginado de los vehiculos de la empresa. Los encargados solo
+     * pueden ver los de sus empresas.
+     */
     Page<ResumenVehiculoDto> listarPorEmpresa(
         UUID empresaId,
         PageRequest pageRequest,
