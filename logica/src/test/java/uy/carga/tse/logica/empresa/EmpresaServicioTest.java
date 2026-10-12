@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import uy.carga.tse.datatypes.empresa.CrearEmpresaDto;
 import uy.carga.tse.datatypes.empresa.DetalleEmpresaDto;
 import uy.carga.tse.datatypes.empresa.ModificarEmpresaDto;
+import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.permiso.DetallePermisoDto;
 import uy.carga.tse.datatypes.permiso.ReemplazarPermisoDto;
 import uy.carga.tse.entidades.Archivo;
@@ -33,6 +34,7 @@ import uy.carga.tse.entidades.enums.Roles;
 import uy.carga.tse.entidades.enums.Rubro;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoSubido;
+import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.usuario.EncargadoEmpresaRepositorio;
 
@@ -133,24 +135,26 @@ class EmpresaServicioTest {
     }
 
     @Test
-    void rechazaAlEncargadoDeOtraEmpresa() {
+    void respondeNoEncontradaAlEncargadoDeOtraEmpresa() {
         comoEncargado(false);
 
-        assertThrows(EmpresaAjenaException.class, () ->
-            servicio.reemplazarPermiso(empresa.getId(), DATOS, SUBIDO)
+        RecursoNoEncontradoException e = assertThrows(
+            RecursoNoEncontradoException.class,
+            () -> servicio.reemplazarPermiso(empresa.getId(), DATOS, SUBIDO)
         );
+        assertEquals(CodigoError.EMPRESA_NO_ENCONTRADA, e.codigo());
         verifyNoInteractions(servicio.servicioArchivos);
         verify(servicio.permisoRepositorio, never()).insert(any());
     }
 
     @Test
-    void rechazaOtrosRoles() {
+    void respondeNoEncontradaAOtrosRoles() {
         when(servicio.contexto.isCallerInRole(anyString())).thenReturn(false);
         when(servicio.contexto.isCallerInRole(Roles.ADMINISTRADOR)).thenReturn(
             true
         );
 
-        assertThrows(EmpresaAjenaException.class, () ->
+        assertThrows(RecursoNoEncontradoException.class, () ->
             servicio.reemplazarPermiso(empresa.getId(), DATOS, SUBIDO)
         );
         verifyNoInteractions(

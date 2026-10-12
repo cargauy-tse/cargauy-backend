@@ -7,9 +7,14 @@ import jakarta.ejb.Local;
 import java.util.List;
 import java.util.UUID;
 import uy.carga.tse.datatypes.vehiculo.CrearVehiculoDto;
+import uy.carga.tse.datatypes.vehiculo.DetalleItvDto;
+import uy.carga.tse.datatypes.vehiculo.DetallePncDto;
 import uy.carga.tse.datatypes.vehiculo.DetalleVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.ModificarVehiculoDto;
+import uy.carga.tse.datatypes.vehiculo.ReemplazarItvDto;
+import uy.carga.tse.datatypes.vehiculo.ReemplazarPncDto;
 import uy.carga.tse.datatypes.vehiculo.ResumenVehiculoDto;
+import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoSubido;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 
 @Local
@@ -32,5 +37,25 @@ public interface VehiculoServicioLocal {
         UUID empresaId,
         PageRequest pageRequest,
         List<Sort<Object>> sorts
+    );
+
+    /**
+     * Crea o reemplaza la ITV del vehiculo. Solo para los encargados de la
+     * empresa del vehiculo. El archivo tiene que ser un PDF.
+     */
+    DetalleItvDto reemplazarItv(
+        UUID vehiculoId,
+        ReemplazarItvDto dto,
+        ArchivoSubido archivo
+    );
+
+    /**
+     * Crea o reemplaza el PNC del vehiculo. Solo para los encargados de la
+     * empresa del vehiculo. El archivo tiene que ser un PDF.
+     */
+    DetallePncDto reemplazarPnc(
+        UUID vehiculoId,
+        ReemplazarPncDto dto,
+        ArchivoSubido archivo
     );
 }

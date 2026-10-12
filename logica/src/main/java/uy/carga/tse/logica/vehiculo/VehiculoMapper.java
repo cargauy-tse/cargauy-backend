@@ -1,9 +1,14 @@
 package uy.carga.tse.logica.vehiculo;
 
 import uy.carga.tse.datatypes.vehiculo.CrearVehiculoDto;
+import uy.carga.tse.datatypes.vehiculo.DetalleItvDto;
+import uy.carga.tse.datatypes.vehiculo.DetallePncDto;
 import uy.carga.tse.datatypes.vehiculo.DetalleVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.ModificarVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.ResumenVehiculoDto;
+import uy.carga.tse.entidades.Archivo;
+import uy.carga.tse.entidades.InspeccionTecnicaVehicular;
+import uy.carga.tse.entidades.PermisoNacionalDeCirculacion;
 import uy.carga.tse.entidades.Vehiculo;
 
 public final class VehiculoMapper {
@@ -40,7 +45,12 @@ public final class VehiculoMapper {
         );
     }
 
-    public static DetalleVehiculoDto aDetalle(Vehiculo v) {
+    /** {@code itv} y {@code pnc} pueden ser null. */
+    public static DetalleVehiculoDto aDetalle(
+        Vehiculo v,
+        DetalleItvDto itv,
+        DetallePncDto pnc
+    ) {
         return new DetalleVehiculoDto(
             v.getId(),
             v.getMatricula(),
@@ -48,7 +58,38 @@ public final class VehiculoMapper {
             v.getModelo(),
             v.getPeso(),
             v.getCapacidad(),
-            v.getEmpresa().getId()
+            v.getEmpresa().getId(),
+            itv,
+            pnc
+        );
+    }
+
+    /** {@code archivo} y {@code urlArchivo} pueden ser null. */
+    public static DetalleItvDto aDetalleItv(
+        InspeccionTecnicaVehicular itv,
+        Archivo archivo,
+        String urlArchivo
+    ) {
+        return new DetalleItvDto(
+            itv.getId(),
+            itv.getFechaVencimiento(),
+            archivo == null ? null : archivo.getNombre(),
+            urlArchivo
+        );
+    }
+
+    /** {@code archivo} y {@code urlArchivo} pueden ser null. */
+    public static DetallePncDto aDetallePnc(
+        PermisoNacionalDeCirculacion pnc,
+        Archivo archivo,
+        String urlArchivo
+    ) {
+        return new DetallePncDto(
+            pnc.getId(),
+            pnc.getNumero(),
+            pnc.getFechaVencimiento(),
+            archivo == null ? null : archivo.getNombre(),
+            urlArchivo
         );
     }
 

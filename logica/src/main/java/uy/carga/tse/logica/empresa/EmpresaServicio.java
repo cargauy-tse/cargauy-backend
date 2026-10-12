@@ -22,6 +22,7 @@ import uy.carga.tse.entidades.Permiso;
 import uy.carga.tse.entidades.enums.Roles;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoSubido;
+import uy.carga.tse.logica.comun.Fechas;
 import uy.carga.tse.logica.comun.Persistencia;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
@@ -117,9 +118,7 @@ public class EmpresaServicio implements EmpresaServicioLocal {
                 return nuevo;
             });
         permiso.setCodigoValidacion(dto.getCodigoValidacion());
-        permiso.setFechaVencimiento(
-            PermisoMapper.parsearFecha(dto.getFechaVencimiento())
-        );
+        permiso.setFechaVencimiento(Fechas.parsear(dto.getFechaVencimiento()));
         permiso =
             permiso.getId() == null
                 ? permisoRepositorio.insert(permiso)
@@ -169,14 +168,13 @@ public class EmpresaServicio implements EmpresaServicioLocal {
     private Empresa buscar(UUID id) {
         return empresaRepositorio
             .findById(id)
-            .orElseThrow(() ->
-                new RecursoNoEncontradoException(
-                    CodigoError.EMPRESA_NO_ENCONTRADA,
-                    "Empresa no encontrada: " + id
-                )
-            );
+            .orElseThrow(() -> noEncontrada(id));
     }
 
+    /**
+     * Solo los encargados de la empresa. Al resto se le responde como si la
+     * empresa no existiera, para no revelar que existe.
+     */
     private void exigirEncargado(Empresa empresa) {
         if (
             !contexto.isCallerInRole(Roles.ENCARGADO_EMPRESA) ||
@@ -185,7 +183,14 @@ public class EmpresaServicio implements EmpresaServicioLocal {
                 empresa.getId()
             )
         ) {
-            throw new EmpresaAjenaException(empresa.getId());
+            throw noEncontrada(empresa.getId());
         }
+    }
+
+    private static RecursoNoEncontradoException noEncontrada(UUID id) {
+        return new RecursoNoEncontradoException(
+            CodigoError.EMPRESA_NO_ENCONTRADA,
+            "Empresa no encontrada: " + id
+        );
     }
 }

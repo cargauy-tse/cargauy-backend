@@ -44,6 +44,7 @@ public enum CodigoError {
     PERMISO_NO_PDF,
     ARCHIVO_SIN_CONTENIDO,
     ADJUNTO_INVALIDO,
+    ARCHIVO_NO_PDF,
 
     // Login con gub.uy
     GUBUY_CANCELADO,

@@ -4,11 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import jakarta.ws.rs.core.Response.Status;
 import java.util.List;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.entidades.enums.Rol;
 import uy.carga.tse.logica.autenticacion.CredencialesInvalidasException;
+import uy.carga.tse.logica.autenticacion.RolNoAsignadoException;
 import uy.carga.tse.logica.autenticacion.RolRequeridoException;
 import uy.carga.tse.logica.autenticacion.TokenInvalidoException;
 import uy.carga.tse.logica.autenticacion.gubuy.GubUyAuthException;
@@ -17,7 +17,6 @@ import uy.carga.tse.logica.comun.excepciones.ConflictoException;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.comun.excepciones.ServicioNoDisponibleException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
-import uy.carga.tse.logica.empresa.EmpresaAjenaException;
 
 /**
  * Solo el estado: armar la Response necesita la implementacion de JAX-RS,
@@ -83,7 +82,7 @@ class ExcepcionNegocioMapperTest {
         assertEquals(
             Status.FORBIDDEN,
             ExcepcionNegocioMapper.estadoDe(
-                new EmpresaAjenaException(UUID.randomUUID())
+                new RolNoAsignadoException(Rol.CHOFER)
             )
         );
     }
