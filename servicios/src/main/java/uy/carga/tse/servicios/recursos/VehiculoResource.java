@@ -15,7 +15,6 @@ import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
-import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.EntityPart;
 import jakarta.ws.rs.core.MediaType;
@@ -44,7 +43,7 @@ import uy.carga.tse.logica.vehiculo.VehiculoServicioLocal;
 @Consumes(MediaType.APPLICATION_JSON)
 public class VehiculoResource {
 
-    private static final Set<String> CAMPOS_ORDENABLES = Set.of(
+    static final Set<String> CAMPOS_ORDENABLES = Set.of(
         "matricula",
         "marca",
         "modelo",
@@ -58,23 +57,20 @@ public class VehiculoResource {
     @Context
     UriInfo uriInfo;
 
-    /** Con {@code empresaId} lista solo los vehiculos de esa empresa. */
+    /**
+     * Todos los vehiculos. Los de una empresa se listan en
+     * {@link VehiculoEmpresaResource}.
+     */
     @GET
     public PaginaDto<ResumenVehiculoDto> listar(
-        @BeanParam @Valid PaginacionParams params,
-        @QueryParam("empresaId") UUID empresaId
+        @BeanParam @Valid PaginacionParams params
     ) {
-        var pageRequest = params.toPageRequest();
-        var sorts = params.toSorts(CAMPOS_ORDENABLES);
-        var pagina =
-            empresaId == null
-                ? vehiculoServicio.listar(pageRequest, sorts)
-                : vehiculoServicio.listarPorEmpresa(
-                      empresaId,
-                      pageRequest,
-                      sorts
-                  );
-        return PaginaDto.de(pagina);
+        return PaginaDto.de(
+            vehiculoServicio.listar(
+                params.toPageRequest(),
+                params.toSorts(CAMPOS_ORDENABLES)
+            )
+        );
     }
 
     @GET

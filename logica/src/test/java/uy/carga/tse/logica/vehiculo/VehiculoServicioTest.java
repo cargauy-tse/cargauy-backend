@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -12,12 +13,11 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uy.carga.tse.logica.testsupport.Entidades.conId;
 
-import jakarta.ejb.SessionContext;
+import jakarta.data.page.PageRequest;
 import java.io.ByteArrayInputStream;
-import java.security.Principal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import uy.carga.tse.datatypes.error.CodigoError;
@@ -32,17 +32,15 @@ import uy.carga.tse.entidades.EntidadBase;
 import uy.carga.tse.entidades.InspeccionTecnicaVehicular;
 import uy.carga.tse.entidades.PermisoNacionalDeCirculacion;
 import uy.carga.tse.entidades.Vehiculo;
-import uy.carga.tse.entidades.enums.Roles;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoSubido;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
+import uy.carga.tse.logica.empresa.AccesoEmpresa;
 import uy.carga.tse.logica.empresa.EmpresaRepositorio;
-import uy.carga.tse.logica.usuario.EncargadoEmpresaRepositorio;
 
 class VehiculoServicioTest {
 
-    private static final UUID USUARIO_ID = UUID.randomUUID();
     private static final ReemplazarItvDto DATOS_ITV = new ReemplazarItvDto(
         "2027-12-31"
     );
@@ -69,12 +67,9 @@ class VehiculoServicioTest {
         servicio.empresaRepositorio = mock(EmpresaRepositorio.class);
         servicio.itvRepositorio = mock(ItvRepositorio.class);
         servicio.pncRepositorio = mock(PncRepositorio.class);
-        servicio.encargadoRepositorio = mock(EncargadoEmpresaRepositorio.class);
         servicio.servicioArchivos = mock(ArchivoServicioLocal.class);
-        servicio.contexto = mock(SessionContext.class);
+        servicio.accesoEmpresa = mock(AccesoEmpresa.class);
 
-        Principal caller = () -> USUARIO_ID.toString();
-        when(servicio.contexto.getCallerPrincipal()).thenReturn(caller);
         when(
             servicio.vehiculoRepositorio.findById(vehiculo.getId())
         ).thenReturn(Optional.of(vehiculo));
@@ -173,18 +168,27 @@ class VehiculoServicioTest {
     }
 
     @Test
-    void respondeNoEncontradoAOtrosRoles() {
-        when(servicio.contexto.isCallerInRole(anyString())).thenReturn(false);
-        when(servicio.contexto.isCallerInRole(Roles.ADMINISTRADOR)).thenReturn(
-            true
-        );
+    void listarPorEmpresaExigeAcceso() {
+        doThrow(
+            new RecursoNoEncontradoException(
+                CodigoError.EMPRESA_NO_ENCONTRADA,
+                "Empresa no encontrada"
+            )
+        )
+            .when(servicio.accesoEmpresa)
+            .exigirAcceso(empresa.getId());
 
         assertThrows(RecursoNoEncontradoException.class, () ->
-            servicio.reemplazarItv(vehiculo.getId(), DATOS_ITV, SUBIDO)
+            servicio.listarPorEmpresa(
+                empresa.getId(),
+                PageRequest.ofPage(1),
+                List.of()
+            )
         );
-        verifyNoInteractions(
-            servicio.servicioArchivos,
-            servicio.encargadoRepositorio
+        verify(servicio.vehiculoRepositorio, never()).porEmpresa(
+            any(),
+            any(),
+            any()
         );
     }
 
@@ -288,12 +292,9 @@ class VehiculoServicioTest {
     }
 
     private void comoEncargado(boolean gestiona) {
-        when(
-            servicio.contexto.isCallerInRole(Roles.ENCARGADO_EMPRESA)
-        ).thenReturn(true);
-        when(
-            servicio.encargadoRepositorio.gestiona(USUARIO_ID, empresa.getId())
-        ).thenReturn(gestiona);
+        when(servicio.accesoEmpresa.esEncargadoDe(empresa.getId())).thenReturn(
+            gestiona
+        );
     }
 
     private void archivoSubidoDeTipo(String tipoMime) {

@@ -31,6 +31,9 @@ public interface EmpresaServicioLocal {
         List<Sort<Object>> sorts
     );
 
+    /** Empresas que gestiona el encargado que llama, por nombre. */
+    List<ResumenEmpresaDto> listarDelEncargado();
+
     /**
      * Crea o reemplaza el permiso de la empresa. Solo para sus encargados. El
      * archivo tiene que ser un PDF.

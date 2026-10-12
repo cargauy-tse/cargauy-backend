@@ -6,8 +6,10 @@ import jakarta.data.repository.Find;
 import jakarta.data.repository.Query;
 import jakarta.data.repository.Repository;
 import jakarta.transaction.Transactional;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import uy.carga.tse.entidades.Empresa;
 import uy.carga.tse.entidades.EncargadoEmpresa;
 import uy.carga.tse.entidades.Usuario;
 
@@ -25,4 +27,11 @@ public interface EncargadoEmpresaRepositorio
             " where e.usuario.id = :usuarioId and emp.id = :empresaId"
     )
     boolean gestiona(UUID usuarioId, UUID empresaId);
+
+    /** Empresas que gestiona el usuario, ordenadas por nombre. */
+    @Query(
+        "select emp from EncargadoEmpresa e join e.empresas emp" +
+            " where e.usuario.id = :usuarioId order by emp.nombre"
+    )
+    List<Empresa> empresasDe(UUID usuarioId);
 }

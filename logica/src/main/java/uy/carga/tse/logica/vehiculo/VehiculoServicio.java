@@ -1,10 +1,8 @@
 package uy.carga.tse.logica.vehiculo;
 
-import jakarta.annotation.Resource;
 import jakarta.data.Sort;
 import jakarta.data.page.Page;
 import jakarta.data.page.PageRequest;
-import jakarta.ejb.SessionContext;
 import jakarta.ejb.Stateless;
 import jakarta.inject.Inject;
 import java.util.List;
@@ -24,15 +22,14 @@ import uy.carga.tse.entidades.EntidadBase;
 import uy.carga.tse.entidades.InspeccionTecnicaVehicular;
 import uy.carga.tse.entidades.PermisoNacionalDeCirculacion;
 import uy.carga.tse.entidades.Vehiculo;
-import uy.carga.tse.entidades.enums.Roles;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoSubido;
 import uy.carga.tse.logica.comun.Fechas;
 import uy.carga.tse.logica.comun.Persistencia;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
+import uy.carga.tse.logica.empresa.AccesoEmpresa;
 import uy.carga.tse.logica.empresa.EmpresaRepositorio;
-import uy.carga.tse.logica.usuario.EncargadoEmpresaRepositorio;
 
 @Stateless
 public class VehiculoServicio implements VehiculoServicioLocal {
@@ -52,15 +49,10 @@ public class VehiculoServicio implements VehiculoServicioLocal {
     PncRepositorio pncRepositorio;
 
     @Inject
-    EncargadoEmpresaRepositorio encargadoRepositorio;
-
-    @Inject
     ArchivoServicioLocal servicioArchivos;
 
-    // El caller es el id del usuario y su unico rol el activo (ver
-    // IdentityStoreJwt)
-    @Resource
-    SessionContext contexto;
+    @Inject
+    AccesoEmpresa accesoEmpresa;
 
     @Override
     public DetalleVehiculoDto crearVehiculo(CrearVehiculoDto dto) {
@@ -137,6 +129,7 @@ public class VehiculoServicio implements VehiculoServicioLocal {
         PageRequest pageRequest,
         List<Sort<Object>> sorts
     ) {
+        accesoEmpresa.exigirAcceso(empresaId);
         return Persistencia.mapear(
             vehiculoRepositorio.porEmpresa(
                 empresaId,
@@ -288,13 +281,7 @@ public class VehiculoServicio implements VehiculoServicioLocal {
      * empresa es.
      */
     private void exigirEncargado(Vehiculo vehiculo) {
-        if (
-            !contexto.isCallerInRole(Roles.ENCARGADO_EMPRESA) ||
-            !encargadoRepositorio.gestiona(
-                UUID.fromString(contexto.getCallerPrincipal().getName()),
-                vehiculo.getEmpresa().getId()
-            )
-        ) {
+        if (!accesoEmpresa.esEncargadoDe(vehiculo.getEmpresa().getId())) {
             throw noEncontrado(vehiculo.getId());
         }
     }
