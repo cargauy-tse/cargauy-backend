@@ -67,6 +67,7 @@ class UsuarioServicioTest {
         servicio.autoridadRepositorio = mock(AutoridadRepositorio.class);
         servicio.hashContrasenia = mock(HashContrasenia.class);
         servicio.roles = mock(RolesUsuario.class);
+        servicio.usuarioMapper = new UsuarioMapperImpl();
         servicio.contexto = mock(SessionContext.class);
         Principal admin = mock(Principal.class);
         when(admin.getName()).thenReturn(UUID.randomUUID().toString());

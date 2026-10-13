@@ -40,8 +40,6 @@ import uy.carga.tse.logica.empresa.EmpresaRepositorio;
 import uy.carga.tse.logica.testsupport.MutableClock;
 import uy.carga.tse.logica.usuario.ChoferRepositorio;
 import uy.carga.tse.logica.usuario.EncargadoEmpresaRepositorio;
-import uy.carga.tse.logica.vehiculo.ItvRepositorio;
-import uy.carga.tse.logica.vehiculo.PncRepositorio;
 import uy.carga.tse.logica.vehiculo.VehiculoRepositorio;
 
 class GuiaServicioTest {
@@ -76,18 +74,19 @@ class GuiaServicioTest {
         servicio.guiaRepositorio = mock(GuiaRepositorio.class);
         servicio.empresaRepositorio = mock(EmpresaRepositorio.class);
         servicio.vehiculoRepositorio = mock(VehiculoRepositorio.class);
-        servicio.itvRepositorio = mock(ItvRepositorio.class);
-        servicio.pncRepositorio = mock(PncRepositorio.class);
         servicio.choferRepositorio = mock(ChoferRepositorio.class);
         servicio.encargadoRepositorio = mock(EncargadoEmpresaRepositorio.class);
         servicio.contexto = mock(SessionContext.class);
         servicio.reloj = reloj;
+        servicio.guiaMapper = new GuiaMapperImpl();
 
         vehiculo.setEmpresa(empresa);
         vehiculo.setCapacidad(new BigDecimal("20000"));
         itv.setFechaVencimiento(HOY.plusYears(1));
         pnc.setFechaVencimiento(HOY.plusYears(1));
         chofer.setUsuario(conId(new Usuario()));
+        vehiculo.setInspeccionTecnicaVehicular(itv);
+        vehiculo.setPermisoNacionalDeCirculacion(pnc);
 
         Principal caller = () -> USUARIO_ID.toString();
         when(servicio.contexto.getCallerPrincipal()).thenReturn(caller);
@@ -103,12 +102,6 @@ class GuiaServicioTest {
         when(
             servicio.vehiculoRepositorio.findById(vehiculo.getId())
         ).thenReturn(Optional.of(vehiculo));
-        when(servicio.itvRepositorio.deVehiculo(vehiculo)).thenReturn(
-            Optional.of(itv)
-        );
-        when(servicio.pncRepositorio.deVehiculo(vehiculo)).thenReturn(
-            Optional.of(pnc)
-        );
         when(
             servicio.choferRepositorio.deEmpresa(
                 chofer.getUsuario().getId(),
@@ -271,9 +264,7 @@ class GuiaServicioTest {
 
     @Test
     void rechazaSinItv() {
-        when(servicio.itvRepositorio.deVehiculo(vehiculo)).thenReturn(
-            Optional.empty()
-        );
+        vehiculo.setInspeccionTecnicaVehicular(null);
 
         rechaza(
             ValidacionNegocioException.class,
@@ -306,9 +297,7 @@ class GuiaServicioTest {
 
     @Test
     void rechazaSinPnc() {
-        when(servicio.pncRepositorio.deVehiculo(vehiculo)).thenReturn(
-            Optional.empty()
-        );
+        vehiculo.setPermisoNacionalDeCirculacion(null);
 
         rechaza(
             ValidacionNegocioException.class,

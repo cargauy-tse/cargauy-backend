@@ -32,6 +32,7 @@ import uy.carga.tse.entidades.EntidadBase;
 import uy.carga.tse.entidades.InspeccionTecnicaVehicular;
 import uy.carga.tse.entidades.PermisoNacionalDeCirculacion;
 import uy.carga.tse.entidades.Vehiculo;
+import uy.carga.tse.logica.archivos.Adjuntos;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoSubido;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
@@ -69,10 +70,17 @@ class VehiculoServicioTest {
         servicio.pncRepositorio = mock(PncRepositorio.class);
         servicio.servicioArchivos = mock(ArchivoServicioLocal.class);
         servicio.accesoEmpresa = mock(AccesoEmpresa.class);
+        servicio.vehiculoMapper = new VehiculoMapperImpl();
 
         when(
             servicio.vehiculoRepositorio.findById(vehiculo.getId())
         ).thenReturn(Optional.of(vehiculo));
+        when(
+            servicio.servicioArchivos.adjuntos(
+                anyString(),
+                any(EntidadBase[].class)
+            )
+        ).thenReturn(Adjuntos.vacio());
         when(servicio.itvRepositorio.insert(any())).thenAnswer(i ->
             conId(i.getArgument(0))
         );
@@ -113,9 +121,7 @@ class VehiculoServicioTest {
             new PermisoNacionalDeCirculacion()
         );
         existente.setVehiculo(vehiculo);
-        when(servicio.pncRepositorio.deVehiculo(vehiculo)).thenReturn(
-            Optional.of(existente)
-        );
+        vehiculo.setPermisoNacionalDeCirculacion(existente);
 
         DetallePncDto detalle = servicio.reemplazarPnc(
             vehiculo.getId(),
@@ -197,21 +203,33 @@ class VehiculoServicioTest {
         InspeccionTecnicaVehicular itv = conId(
             new InspeccionTecnicaVehicular()
         );
-        when(servicio.itvRepositorio.deVehiculo(vehiculo)).thenReturn(
-            Optional.of(itv)
-        );
-        conArchivo(itv, InspeccionTecnicaVehicular.ADJUNTO_ARCHIVO, "itv.pdf");
+        vehiculo.setInspeccionTecnicaVehicular(itv);
         PermisoNacionalDeCirculacion pnc = conId(
             new PermisoNacionalDeCirculacion()
         );
         pnc.setNumero("PNC-123");
-        when(servicio.pncRepositorio.deVehiculo(vehiculo)).thenReturn(
-            Optional.of(pnc)
-        );
-        conArchivo(
-            pnc,
-            PermisoNacionalDeCirculacion.ADJUNTO_ARCHIVO,
-            "pnc.pdf"
+        vehiculo.setPermisoNacionalDeCirculacion(pnc);
+        // ITV y PNC comparten el nombre de la relacion: una sola consulta
+        when(
+            servicio.servicioArchivos.adjuntos(
+                InspeccionTecnicaVehicular.ADJUNTO_ARCHIVO,
+                itv,
+                pnc
+            )
+        ).thenReturn(
+            Adjuntos.vacio()
+                .con(
+                    itv,
+                    InspeccionTecnicaVehicular.ADJUNTO_ARCHIVO,
+                    archivo("itv.pdf"),
+                    URL_ARCHIVO + "/itv.pdf"
+                )
+                .con(
+                    pnc,
+                    PermisoNacionalDeCirculacion.ADJUNTO_ARCHIVO,
+                    archivo("pnc.pdf"),
+                    URL_ARCHIVO + "/pnc.pdf"
+                )
         );
 
         DetalleVehiculoDto detalle = servicio.obtener(vehiculo.getId());
@@ -231,7 +249,7 @@ class VehiculoServicioTest {
 
         assertNull(detalle.itv());
         assertNull(detalle.pnc());
-        verifyNoInteractions(servicio.servicioArchivos);
+        verify(servicio.servicioArchivos, never()).url(any());
     }
 
     @Test
@@ -239,9 +257,7 @@ class VehiculoServicioTest {
         InspeccionTecnicaVehicular itv = conId(
             new InspeccionTecnicaVehicular()
         );
-        when(servicio.itvRepositorio.deVehiculo(vehiculo)).thenReturn(
-            Optional.of(itv)
-        );
+        vehiculo.setInspeccionTecnicaVehicular(itv);
 
         DetalleVehiculoDto detalle = servicio.obtener(vehiculo.getId());
 
@@ -259,12 +275,8 @@ class VehiculoServicioTest {
         PermisoNacionalDeCirculacion pnc = conId(
             new PermisoNacionalDeCirculacion()
         );
-        when(servicio.itvRepositorio.deVehiculo(vehiculo)).thenReturn(
-            Optional.of(itv)
-        );
-        when(servicio.pncRepositorio.deVehiculo(vehiculo)).thenReturn(
-            Optional.of(pnc)
-        );
+        vehiculo.setInspeccionTecnicaVehicular(itv);
+        vehiculo.setPermisoNacionalDeCirculacion(pnc);
 
         servicio.eliminarVehiculo(vehiculo.getId());
 
@@ -275,20 +287,10 @@ class VehiculoServicioTest {
         verify(servicio.vehiculoRepositorio).delete(vehiculo);
     }
 
-    /** Adjunta al documento un archivo con URL propia. */
-    private void conArchivo(
-        EntidadBase documento,
-        String adjunto,
-        String nombre
-    ) {
+    private static Archivo archivo(String nombre) {
         Archivo archivo = conId(new Archivo());
         archivo.setNombre(nombre);
-        when(servicio.servicioArchivos.obtener(documento, adjunto)).thenReturn(
-            Optional.of(archivo)
-        );
-        when(servicio.servicioArchivos.url(archivo)).thenReturn(
-            URL_ARCHIVO + "/" + nombre
-        );
+        return archivo;
     }
 
     private void comoEncargado(boolean gestiona) {

@@ -29,6 +29,9 @@ public class AutenticacionServicio implements AutenticacionServicioLocal {
     @Inject
     ServicioJwt servicioJwt;
 
+    @Inject
+    UsuarioMapper usuarioMapper;
+
     @Override
     public DetalleSesionDto iniciarSesion(IniciarSesionDto dto)
         throws CredencialesInvalidasException {
@@ -50,17 +53,18 @@ public class AutenticacionServicio implements AutenticacionServicioLocal {
 
         exigirActivo(usuario);
         Rol rol = RolesUsuario.elegir(roles.de(usuario), pedido);
-        return UsuarioMapper.aDetalle(servicioJwt.emitir(usuario.getId(), rol), usuario);
+        return usuarioMapper.aDetalle(
+            servicioJwt.emitir(usuario.getId(), rol),
+            usuario
+        );
     }
 
     @Override
     public Optional<Cuenta> cuentaPorCi(String ci) {
-        return usuarioRepositorio
-            .porCi(Cedula.normalizar(ci))
-            .map(usuario -> {
-                exigirActivo(usuario);
-                return new Cuenta(usuario.getId(), roles.de(usuario));
-            });
+        return usuarioRepositorio.porCi(Cedula.normalizar(ci)).map(usuario -> {
+            exigirActivo(usuario);
+            return new Cuenta(usuario.getId(), roles.de(usuario));
+        });
     }
 
     private static void exigirActivo(Usuario usuario) {
@@ -75,7 +79,11 @@ public class AutenticacionServicio implements AutenticacionServicioLocal {
     @Override
     public void exigirRol(UUID usuarioId, Rol rol) throws RolRevocadoException {
         Usuario usuario = usuarioRepositorio.findById(usuarioId).orElse(null);
-        if (usuario == null || usuario.estaDeBaja() || !roles.tiene(usuario, rol)) {
+        if (
+            usuario == null ||
+            usuario.estaDeBaja() ||
+            !roles.tiene(usuario, rol)
+        ) {
             throw new RolRevocadoException(usuarioId, rol);
         }
     }

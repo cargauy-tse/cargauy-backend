@@ -37,6 +37,7 @@ public interface EncargadoEmpresaRepositorio
     /** Empresas que gestiona el usuario, ordenadas por nombre. */
     @Query(
         "select emp from EncargadoEmpresa e join e.empresas emp" +
+            " left join fetch emp.permiso" +
             " where e.usuario.id = :usuarioId order by emp.nombre"
     )
     List<Empresa> empresasDe(UUID usuarioId);

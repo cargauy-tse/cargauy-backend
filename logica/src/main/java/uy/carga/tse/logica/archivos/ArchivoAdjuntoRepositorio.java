@@ -25,6 +25,17 @@ public interface ArchivoAdjuntoRepositorio
     )
     List<Archivo> archivos(String tipoEntidad, UUID entidadId, String nombre);
 
+    /**
+     * Vinculos de una relacion de varias entidades, con su archivo, en orden
+     * de alta. Los ids son UUID, asi que no hace falta filtrar por tipo.
+     */
+    @Query(
+        "from ArchivoAdjunto a join fetch a.archivo" +
+            " where a.entidadId in :entidadIds and a.nombre = :nombre" +
+            " order by a.creado, a.id"
+    )
+    List<ArchivoAdjunto> deEntidades(List<UUID> entidadIds, String nombre);
+
     @Find
     List<ArchivoAdjunto> deRelacion(
         String tipoEntidad,

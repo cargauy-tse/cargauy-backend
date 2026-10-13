@@ -53,6 +53,13 @@ public interface ArchivoServicioLocal {
     /** Primer archivo de la relacion. Para relaciones de un solo archivo. */
     Optional<Archivo> obtener(EntidadBase entidad, String nombre);
 
+    /**
+     * Archivos de la relacion {@code nombre} de varias entidades, con su URL
+     * firmada, en una sola consulta. Las entidades null se ignoran. Para
+     * pasarle a los mappers como {@code @Context}.
+     */
+    Adjuntos adjuntos(String nombre, EntidadBase... entidades);
+
     /** Contenido en disco del archivo. Quien lo llama tiene que cerrarlo. */
     InputStream abrir(Archivo archivo);
 

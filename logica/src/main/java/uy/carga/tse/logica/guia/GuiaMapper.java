@@ -1,53 +1,62 @@
 package uy.carga.tse.logica.guia;
 
 import java.util.Arrays;
+import org.locationtech.jts.geom.Point;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.Named;
 import uy.carga.tse.datatypes.error.CodigoError;
+import uy.carga.tse.datatypes.guia.CoordenadaDto;
 import uy.carga.tse.datatypes.guia.CrearGuiaDto;
 import uy.carga.tse.datatypes.guia.DetalleGuiaDto;
 import uy.carga.tse.entidades.Guia;
+import uy.carga.tse.entidades.enums.Rubro;
 import uy.carga.tse.entidades.enums.TipoCarga;
+import uy.carga.tse.logica.comun.ConfiguracionMappers;
 import uy.carga.tse.logica.comun.Coordenadas;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.empresa.EmpresaMapper;
 
-public final class GuiaMapper {
-
-    private GuiaMapper() {}
-
+@Mapper(config = ConfiguracionMappers.class)
+public interface GuiaMapper {
     /** Sin empresa, vehiculo, chofer ni estado: los asigna el servicio. */
-    public static Guia aEntidad(CrearGuiaDto dto) {
-        Guia guia = new Guia();
-        guia.setRubroCliente(EmpresaMapper.parsearRubro(dto.rubroCliente()));
-        guia.setTipoCarga(parsearTipoCarga(dto.tipoCarga()));
-        guia.setPesoCarga(dto.pesoCarga());
-        guia.setFecha(dto.fecha());
-        guia.setOrigen(dto.origen().trim());
-        guia.setDestino(dto.destino().trim());
-        guia.setUbicacionOrigen(Coordenadas.aPunto(dto.ubicacionOrigen()));
-        guia.setUbicacionDestino(Coordenadas.aPunto(dto.ubicacionDestino()));
-        return guia;
+    @Mapping(target = "rubroCliente", qualifiedByName = "rubro")
+    @Mapping(target = "tipoCarga", qualifiedByName = "tipoCarga")
+    @Mapping(target = "origen", qualifiedByName = "recortar")
+    @Mapping(target = "destino", qualifiedByName = "recortar")
+    @Mapping(target = "estado", ignore = true)
+    @Mapping(target = "empresa", ignore = true)
+    @Mapping(target = "vehiculo", ignore = true)
+    @Mapping(target = "chofer", ignore = true)
+    @Mapping(target = "eventos", ignore = true)
+    Guia aEntidad(CrearGuiaDto dto);
+
+    // Solo ids de las asociaciones: no inicializan los proxies lazy
+    @Mapping(target = "empresaId", source = "empresa.id")
+    @Mapping(target = "vehiculoId", source = "vehiculo.id")
+    @Mapping(target = "choferId", source = "chofer.usuario.id")
+    DetalleGuiaDto aDetalle(Guia guia);
+
+    default Point aPunto(CoordenadaDto dto) {
+        return Coordenadas.aPunto(dto);
     }
 
-    public static DetalleGuiaDto aDetalle(Guia g) {
-        return new DetalleGuiaDto(
-            g.getId(),
-            g.getEmpresa().getId(),
-            g.getRubroCliente().name(),
-            g.getTipoCarga().name(),
-            g.getPesoCarga(),
-            g.getFecha(),
-            g.getOrigen(),
-            g.getDestino(),
-            Coordenadas.aDto(g.getUbicacionOrigen()),
-            Coordenadas.aDto(g.getUbicacionDestino()),
-            g.getEstado().name(),
-            g.getVehiculo() == null ? null : g.getVehiculo().getId(),
-            g.getChofer() == null ? null : g.getChofer().getUsuario().getId(),
-            g.getCreado()
-        );
+    default CoordenadaDto aCoordenada(Point punto) {
+        return Coordenadas.aDto(punto);
     }
 
-    private static TipoCarga parsearTipoCarga(String valor) {
+    @Named("recortar")
+    default String recortar(String valor) {
+        return valor.trim();
+    }
+
+    @Named("rubro")
+    default Rubro rubro(String valor) {
+        return EmpresaMapper.parsearRubro(valor);
+    }
+
+    @Named("tipoCarga")
+    default TipoCarga tipoCarga(String valor) {
         try {
             return TipoCarga.valueOf(valor.trim().toUpperCase());
         } catch (IllegalArgumentException e) {

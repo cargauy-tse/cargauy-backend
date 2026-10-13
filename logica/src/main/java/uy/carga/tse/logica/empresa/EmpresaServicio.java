@@ -19,6 +19,7 @@ import uy.carga.tse.datatypes.permiso.ReemplazarPermisoDto;
 import uy.carga.tse.entidades.Archivo;
 import uy.carga.tse.entidades.Empresa;
 import uy.carga.tse.entidades.Permiso;
+import uy.carga.tse.logica.archivos.Adjuntos;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoSubido;
 import uy.carga.tse.logica.comun.Fechas;
@@ -47,6 +48,9 @@ public class EmpresaServicio implements EmpresaServicioLocal {
     @Inject
     AccesoEmpresa accesoEmpresa;
 
+    @Inject
+    EmpresaMapper empresaMapper;
+
     // El caller es el id del usuario y su unico rol el activo (ver
     // IdentityStoreJwt)
     @Resource
@@ -54,9 +58,12 @@ public class EmpresaServicio implements EmpresaServicioLocal {
 
     @Override
     public DetalleEmpresaDto crearEmpresa(CrearEmpresaDto dto) {
-        Empresa empresa = EmpresaMapper.aEntidad(dto);
+        Empresa empresa = empresaMapper.aEntidad(dto);
         // Recien creada no puede tener permiso
-        return EmpresaMapper.aDetalle(empresaRepositorio.insert(empresa), null);
+        return empresaMapper.aDetalle(
+            empresaRepositorio.insert(empresa),
+            Adjuntos.vacio()
+        );
     }
 
     @Override
@@ -64,13 +71,8 @@ public class EmpresaServicio implements EmpresaServicioLocal {
         UUID id,
         ModificarEmpresaDto dto
     ) {
-        Empresa datos = EmpresaMapper.aEntidad(dto);
         Empresa empresa = buscar(id);
-        empresa.setNombre(datos.getNombre());
-        empresa.setRazonSocial(datos.getRazonSocial());
-        empresa.setNumero(datos.getNumero());
-        empresa.setDireccion(datos.getDireccion());
-        empresa.setRubro(datos.getRubro());
+        empresaMapper.actualizar(dto, empresa);
         return detalle(empresaRepositorio.update(empresa));
     }
 
@@ -78,10 +80,11 @@ public class EmpresaServicio implements EmpresaServicioLocal {
     public void eliminarEmpresa(UUID id) {
         Empresa empresa = buscar(id);
         // Los archivos se vinculan sin FK: hay que borrarlos a mano
-        permisoRepositorio.deEmpresa(empresa).ifPresent(permiso -> {
+        Permiso permiso = empresa.getPermiso();
+        if (permiso != null) {
             servicioArchivos.eliminarTodos(permiso);
             permisoRepositorio.delete(permiso);
-        });
+        }
         empresaRepositorio.delete(empresa);
     }
 
@@ -98,8 +101,8 @@ public class EmpresaServicio implements EmpresaServicioLocal {
         List<Sort<Object>> sorts
     ) {
         return Persistencia.mapear(
-            empresaRepositorio.findAll(pageRequest, Persistencia.orden(sorts)),
-            EmpresaMapper::aResumen
+            empresaRepositorio.todas(pageRequest, Persistencia.orden(sorts)),
+            empresaMapper::aResumen
         );
     }
 
@@ -110,7 +113,7 @@ public class EmpresaServicio implements EmpresaServicioLocal {
                 UUID.fromString(contexto.getCallerPrincipal().getName())
             )
             .stream()
-            .map(EmpresaMapper::aResumen)
+            .map(empresaMapper::aResumen)
             .toList();
     }
 
@@ -123,13 +126,11 @@ public class EmpresaServicio implements EmpresaServicioLocal {
         Empresa empresa = buscar(empresaId);
         exigirEncargado(empresa);
 
-        Permiso permiso = permisoRepositorio
-            .deEmpresa(empresa)
-            .orElseGet(() -> {
-                Permiso nuevo = new Permiso();
-                nuevo.setEmpresa(empresa);
-                return nuevo;
-            });
+        Permiso permiso = empresa.getPermiso();
+        if (permiso == null) {
+            permiso = new Permiso();
+            permiso.setEmpresa(empresa);
+        }
         permiso.setCodigoValidacion(dto.getCodigoValidacion());
         permiso.setFechaVencimiento(Fechas.parsear(dto.getFechaVencimiento()));
         permiso =
@@ -150,31 +151,25 @@ public class EmpresaServicio implements EmpresaServicioLocal {
                 "El permiso tiene que ser un PDF"
             );
         }
-        return detallePermiso(permiso, archivo);
+        return empresaMapper.aDetallePermiso(
+            permiso,
+            Adjuntos.vacio().con(
+                permiso,
+                Permiso.ADJUNTO_ARCHIVO,
+                archivo,
+                servicioArchivos.url(archivo)
+            )
+        );
     }
 
     /** Detalle de la empresa con su permiso, si tiene. */
     private DetalleEmpresaDto detalle(Empresa empresa) {
-        DetallePermisoDto permiso = permisoRepositorio
-            .deEmpresa(empresa)
-            .map(p ->
-                detallePermiso(
-                    p,
-                    servicioArchivos
-                        .obtener(p, Permiso.ADJUNTO_ARCHIVO)
-                        .orElse(null)
-                )
+        return empresaMapper.aDetalle(
+            empresa,
+            servicioArchivos.adjuntos(
+                Permiso.ADJUNTO_ARCHIVO,
+                empresa.getPermiso()
             )
-            .orElse(null);
-        return EmpresaMapper.aDetalle(empresa, permiso);
-    }
-
-    /** Detalle del permiso con la URL firmada de su archivo. */
-    private DetallePermisoDto detallePermiso(Permiso permiso, Archivo archivo) {
-        return PermisoMapper.aDetalle(
-            permiso,
-            archivo,
-            archivo == null ? null : servicioArchivos.url(archivo)
         );
     }
 

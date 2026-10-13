@@ -27,8 +27,6 @@ public class Permiso extends EntidadBase {
     @Column(name = "fecha_vencimiento", nullable = false)
     private LocalDate fechaVencimiento;
 
-    // Sin lado inverso en Empresa: un @OneToOne inverso se carga siempre (no
-    // puede ser lazy) y agregaria una consulta por cada empresa listada
     @OneToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "empresa_id", nullable = false, unique = true)
     private Empresa empresa;

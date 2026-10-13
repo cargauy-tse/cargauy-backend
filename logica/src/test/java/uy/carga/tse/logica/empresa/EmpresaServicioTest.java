@@ -31,8 +31,10 @@ import uy.carga.tse.datatypes.permiso.DetallePermisoDto;
 import uy.carga.tse.datatypes.permiso.ReemplazarPermisoDto;
 import uy.carga.tse.entidades.Archivo;
 import uy.carga.tse.entidades.Empresa;
+import uy.carga.tse.entidades.EntidadBase;
 import uy.carga.tse.entidades.Permiso;
 import uy.carga.tse.entidades.enums.Rubro;
+import uy.carga.tse.logica.archivos.Adjuntos;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoSubido;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
@@ -66,12 +68,19 @@ class EmpresaServicioTest {
         servicio.servicioArchivos = mock(ArchivoServicioLocal.class);
         servicio.contexto = mock(SessionContext.class);
         servicio.accesoEmpresa = mock(AccesoEmpresa.class);
+        servicio.empresaMapper = new EmpresaMapperImpl();
 
         Principal caller = () -> USUARIO_ID.toString();
         when(servicio.contexto.getCallerPrincipal()).thenReturn(caller);
         when(servicio.empresaRepositorio.findById(empresa.getId())).thenReturn(
             Optional.of(empresa)
         );
+        when(
+            servicio.servicioArchivos.adjuntos(
+                anyString(),
+                any(EntidadBase[].class)
+            )
+        ).thenReturn(Adjuntos.vacio());
         when(servicio.permisoRepositorio.insert(any())).thenAnswer(i ->
             conId(i.getArgument(0))
         );
@@ -105,9 +114,7 @@ class EmpresaServicioTest {
         archivoSubidoDeTipo("application/pdf");
         Permiso existente = conId(new Permiso());
         existente.setEmpresa(empresa);
-        when(servicio.permisoRepositorio.deEmpresa(empresa)).thenReturn(
-            Optional.of(existente)
-        );
+        empresa.setPermiso(existente);
 
         DetallePermisoDto detalle = servicio.reemplazarPermiso(
             empresa.getId(),
@@ -166,9 +173,7 @@ class EmpresaServicioTest {
     @Test
     void eliminarEmpresaBorraSuPermisoYArchivos() {
         Permiso permiso = conId(new Permiso());
-        when(servicio.permisoRepositorio.deEmpresa(empresa)).thenReturn(
-            Optional.of(permiso)
-        );
+        empresa.setPermiso(permiso);
 
         servicio.eliminarEmpresa(empresa.getId());
 
@@ -194,15 +199,13 @@ class EmpresaServicioTest {
         DetalleEmpresaDto detalle = servicio.obtener(empresa.getId());
 
         assertNull(detalle.permiso());
-        verifyNoInteractions(servicio.servicioArchivos);
+        verify(servicio.servicioArchivos, never()).url(any());
     }
 
     @Test
     void obtenerPermisoSinArchivoNoTieneUrl() {
         Permiso permiso = conId(new Permiso());
-        when(servicio.permisoRepositorio.deEmpresa(empresa)).thenReturn(
-            Optional.of(permiso)
-        );
+        empresa.setPermiso(permiso);
 
         DetalleEmpresaDto detalle = servicio.obtener(empresa.getId());
 
@@ -250,15 +253,19 @@ class EmpresaServicioTest {
     private Permiso permisoConArchivo() {
         Permiso permiso = conId(new Permiso());
         permiso.setCodigoValidacion("ABC123");
-        when(servicio.permisoRepositorio.deEmpresa(empresa)).thenReturn(
-            Optional.of(permiso)
-        );
+        empresa.setPermiso(permiso);
         Archivo archivo = conId(new Archivo());
         archivo.setNombre("permiso.pdf");
         when(
-            servicio.servicioArchivos.obtener(permiso, Permiso.ADJUNTO_ARCHIVO)
-        ).thenReturn(Optional.of(archivo));
-        when(servicio.servicioArchivos.url(archivo)).thenReturn(URL_ARCHIVO);
+            servicio.servicioArchivos.adjuntos(Permiso.ADJUNTO_ARCHIVO, permiso)
+        ).thenReturn(
+            Adjuntos.vacio().con(
+                permiso,
+                Permiso.ADJUNTO_ARCHIVO,
+                archivo,
+                URL_ARCHIVO
+            )
+        );
         return permiso;
     }
 

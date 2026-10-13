@@ -71,6 +71,12 @@
       <scope>runtime</scope>
     </dependency>
 
+    <!-- MapStruct: mappers entidad <-> DTO (ver comun.ConfiguracionMappers) -->
+    <dependency>
+      <groupId>org.mapstruct</groupId>
+      <artifactId>mapstruct</artifactId>
+    </dependency>
+
     <!-- SLF4J: logging -->
     <dependency>
       <groupId>org.slf4j</groupId>
