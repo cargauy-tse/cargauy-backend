@@ -23,6 +23,21 @@
       <artifactId>servicios</artifactId>
       <type>war</type>
     </dependency>
+    <!-- Hibernate Spatial (tipos de PostGIS): WildFly no lo trae, asi que va en
+    lib/. En el resto de los modulos es provided por el dependencyManagement,
+    que tambien aplica a las transitivas: por eso se declara aca con compile.
+    hibernate-core se excluye porque lo da WildFly -->
+    <dependency>
+      <groupId>org.hibernate.orm</groupId>
+      <artifactId>hibernate-spatial</artifactId>
+      <scope>compile</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>org.hibernate.orm</groupId>
+          <artifactId>hibernate-core</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
   </dependencies>
 
   <build>

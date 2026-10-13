@@ -3,6 +3,7 @@ package uy.carga.tse.logica.usuario;
 import jakarta.data.repository.By;
 import jakarta.data.repository.CrudRepository;
 import jakarta.data.repository.Find;
+import jakarta.data.repository.Query;
 import jakarta.data.repository.Repository;
 import jakarta.transaction.Transactional;
 import java.util.Optional;
@@ -15,4 +16,11 @@ import uy.carga.tse.entidades.Usuario;
 public interface ChoferRepositorio extends CrudRepository<Chofer, UUID> {
     @Find
     Optional<Chofer> porUsuario(@By("usuario") Usuario usuario);
+
+    /** Chofer del usuario, solo si trabaja para la empresa. */
+    @Query(
+        "select c from Chofer c join c.empresas emp" +
+            " where c.usuario.id = :usuarioId and emp.id = :empresaId"
+    )
+    Optional<Chofer> deEmpresa(UUID usuarioId, UUID empresaId);
 }

@@ -31,6 +31,12 @@
       <artifactId>hibernate-core</artifactId>
     </dependency>
 
+    <!-- Hibernate Spatial: Point (JTS) de las coordenadas de las guias -->
+    <dependency>
+      <groupId>org.hibernate.orm</groupId>
+      <artifactId>hibernate-spatial</artifactId>
+    </dependency>
+
     <!-- GraphHopper: calculo de ruta/desvio para deteccion de infracciones -->
     <dependency>
       <groupId>com.graphhopper</groupId>

@@ -75,7 +75,7 @@ public final class EmpresaMapper {
         return empresa;
     }
 
-    private static Rubro parsearRubro(String valor) {
+    public static Rubro parsearRubro(String valor) {
         try {
             return Rubro.valueOf(valor.trim().toUpperCase());
         } catch (IllegalArgumentException e) {
