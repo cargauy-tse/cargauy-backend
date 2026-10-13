@@ -86,4 +86,16 @@ public class UsuarioResource {
     ) {
         return usuarioServicio.modificarUsuario(id, dto);
     }
+
+    @PUT
+    @Path("/{id}/baja")
+    public DetalleUsuarioDto darDeBaja(@PathParam("id") UUID id) {
+        return usuarioServicio.darDeBaja(id);
+    }
+
+    @PUT
+    @Path("/{id}/alta")
+    public DetalleUsuarioDto darDeAlta(@PathParam("id") UUID id) {
+        return usuarioServicio.darDeAlta(id);
+    }
 }

@@ -3,6 +3,7 @@ package uy.carga.tse.entidades;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import java.time.Instant;
 import java.time.LocalDate;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -32,4 +33,11 @@ public class Usuario extends EntidadBase {
 
     @Column(name = "fecha_nacimiento", nullable = false)
     private LocalDate fechaNacimiento;
+
+    @Column(name = "fecha_baja")
+    private Instant fechaBaja;
+
+    public boolean estaDeBaja() {
+        return fechaBaja != null;
+    }
 }

@@ -3,8 +3,14 @@ package uy.carga.tse.logica.usuario;
 import jakarta.data.Sort;
 import jakarta.data.page.Page;
 import jakarta.data.page.PageRequest;
+import jakarta.ejb.SessionContext;
 import jakarta.ejb.Stateless;
+import jakarta.annotation.Resource;
 import jakarta.inject.Inject;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Map;
+import java.util.Set;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -15,12 +21,17 @@ import uy.carga.tse.datatypes.usuario.ModificarUsuarioDto;
 import uy.carga.tse.datatypes.usuario.ResumenUsuarioDto;
 import uy.carga.tse.entidades.Administrador;
 import uy.carga.tse.entidades.Autoridad;
+import uy.carga.tse.entidades.Chofer;
+import uy.carga.tse.entidades.EncargadoEmpresa;
+import uy.carga.tse.entidades.Funcionario;
 import uy.carga.tse.entidades.Usuario;
-import uy.carga.tse.entidades.enums.RolInterno;
+import uy.carga.tse.entidades.enums.Rol;
 import uy.carga.tse.logica.autenticacion.HashContrasenia;
+import uy.carga.tse.logica.autenticacion.RolesUsuario;
 import uy.carga.tse.logica.comun.Persistencia;
 import uy.carga.tse.logica.comun.excepciones.ConflictoException;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
+import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 
 @Stateless
 public class UsuarioServicio implements UsuarioServicioLocal {
@@ -35,18 +46,54 @@ public class UsuarioServicio implements UsuarioServicioLocal {
     AutoridadRepositorio autoridadRepositorio;
 
     @Inject
+    ChoferRepositorio choferRepositorio;
+
+    @Inject
+    EncargadoEmpresaRepositorio encargadoEmpresaRepositorio;
+
+    @Inject
+    FuncionarioRepositorio funcionarioRepositorio;
+
+    @Inject
     HashContrasenia hashContrasenia;
+
+    @Inject
+    RolesUsuario roles;
+
+    @Resource
+    SessionContext contexto;
+
+    Clock reloj = Clock.systemUTC();
 
     @Override
     public DetalleUsuarioDto crearUsuarioInterno(CrearUsuarioDto dto) {
-        RolInterno rol = UsuarioMapper.aRol(dto);
+        Set<Rol> rolesPedidos = UsuarioMapper.aRoles(dto);
+        boolean requiereContrasenia =
+            rolesPedidos.contains(Rol.ADMINISTRADOR) ||
+            rolesPedidos.contains(Rol.AUTORIDAD);
+        boolean hayContrasenia =
+            dto.contrasenia() != null && !dto.contrasenia().isBlank();
+        if (requiereContrasenia && !hayContrasenia) {
+            throw new ValidacionNegocioException(
+                CodigoError.CONTRASENIA_REQUERIDA,
+                "Los roles ADMINISTRADOR y AUTORIDAD requieren contrasenia"
+            );
+        }
+        if (!requiereContrasenia && hayContrasenia) {
+            throw new ValidacionNegocioException(
+                CodigoError.CONTRASENIA_NO_PERMITIDA,
+                "Solo los roles ADMINISTRADOR y AUTORIDAD llevan contrasenia"
+            );
+        }
         Usuario usuario = UsuarioMapper.aEntidad(dto);
-        usuario.setContrasenia(
-            hashContrasenia.hashear(dto.contrasenia().toCharArray())
-        );
+        if (requiereContrasenia) {
+            usuario.setContrasenia(
+                hashContrasenia.hashear(dto.contrasenia().toCharArray())
+            );
+        }
         Usuario creado = insertar(usuario);
-        asignarRol(creado, rol);
-        return UsuarioMapper.aDetalle(creado);
+        rolesPedidos.forEach(rol -> asignarRol(creado, rol));
+        return UsuarioMapper.aDetalle(creado, rolesPedidos);
     }
 
     @Override
@@ -68,13 +115,39 @@ public class UsuarioServicio implements UsuarioServicioLocal {
         usuario.setApellido(datos.getApellido());
         usuario.setEmail(datos.getEmail());
         usuario.setFechaNacimiento(datos.getFechaNacimiento());
-        return UsuarioMapper.aDetalle(usuarioRepositorio.update(usuario));
+        return detalle(usuarioRepositorio.update(usuario));
+    }
+
+    @Override
+    public DetalleUsuarioDto darDeBaja(UUID id) {
+        if (id.toString().equals(contexto.getCallerPrincipal().getName())) {
+            throw new ValidacionNegocioException(
+                CodigoError.AUTO_BAJA_NO_PERMITIDA,
+                "Un administrador no puede darse de baja a si mismo"
+            );
+        }
+        Usuario usuario = buscar(id);
+        if (!usuario.estaDeBaja()) {
+            usuario.setFechaBaja(Instant.now(reloj));
+            usuario = usuarioRepositorio.update(usuario);
+        }
+        return detalle(usuario);
+    }
+
+    @Override
+    public DetalleUsuarioDto darDeAlta(UUID id) {
+        Usuario usuario = buscar(id);
+        if (usuario.estaDeBaja()) {
+            usuario.setFechaBaja(null);
+            usuario = usuarioRepositorio.update(usuario);
+        }
+        return detalle(usuario);
     }
 
     @Override
     public DetalleUsuarioDto obtener(UUID id)
         throws RecursoNoEncontradoException {
-        return UsuarioMapper.aDetalle(buscar(id));
+        return detalle(buscar(id));
     }
 
     /** Listado paginado. La pagina empieza en 1. */
@@ -83,9 +156,16 @@ public class UsuarioServicio implements UsuarioServicioLocal {
         PageRequest pageRequest,
         List<Sort<Object>> sorts
     ) {
-        return Persistencia.mapear(
-            usuarioRepositorio.findAll(pageRequest, Persistencia.orden(sorts)),
-            UsuarioMapper::aResumen
+        Page<Usuario> pagina = usuarioRepositorio.findAll(
+            pageRequest,
+            Persistencia.orden(sorts)
+        );
+        // roles de toda la pagina en una consulta por tipo de rol
+        Map<UUID, Set<Rol>> rolesPorUsuario = roles.de(
+            pagina.content().stream().map(Usuario::getId).toList()
+        );
+        return Persistencia.mapear(pagina, u ->
+            UsuarioMapper.aResumen(u, rolesPorUsuario.get(u.getId()))
         );
     }
 
@@ -122,19 +202,38 @@ public class UsuarioServicio implements UsuarioServicioLocal {
         return existente.filter(u -> !u.getId().equals(excluir)).isPresent();
     }
 
-    private void asignarRol(Usuario usuario, RolInterno rol) {
+    private void asignarRol(Usuario usuario, Rol rol) {
         switch (rol) {
             case ADMINISTRADOR -> {
-                Administrador administrador = new Administrador();
-                administrador.setUsuario(usuario);
-                administradorRepositorio.insert(administrador);
+                Administrador r = new Administrador();
+                r.setUsuario(usuario);
+                administradorRepositorio.insert(r);
             }
             case AUTORIDAD -> {
-                Autoridad autoridad = new Autoridad();
-                autoridad.setUsuario(usuario);
-                autoridadRepositorio.insert(autoridad);
+                Autoridad r = new Autoridad();
+                r.setUsuario(usuario);
+                autoridadRepositorio.insert(r);
+            }
+            case CHOFER -> {
+                Chofer r = new Chofer();
+                r.setUsuario(usuario);
+                choferRepositorio.insert(r);
+            }
+            case ENCARGADO_EMPRESA -> {
+                EncargadoEmpresa r = new EncargadoEmpresa();
+                r.setUsuario(usuario);
+                encargadoEmpresaRepositorio.insert(r);
+            }
+            case FUNCIONARIO -> {
+                Funcionario r = new Funcionario();
+                r.setUsuario(usuario);
+                funcionarioRepositorio.insert(r);
             }
         }
+    }
+
+    private DetalleUsuarioDto detalle(Usuario usuario) {
+        return UsuarioMapper.aDetalle(usuario, roles.de(usuario));
     }
 
     private Usuario buscar(UUID id) {

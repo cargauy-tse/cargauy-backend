@@ -1,6 +1,8 @@
 package uy.carga.tse.datatypes.usuario;
 
+import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 public record DetalleUsuarioDto(
@@ -9,5 +11,9 @@ public record DetalleUsuarioDto(
     String nombre,
     String apellido,
     String email,
-    LocalDate fechaNacimiento
+    LocalDate fechaNacimiento,
+    Instant fechaBaja,
+    List<String> roles,
+    Instant creado,
+    Instant actualizado
 ) {}

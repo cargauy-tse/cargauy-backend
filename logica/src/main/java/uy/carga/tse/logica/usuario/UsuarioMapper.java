@@ -1,6 +1,8 @@
 package uy.carga.tse.logica.usuario;
 
 import java.util.Arrays;
+import java.util.EnumSet;
+import java.util.Set;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.usuario.CrearUsuarioDto;
 import uy.carga.tse.datatypes.usuario.DetalleSesionDto;
@@ -8,7 +10,7 @@ import uy.carga.tse.datatypes.usuario.DetalleUsuarioDto;
 import uy.carga.tse.datatypes.usuario.ModificarUsuarioDto;
 import uy.carga.tse.datatypes.usuario.ResumenUsuarioDto;
 import uy.carga.tse.entidades.Usuario;
-import uy.carga.tse.entidades.enums.RolInterno;
+import uy.carga.tse.entidades.enums.Rol;
 import uy.carga.tse.logica.autenticacion.Sesion;
 import uy.carga.tse.logica.comun.Cedula;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
@@ -48,37 +50,54 @@ public final class UsuarioMapper {
         );
     }
 
-    public static RolInterno aRol(CrearUsuarioDto dto) {
-        try {
-            return RolInterno.valueOf(dto.rol().trim().toUpperCase());
-        } catch (IllegalArgumentException e) {
-            throw new ValidacionNegocioException(
-                CodigoError.ROL_INVALIDO,
-                "Rol invalido: " +
-                    dto.rol() +
-                    ". Valores posibles: " +
-                    Arrays.toString(RolInterno.values())
-            );
+    public static Set<Rol> aRoles(CrearUsuarioDto dto) {
+        Set<Rol> roles = EnumSet.noneOf(Rol.class);
+        if (dto.roles() == null) {
+            return roles;
         }
+        for (String valor : dto.roles()) {
+            String nombre = valor.trim().toUpperCase();
+            if (nombre.equals("NINGUNO")) {
+                continue;
+            }
+            try {
+                roles.add(Rol.valueOf(nombre));
+            } catch (IllegalArgumentException e) {
+                throw new ValidacionNegocioException(
+                    CodigoError.ROL_INVALIDO,
+                    "Rol invalido: " +
+                        valor +
+                        ". Valores posibles: " +
+                        Arrays.toString(Rol.values())
+                );
+            }
+        }
+        return roles;
     }
 
-    public static ResumenUsuarioDto aResumen(Usuario u) {
+    public static ResumenUsuarioDto aResumen(Usuario u, Set<Rol> roles) {
         return new ResumenUsuarioDto(
             u.getId(),
             u.getCi(),
             u.getNombre(),
-            u.getApellido()
+            u.getApellido(),
+            u.getFechaBaja(),
+            roles.stream().sorted().map(Rol::name).toList()
         );
     }
 
-    public static DetalleUsuarioDto aDetalle(Usuario u) {
+    public static DetalleUsuarioDto aDetalle(Usuario u, Set<Rol> roles) {
         return new DetalleUsuarioDto(
             u.getId(),
             u.getCi(),
             u.getNombre(),
             u.getApellido(),
             u.getEmail(),
-            u.getFechaNacimiento()
+            u.getFechaNacimiento(),
+            u.getFechaBaja(),
+            roles.stream().sorted().map(Rol::name).toList(),
+            u.getCreado(),
+            u.getActualizado()
         );
     }
 

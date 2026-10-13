@@ -13,6 +13,7 @@ import uy.carga.tse.datatypes.usuario.ModificarUsuarioDto;
 import uy.carga.tse.datatypes.usuario.ResumenUsuarioDto;
 import uy.carga.tse.logica.comun.excepciones.ConflictoException;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
+import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 
 @Local
 public interface UsuarioServicioLocal {
@@ -44,6 +45,18 @@ public interface UsuarioServicioLocal {
      * @throws ConflictoException si la cedula o el correo los usa otro usuario
      */
     DetalleUsuarioDto modificarUsuario(UUID id, ModificarUsuarioDto dto);
+
+    /**
+     * Baja logica: el usuario ya no puede iniciar sesion ni usar sus tokens.
+     * Es idempotente: si ya estaba de baja conserva la fecha original.
+     *
+     * @throws ValidacionNegocioException con AUTO_BAJA_NO_PERMITIDA si un
+     *         administrador intenta darse de baja a si mismo
+     */
+    DetalleUsuarioDto darDeBaja(UUID id);
+
+    /** Revierte la baja logica. Es idempotente. */
+    DetalleUsuarioDto darDeAlta(UUID id);
 
     DetalleUsuarioDto obtener(UUID id) throws RecursoNoEncontradoException;
 
