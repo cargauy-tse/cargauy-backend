@@ -16,6 +16,8 @@ import java.util.List;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.locationtech.jts.geom.Point;
+import uy.carga.tse.entidades.enums.EstadoGuia;
 import uy.carga.tse.entidades.enums.Rubro;
 import uy.carga.tse.entidades.enums.TipoCarga;
 
@@ -40,12 +42,31 @@ public class Guia extends EntidadBase {
     @Column(nullable = false)
     private String destino;
 
+    // Coordenadas de origen y destino (SRID 4326: x = longitud, y = latitud)
+    @Column(
+        name = "ubicacion_origen",
+        nullable = false,
+        columnDefinition = "geography(Point,4326)"
+    )
+    private Point ubicacionOrigen;
+
+    @Column(
+        name = "ubicacion_destino",
+        nullable = false,
+        columnDefinition = "geography(Point,4326)"
+    )
+    private Point ubicacionDestino;
+
     @Column(nullable = false)
     private LocalDate fecha;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "tipo_carga", nullable = false)
     private TipoCarga tipoCarga;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private EstadoGuia estado;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "empresa_id", nullable = false)

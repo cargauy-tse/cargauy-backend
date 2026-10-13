@@ -45,9 +45,9 @@ insert into vehiculos (id, matricula, marca, modelo, capacidad, peso, empresa_id
 on conflict do nothing;
 
 -- Guias
-insert into guias (id, fecha, origen, destino, tipo_carga, rubro_cliente, peso_carga, empresa_id, chofer_id, vehiculo_id) values
-  ('40000000-0000-0000-0000-000000000001', current_date, 'Montevideo', 'Salto',    'GENERAL',     'ALIMENTOS', 15000.000, '20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000005', '30000000-0000-0000-0000-000000000001'),
-  ('40000000-0000-0000-0000-000000000002', current_date, 'Rivera',     'Fray Bentos', 'GRANEL',   'FORESTAL',  25000.000, '20000000-0000-0000-0000-000000000002', null,                                   '30000000-0000-0000-0000-000000000003')
+insert into guias (id, fecha, origen, destino, ubicacion_origen, ubicacion_destino, tipo_carga, rubro_cliente, peso_carga, estado, empresa_id, chofer_id, vehiculo_id) values
+  ('40000000-0000-0000-0000-000000000001', current_date, 'Montevideo', 'Salto',    'SRID=4326;POINT(-56.1913 -34.9058)', 'SRID=4326;POINT(-57.9667 -31.3833)', 'GENERAL',     'ALIMENTOS', 15000.000, 'PENDIENTE',  '20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000005', '30000000-0000-0000-0000-000000000001'),
+  ('40000000-0000-0000-0000-000000000002', current_date, 'Rivera',     'Fray Bentos', 'SRID=4326;POINT(-55.5508 -30.9053)', 'SRID=4326;POINT(-58.2956 -33.1325)', 'GRANEL',   'FORESTAL',  25000.000, 'INCOMPLETA', '20000000-0000-0000-0000-000000000002', null,                                   '30000000-0000-0000-0000-000000000003')
 on conflict do nothing;
 
 -- Configuracion del sistema (los Duration se guardan en nanosegundos: descargo 5 dias, viaje maximo 48 h)

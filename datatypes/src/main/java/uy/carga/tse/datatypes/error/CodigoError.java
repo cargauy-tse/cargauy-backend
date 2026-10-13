@@ -30,6 +30,7 @@ public enum CodigoError {
     EMPRESA_NO_ENCONTRADA,
     VEHICULO_NO_ENCONTRADO,
     ARCHIVO_NO_ENCONTRADO,
+    CHOFER_NO_ENCONTRADO,
 
     // Conflictos y permisos sobre los datos
     CI_EN_USO,
@@ -45,6 +46,12 @@ public enum CodigoError {
     ARCHIVO_SIN_CONTENIDO,
     ADJUNTO_INVALIDO,
     ARCHIVO_NO_PDF,
+    TIPO_CARGA_INVALIDO,
+    FECHA_PASADA,
+    ORIGEN_IGUAL_DESTINO,
+    CAPACIDAD_EXCEDIDA,
+    ITV_NO_VIGENTE,
+    PNC_NO_VIGENTE,
 
     // Login con gub.uy
     GUBUY_CANCELADO,
