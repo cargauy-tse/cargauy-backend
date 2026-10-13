@@ -6,6 +6,7 @@ import jakarta.data.repository.Find;
 import jakarta.data.repository.Query;
 import jakarta.data.repository.Repository;
 import jakarta.transaction.Transactional;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,6 +28,11 @@ public interface EncargadoEmpresaRepositorio
             " where e.usuario.id = :usuarioId and emp.id = :empresaId"
     )
     boolean gestiona(UUID usuarioId, UUID empresaId);
+
+    @Query(
+        "select r.usuario.id from EncargadoEmpresa r where r.usuario.id in :usuarioIds"
+    )
+    List<UUID> usuariosConRol(Collection<UUID> usuarioIds);
 
     /** Empresas que gestiona el usuario, ordenadas por nombre. */
     @Query(

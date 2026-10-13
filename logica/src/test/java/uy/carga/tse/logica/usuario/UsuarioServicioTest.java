@@ -1,6 +1,7 @@
 package uy.carga.tse.logica.usuario;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -11,7 +12,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static uy.carga.tse.logica.testsupport.Entidades.conId;
 
+import jakarta.ejb.SessionContext;
+import java.security.Principal;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.util.EnumSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,10 +25,13 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.usuario.CrearUsuarioDto;
+import uy.carga.tse.datatypes.usuario.DetalleUsuarioDto;
 import uy.carga.tse.datatypes.usuario.ModificarUsuarioDto;
 import uy.carga.tse.entidades.Administrador;
 import uy.carga.tse.entidades.Usuario;
+import uy.carga.tse.entidades.enums.Rol;
 import uy.carga.tse.logica.autenticacion.HashContrasenia;
+import uy.carga.tse.logica.autenticacion.RolesUsuario;
 import uy.carga.tse.logica.comun.excepciones.ConflictoException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.usuario.UsuarioServicioLocal.NuevoUsuario;
@@ -44,7 +53,7 @@ class UsuarioServicioTest {
         "juan@example.uy",
         NACIMIENTO,
         "contrasenia-segura",
-        "administrador"
+        List.of("administrador")
     );
 
     private final UsuarioServicio servicio = new UsuarioServicio();
@@ -57,6 +66,11 @@ class UsuarioServicioTest {
         );
         servicio.autoridadRepositorio = mock(AutoridadRepositorio.class);
         servicio.hashContrasenia = mock(HashContrasenia.class);
+        servicio.roles = mock(RolesUsuario.class);
+        servicio.contexto = mock(SessionContext.class);
+        Principal admin = mock(Principal.class);
+        when(admin.getName()).thenReturn(UUID.randomUUID().toString());
+        when(servicio.contexto.getCallerPrincipal()).thenReturn(admin);
 
         when(servicio.usuarioRepositorio.porCi(anyString())).thenReturn(
             Optional.empty()
@@ -105,7 +119,9 @@ class UsuarioServicioTest {
 
     @Test
     void elUsuarioInternoTieneContraseniaYSuRol() {
-        servicio.crearUsuarioInterno(INTERNO);
+        DetalleUsuarioDto detalle = servicio.crearUsuarioInterno(INTERNO);
+
+        assertEquals(List.of("ADMINISTRADOR"), detalle.roles());
 
         assertEquals("hash", insertado().getContrasenia());
         verify(servicio.administradorRepositorio).insert(
@@ -175,6 +191,85 @@ class UsuarioServicioTest {
         );
         assertEquals(CodigoError.EMAIL_EN_USO, e.codigo());
         verify(servicio.usuarioRepositorio, never()).update(any(Usuario.class));
+    }
+
+    @Test
+    void daDeBajaAlUsuarioConLaFechaActual() {
+        Usuario existente = conId(new Usuario());
+        when(
+            servicio.usuarioRepositorio.findById(existente.getId())
+        ).thenReturn(Optional.of(existente));
+        when(servicio.usuarioRepositorio.update(existente)).thenReturn(
+            existente
+        );
+
+        servicio.darDeBaja(existente.getId());
+
+        assertNotNull(existente.getFechaBaja());
+        verify(servicio.usuarioRepositorio).update(existente);
+    }
+
+    @Test
+    void darDeBajaAUnUsuarioYaDadoDeBajaConservaLaFechaOriginal() {
+        Usuario existente = conId(new Usuario());
+        Instant original = Instant.parse("2026-01-01T00:00:00Z");
+        existente.setFechaBaja(original);
+        when(
+            servicio.usuarioRepositorio.findById(existente.getId())
+        ).thenReturn(Optional.of(existente));
+
+        servicio.darDeBaja(existente.getId());
+
+        assertEquals(original, existente.getFechaBaja());
+        verify(servicio.usuarioRepositorio, never()).update(any(Usuario.class));
+    }
+
+    @Test
+    void unAdministradorNoPuedeDarseDeBajaASiMismo() {
+        Usuario existente = conId(new Usuario());
+        Principal yo = mock(Principal.class);
+        when(yo.getName()).thenReturn(existente.getId().toString());
+        when(servicio.contexto.getCallerPrincipal()).thenReturn(yo);
+
+        ValidacionNegocioException e = assertThrows(
+            ValidacionNegocioException.class,
+            () -> servicio.darDeBaja(existente.getId())
+        );
+        assertEquals(CodigoError.AUTO_BAJA_NO_PERMITIDA, e.codigo());
+        verify(servicio.usuarioRepositorio, never()).update(any(Usuario.class));
+    }
+
+    @Test
+    void elDetalleListaTodosLosRolesDelUsuario() {
+        Usuario existente = conId(new Usuario());
+        when(
+            servicio.usuarioRepositorio.findById(existente.getId())
+        ).thenReturn(Optional.of(existente));
+        when(servicio.roles.de(existente)).thenReturn(
+            EnumSet.of(Rol.FUNCIONARIO, Rol.CHOFER)
+        );
+
+        assertEquals(
+            List.of("CHOFER", "FUNCIONARIO"),
+            servicio.obtener(existente.getId()).roles()
+        );
+    }
+
+    @Test
+    void daDeAltaAlUsuarioDadoDeBaja() {
+        Usuario existente = conId(new Usuario());
+        existente.setFechaBaja(Instant.parse("2026-01-01T00:00:00Z"));
+        when(
+            servicio.usuarioRepositorio.findById(existente.getId())
+        ).thenReturn(Optional.of(existente));
+        when(servicio.usuarioRepositorio.update(existente)).thenReturn(
+            existente
+        );
+
+        servicio.darDeAlta(existente.getId());
+
+        assertNull(existente.getFechaBaja());
+        verify(servicio.usuarioRepositorio).update(existente);
     }
 
     private static ModificarUsuarioDto modificacion() {

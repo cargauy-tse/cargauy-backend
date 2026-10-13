@@ -4,11 +4,13 @@ import jakarta.ejb.Stateless;
 import jakarta.inject.Inject;
 import java.util.Optional;
 import java.util.UUID;
+import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.usuario.DetalleSesionDto;
 import uy.carga.tse.datatypes.usuario.IniciarSesionDto;
 import uy.carga.tse.entidades.Usuario;
 import uy.carga.tse.entidades.enums.Rol;
 import uy.carga.tse.logica.comun.Cedula;
+import uy.carga.tse.logica.comun.excepciones.AccesoDenegadoException;
 import uy.carga.tse.logica.usuario.UsuarioMapper;
 import uy.carga.tse.logica.usuario.UsuarioRepositorio;
 
@@ -46,6 +48,7 @@ public class AutenticacionServicio implements AutenticacionServicioLocal {
             throw new CredencialesInvalidasException();
         }
 
+        exigirActivo(usuario);
         Rol rol = RolesUsuario.elegir(roles.de(usuario), pedido);
         return UsuarioMapper.aDetalle(servicioJwt.emitir(usuario.getId(), rol), usuario);
     }
@@ -54,13 +57,25 @@ public class AutenticacionServicio implements AutenticacionServicioLocal {
     public Optional<Cuenta> cuentaPorCi(String ci) {
         return usuarioRepositorio
             .porCi(Cedula.normalizar(ci))
-            .map(usuario -> new Cuenta(usuario.getId(), roles.de(usuario)));
+            .map(usuario -> {
+                exigirActivo(usuario);
+                return new Cuenta(usuario.getId(), roles.de(usuario));
+            });
+    }
+
+    private static void exigirActivo(Usuario usuario) {
+        if (usuario.estaDeBaja()) {
+            throw new AccesoDenegadoException(
+                CodigoError.USUARIO_DADO_DE_BAJA,
+                "El usuario esta dado de baja"
+            );
+        }
     }
 
     @Override
     public void exigirRol(UUID usuarioId, Rol rol) throws RolRevocadoException {
         Usuario usuario = usuarioRepositorio.findById(usuarioId).orElse(null);
-        if (usuario == null || !roles.tiene(usuario, rol)) {
+        if (usuario == null || usuario.estaDeBaja() || !roles.tiene(usuario, rol)) {
             throw new RolRevocadoException(usuarioId, rol);
         }
     }

@@ -2,8 +2,13 @@ package uy.carga.tse.logica.autenticacion;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import java.util.Collection;
 import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import uy.carga.tse.entidades.Usuario;
 import uy.carga.tse.entidades.enums.Rol;
 import uy.carga.tse.logica.usuario.AdministradorRepositorio;
@@ -42,6 +47,34 @@ public class RolesUsuario {
             }
         }
         return roles;
+    }
+
+    public Map<UUID, Set<Rol>> de(Collection<UUID> usuarioIds) {
+        Map<UUID, Set<Rol>> porUsuario = new HashMap<>();
+        if (usuarioIds.isEmpty()) {
+            return porUsuario;
+        }
+        for (UUID id : usuarioIds) {
+            porUsuario.put(id, EnumSet.noneOf(Rol.class));
+        }
+        for (Rol rol : Rol.values()) {
+            for (UUID id : usuariosConRol(rol, usuarioIds)) {
+                porUsuario.get(id).add(rol);
+            }
+        }
+        return porUsuario;
+    }
+
+    private List<UUID> usuariosConRol(Rol rol, Collection<UUID> ids) {
+        return switch (rol) {
+            case ADMINISTRADOR -> administradorRepositorio.usuariosConRol(ids);
+            case AUTORIDAD -> autoridadRepositorio.usuariosConRol(ids);
+            case CHOFER -> choferRepositorio.usuariosConRol(ids);
+            case ENCARGADO_EMPRESA -> encargadoEmpresaRepositorio.usuariosConRol(
+                ids
+            );
+            case FUNCIONARIO -> funcionarioRepositorio.usuariosConRol(ids);
+        };
     }
 
     public boolean tiene(Usuario usuario, Rol rol) {

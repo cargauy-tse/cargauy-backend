@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Past;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
+import java.util.List;
 
 public record CrearUsuarioDto(
     @NotBlank @Size(max = 255) String ci,
@@ -13,11 +14,11 @@ public record CrearUsuarioDto(
     @NotBlank @Size(max = 255) String apellido,
     @NotBlank @Email @Size(max = 255) String email,
     @NotNull @Past LocalDate fechaNacimiento,
-    @NotBlank @Size(min = 8, max = 128) String contrasenia,
-    @NotBlank String rol
+    @Size(min = 8, max = 128) String contrasenia,
+    List<@NotBlank String> roles
 ) {
     @Override
     public String toString() {
-        return "CrearUsuarioDto[ci=" + ci + ", rol=" + rol + "]";
+        return "CrearUsuarioDto[ci=" + ci + ", roles=" + roles + "]";
     }
 }
