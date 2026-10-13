@@ -52,4 +52,13 @@ public class ConfiguracionSistema extends EntidadBase {
         scale = 3
     )
     private BigDecimal toleranciaDiferenciaPesoBalanzas;
+
+    // Cantidad minima de infracciones confirmadas del mismo tipo para
+    // considerar una infraccion recurrente
+    @Column(name = "cantidad_infracciones_recurrentes", nullable = false)
+    private Integer cantidadInfraccionesRecurrentes;
+
+    // Ventana, hacia atras desde hoy, en la que se cuentan esas infracciones
+    @Column(name = "periodo_infraccion_recurrente", nullable = false)
+    private Duration periodoInfraccionRecurrente;
 }

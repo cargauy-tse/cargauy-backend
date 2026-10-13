@@ -32,6 +32,7 @@ public enum CodigoError {
     VEHICULO_NO_ENCONTRADO,
     ARCHIVO_NO_ENCONTRADO,
     CHOFER_NO_ENCONTRADO,
+    CONFIGURACION_NO_ENCONTRADA,
 
     // Conflictos y permisos sobre los datos
     CI_EN_USO,
