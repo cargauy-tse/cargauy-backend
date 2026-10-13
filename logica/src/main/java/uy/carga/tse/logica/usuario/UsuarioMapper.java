@@ -2,7 +2,12 @@ package uy.carga.tse.logica.usuario;
 
 import java.util.Arrays;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.MappingTarget;
+import org.mapstruct.Named;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.usuario.CrearUsuarioDto;
 import uy.carga.tse.datatypes.usuario.DetalleSesionDto;
@@ -13,44 +18,46 @@ import uy.carga.tse.entidades.Usuario;
 import uy.carga.tse.entidades.enums.Rol;
 import uy.carga.tse.logica.autenticacion.Sesion;
 import uy.carga.tse.logica.comun.Cedula;
+import uy.carga.tse.logica.comun.ConfiguracionMappers;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.usuario.UsuarioServicioLocal.NuevoUsuario;
 
-public final class UsuarioMapper {
+/** Los roles estan en otras tablas: se buscan aparte y se pasan como fuente. */
+@Mapper(config = ConfiguracionMappers.class)
+public abstract class UsuarioMapper {
 
-    private UsuarioMapper() {}
+    /** Sin contrasenia: la asigna el servicio. */
+    @Mapping(target = "ci", qualifiedByName = "cedula")
+    @Mapping(target = "email", qualifiedByName = "email")
+    @Mapping(target = "contrasenia", ignore = true)
+    @Mapping(target = "fechaBaja", ignore = true)
+    public abstract Usuario aEntidad(CrearUsuarioDto dto);
 
-    public static Usuario aEntidad(CrearUsuarioDto dto) {
-        return armar(
-            dto.ci(),
-            dto.nombre(),
-            dto.apellido(),
-            dto.email(),
-            dto.fechaNacimiento()
-        );
-    }
+    @Mapping(target = "ci", qualifiedByName = "cedula")
+    @Mapping(target = "email", qualifiedByName = "email")
+    @Mapping(target = "contrasenia", ignore = true)
+    @Mapping(target = "fechaBaja", ignore = true)
+    public abstract Usuario aEntidad(NuevoUsuario datos);
 
-    public static Usuario aEntidad(ModificarUsuarioDto dto) {
-        return armar(
-            dto.ci(),
-            dto.nombre(),
-            dto.apellido(),
-            dto.email(),
-            dto.fechaNacimiento()
-        );
-    }
+    @Mapping(target = "ci", qualifiedByName = "cedula")
+    @Mapping(target = "email", qualifiedByName = "email")
+    @Mapping(target = "contrasenia", ignore = true)
+    @Mapping(target = "fechaBaja", ignore = true)
+    public abstract void actualizar(
+        ModificarUsuarioDto dto,
+        @MappingTarget Usuario usuario
+    );
 
-    public static Usuario aEntidad(NuevoUsuario datos) {
-        return armar(
-            datos.ci(),
-            datos.nombre(),
-            datos.apellido(),
-            datos.email(),
-            datos.fechaNacimiento()
-        );
-    }
+    @Mapping(target = "roles", qualifiedByName = "roles")
+    public abstract ResumenUsuarioDto aResumen(Usuario usuario, Set<Rol> roles);
 
-    public static Set<Rol> aRoles(CrearUsuarioDto dto) {
+    @Mapping(target = "roles", qualifiedByName = "roles")
+    public abstract DetalleUsuarioDto aDetalle(Usuario usuario, Set<Rol> roles);
+
+    @Mapping(target = "tipo", constant = "Bearer")
+    public abstract DetalleSesionDto aDetalle(Sesion sesion, Usuario usuario);
+
+    public Set<Rol> aRoles(CrearUsuarioDto dto) {
         Set<Rol> roles = EnumSet.noneOf(Rol.class);
         if (dto.roles() == null) {
             return roles;
@@ -75,51 +82,13 @@ public final class UsuarioMapper {
         return roles;
     }
 
-    public static ResumenUsuarioDto aResumen(Usuario u, Set<Rol> roles) {
-        return new ResumenUsuarioDto(
-            u.getId(),
-            u.getCi(),
-            u.getNombre(),
-            u.getApellido(),
-            u.getFechaBaja(),
-            roles.stream().sorted().map(Rol::name).toList()
-        );
+    @Named("roles")
+    protected List<String> roles(Set<Rol> roles) {
+        return roles.stream().sorted().map(Rol::name).toList();
     }
 
-    public static DetalleUsuarioDto aDetalle(Usuario u, Set<Rol> roles) {
-        return new DetalleUsuarioDto(
-            u.getId(),
-            u.getCi(),
-            u.getNombre(),
-            u.getApellido(),
-            u.getEmail(),
-            u.getFechaNacimiento(),
-            u.getFechaBaja(),
-            roles.stream().sorted().map(Rol::name).toList(),
-            u.getCreado(),
-            u.getActualizado()
-        );
-    }
-
-    public static DetalleSesionDto aDetalle(Sesion s, Usuario u) {
-        return new DetalleSesionDto(
-            s.token(),
-            "Bearer",
-            s.expiraEn(),
-            s.rol().name(),
-            u.getCi(),
-            u.getNombre(),
-            u.getApellido()
-        );
-    }
-
-    private static Usuario armar(
-        String ci,
-        String nombre,
-        String apellido,
-        String email,
-        java.time.LocalDate fechaNacimiento
-    ) {
+    @Named("cedula")
+    protected String cedula(String ci) {
         String cedula = Cedula.normalizar(ci);
         if (cedula.isEmpty()) {
             throw new ValidacionNegocioException(
@@ -127,12 +96,11 @@ public final class UsuarioMapper {
                 "La cedula no tiene digitos: " + ci
             );
         }
-        Usuario usuario = new Usuario();
-        usuario.setCi(cedula);
-        usuario.setNombre(nombre);
-        usuario.setApellido(apellido);
-        usuario.setEmail(email.trim());
-        usuario.setFechaNacimiento(fechaNacimiento);
-        return usuario;
+        return cedula;
+    }
+
+    @Named("email")
+    protected String email(String email) {
+        return email.trim();
     }
 }

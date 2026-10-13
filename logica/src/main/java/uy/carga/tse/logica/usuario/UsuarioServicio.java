@@ -1,18 +1,18 @@
 package uy.carga.tse.logica.usuario;
 
+import jakarta.annotation.Resource;
 import jakarta.data.Sort;
 import jakarta.data.page.Page;
 import jakarta.data.page.PageRequest;
 import jakarta.ejb.SessionContext;
 import jakarta.ejb.Stateless;
-import jakarta.annotation.Resource;
 import jakarta.inject.Inject;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.Map;
-import java.util.Set;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.usuario.CrearUsuarioDto;
@@ -60,6 +60,9 @@ public class UsuarioServicio implements UsuarioServicioLocal {
     @Inject
     RolesUsuario roles;
 
+    @Inject
+    UsuarioMapper usuarioMapper;
+
     @Resource
     SessionContext contexto;
 
@@ -67,7 +70,7 @@ public class UsuarioServicio implements UsuarioServicioLocal {
 
     @Override
     public DetalleUsuarioDto crearUsuarioInterno(CrearUsuarioDto dto) {
-        Set<Rol> rolesPedidos = UsuarioMapper.aRoles(dto);
+        Set<Rol> rolesPedidos = usuarioMapper.aRoles(dto);
         boolean requiereContrasenia =
             rolesPedidos.contains(Rol.ADMINISTRADOR) ||
             rolesPedidos.contains(Rol.AUTORIDAD);
@@ -85,7 +88,7 @@ public class UsuarioServicio implements UsuarioServicioLocal {
                 "Solo los roles ADMINISTRADOR y AUTORIDAD llevan contrasenia"
             );
         }
-        Usuario usuario = UsuarioMapper.aEntidad(dto);
+        Usuario usuario = usuarioMapper.aEntidad(dto);
         if (requiereContrasenia) {
             usuario.setContrasenia(
                 hashContrasenia.hashear(dto.contrasenia().toCharArray())
@@ -93,13 +96,13 @@ public class UsuarioServicio implements UsuarioServicioLocal {
         }
         Usuario creado = insertar(usuario);
         rolesPedidos.forEach(rol -> asignarRol(creado, rol));
-        return UsuarioMapper.aDetalle(creado, rolesPedidos);
+        return usuarioMapper.aDetalle(creado, rolesPedidos);
     }
 
     @Override
     public UUID registrarCiudadano(NuevoUsuario datos) {
         // sin contrasenia: se autentica solo con gub.uy (migracion V3)
-        return insertar(UsuarioMapper.aEntidad(datos)).getId();
+        return insertar(usuarioMapper.aEntidad(datos)).getId();
     }
 
     @Override
@@ -107,14 +110,11 @@ public class UsuarioServicio implements UsuarioServicioLocal {
         UUID id,
         ModificarUsuarioDto dto
     ) {
-        Usuario datos = UsuarioMapper.aEntidad(dto);
         Usuario usuario = buscar(id);
-        verificarUnicos(datos.getCi(), datos.getEmail(), id);
-        usuario.setCi(datos.getCi());
-        usuario.setNombre(datos.getNombre());
-        usuario.setApellido(datos.getApellido());
-        usuario.setEmail(datos.getEmail());
-        usuario.setFechaNacimiento(datos.getFechaNacimiento());
+        // Sin persistence context (StatelessSession): cambiarlo antes de
+        // validar no llega a la base si la validacion falla
+        usuarioMapper.actualizar(dto, usuario);
+        verificarUnicos(usuario.getCi(), usuario.getEmail(), id);
         return detalle(usuarioRepositorio.update(usuario));
     }
 
@@ -165,7 +165,7 @@ public class UsuarioServicio implements UsuarioServicioLocal {
             pagina.content().stream().map(Usuario::getId).toList()
         );
         return Persistencia.mapear(pagina, u ->
-            UsuarioMapper.aResumen(u, rolesPorUsuario.get(u.getId()))
+            usuarioMapper.aResumen(u, rolesPorUsuario.get(u.getId()))
         );
     }
 
@@ -233,7 +233,7 @@ public class UsuarioServicio implements UsuarioServicioLocal {
     }
 
     private DetalleUsuarioDto detalle(Usuario usuario) {
-        return UsuarioMapper.aDetalle(usuario, roles.de(usuario));
+        return usuarioMapper.aDetalle(usuario, roles.de(usuario));
     }
 
     private Usuario buscar(UUID id) {

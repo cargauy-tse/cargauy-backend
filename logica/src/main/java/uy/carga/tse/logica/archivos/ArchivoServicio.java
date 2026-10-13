@@ -10,8 +10,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -143,6 +145,23 @@ public class ArchivoServicio implements ArchivoServicioLocal {
     @Override
     public Optional<Archivo> obtener(EntidadBase entidad, String nombre) {
         return listar(entidad, nombre).stream().findFirst();
+    }
+
+    @Override
+    public Adjuntos adjuntos(String nombre, EntidadBase... entidades) {
+        validarRelacion(nombre);
+        List<UUID> ids = Arrays.stream(entidades)
+            .filter(Objects::nonNull)
+            .map(EntidadBase::getId)
+            .filter(Objects::nonNull)
+            .toList();
+        if (ids.isEmpty()) {
+            return Adjuntos.vacio();
+        }
+        return Adjuntos.de(
+            adjuntoRepositorio.deEntidades(ids, nombre),
+            this::url
+        );
     }
 
     @Override

@@ -22,6 +22,7 @@ import uy.carga.tse.entidades.EntidadBase;
 import uy.carga.tse.entidades.InspeccionTecnicaVehicular;
 import uy.carga.tse.entidades.PermisoNacionalDeCirculacion;
 import uy.carga.tse.entidades.Vehiculo;
+import uy.carga.tse.logica.archivos.Adjuntos;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoSubido;
 import uy.carga.tse.logica.comun.Fechas;
@@ -52,6 +53,9 @@ public class VehiculoServicio implements VehiculoServicioLocal {
     ArchivoServicioLocal servicioArchivos;
 
     @Inject
+    VehiculoMapper vehiculoMapper;
+
+    @Inject
     AccesoEmpresa accesoEmpresa;
 
     @Override
@@ -64,14 +68,13 @@ public class VehiculoServicio implements VehiculoServicioLocal {
                     "Empresa no encontrada: " + dto.empresaId()
                 )
             );
-        Vehiculo vehiculo = VehiculoMapper.aEntidad(dto);
+        Vehiculo vehiculo = vehiculoMapper.aEntidad(dto);
         vehiculo.setMatricula(normalizar(vehiculo.getMatricula()));
         vehiculo.setEmpresa(empresa);
         // Recien creado no puede tener ITV ni PNC
-        return VehiculoMapper.aDetalle(
+        return vehiculoMapper.aDetalle(
             vehiculoRepositorio.insert(vehiculo),
-            null,
-            null
+            Adjuntos.vacio()
         );
     }
 
@@ -80,13 +83,9 @@ public class VehiculoServicio implements VehiculoServicioLocal {
         UUID id,
         ModificarVehiculoDto dto
     ) {
-        Vehiculo datos = VehiculoMapper.aEntidad(dto);
         Vehiculo vehiculo = buscar(id);
-        vehiculo.setMatricula(normalizar(datos.getMatricula()));
-        vehiculo.setMarca(datos.getMarca());
-        vehiculo.setModelo(datos.getModelo());
-        vehiculo.setPeso(datos.getPeso());
-        vehiculo.setCapacidad(datos.getCapacidad());
+        vehiculoMapper.actualizar(dto, vehiculo);
+        vehiculo.setMatricula(normalizar(vehiculo.getMatricula()));
         return detalle(vehiculoRepositorio.update(vehiculo));
     }
 
@@ -94,14 +93,18 @@ public class VehiculoServicio implements VehiculoServicioLocal {
     public void eliminarVehiculo(UUID id) {
         Vehiculo vehiculo = buscar(id);
         // Los archivos se vinculan sin FK: hay que borrarlos a mano
-        itvRepositorio.deVehiculo(vehiculo).ifPresent(itv -> {
+        InspeccionTecnicaVehicular itv =
+            vehiculo.getInspeccionTecnicaVehicular();
+        if (itv != null) {
             servicioArchivos.eliminarTodos(itv);
             itvRepositorio.delete(itv);
-        });
-        pncRepositorio.deVehiculo(vehiculo).ifPresent(pnc -> {
+        }
+        PermisoNacionalDeCirculacion pnc =
+            vehiculo.getPermisoNacionalDeCirculacion();
+        if (pnc != null) {
             servicioArchivos.eliminarTodos(pnc);
             pncRepositorio.delete(pnc);
-        });
+        }
         vehiculoRepositorio.delete(vehiculo);
     }
 
@@ -118,8 +121,8 @@ public class VehiculoServicio implements VehiculoServicioLocal {
         List<Sort<Object>> sorts
     ) {
         return Persistencia.mapear(
-            vehiculoRepositorio.findAll(pageRequest, Persistencia.orden(sorts)),
-            VehiculoMapper::aResumen
+            vehiculoRepositorio.todos(pageRequest, Persistencia.orden(sorts)),
+            vehiculoMapper::aResumen
         );
     }
 
@@ -136,7 +139,7 @@ public class VehiculoServicio implements VehiculoServicioLocal {
                 pageRequest,
                 Persistencia.orden(sorts)
             ),
-            VehiculoMapper::aResumen
+            vehiculoMapper::aResumen
         );
     }
 
@@ -149,14 +152,12 @@ public class VehiculoServicio implements VehiculoServicioLocal {
         Vehiculo vehiculo = buscar(vehiculoId);
         exigirEncargado(vehiculo);
 
-        InspeccionTecnicaVehicular itv = itvRepositorio
-            .deVehiculo(vehiculo)
-            .orElseGet(() -> {
-                InspeccionTecnicaVehicular nueva =
-                    new InspeccionTecnicaVehicular();
-                nueva.setVehiculo(vehiculo);
-                return nueva;
-            });
+        InspeccionTecnicaVehicular itv =
+            vehiculo.getInspeccionTecnicaVehicular();
+        if (itv == null) {
+            itv = new InspeccionTecnicaVehicular();
+            itv.setVehiculo(vehiculo);
+        }
         itv.setFechaVencimiento(Fechas.parsear(dto.getFechaVencimiento()));
         itv =
             itv.getId() == null
@@ -168,10 +169,9 @@ public class VehiculoServicio implements VehiculoServicioLocal {
             InspeccionTecnicaVehicular.ADJUNTO_ARCHIVO,
             subido
         );
-        return VehiculoMapper.aDetalleItv(
+        return vehiculoMapper.aDetalleItv(
             itv,
-            archivo,
-            servicioArchivos.url(archivo)
+            adjunto(itv, InspeccionTecnicaVehicular.ADJUNTO_ARCHIVO, archivo)
         );
     }
 
@@ -184,14 +184,12 @@ public class VehiculoServicio implements VehiculoServicioLocal {
         Vehiculo vehiculo = buscar(vehiculoId);
         exigirEncargado(vehiculo);
 
-        PermisoNacionalDeCirculacion pnc = pncRepositorio
-            .deVehiculo(vehiculo)
-            .orElseGet(() -> {
-                PermisoNacionalDeCirculacion nuevo =
-                    new PermisoNacionalDeCirculacion();
-                nuevo.setVehiculo(vehiculo);
-                return nuevo;
-            });
+        PermisoNacionalDeCirculacion pnc =
+            vehiculo.getPermisoNacionalDeCirculacion();
+        if (pnc == null) {
+            pnc = new PermisoNacionalDeCirculacion();
+            pnc.setVehiculo(vehiculo);
+        }
         pnc.setNumero(dto.getNumero().trim());
         pnc.setFechaVencimiento(Fechas.parsear(dto.getFechaVencimiento()));
         pnc =
@@ -204,10 +202,9 @@ public class VehiculoServicio implements VehiculoServicioLocal {
             PermisoNacionalDeCirculacion.ADJUNTO_ARCHIVO,
             subido
         );
-        return VehiculoMapper.aDetallePnc(
+        return vehiculoMapper.aDetallePnc(
             pnc,
-            archivo,
-            servicioArchivos.url(archivo)
+            adjunto(pnc, PermisoNacionalDeCirculacion.ADJUNTO_ARCHIVO, archivo)
         );
     }
 
@@ -237,36 +234,27 @@ public class VehiculoServicio implements VehiculoServicioLocal {
 
     /** Detalle del vehiculo con su ITV y PNC, si tiene. */
     private DetalleVehiculoDto detalle(Vehiculo vehiculo) {
-        DetalleItvDto itv = itvRepositorio
-            .deVehiculo(vehiculo)
-            .map(i -> {
-                Archivo archivo = archivo(
-                    i,
-                    InspeccionTecnicaVehicular.ADJUNTO_ARCHIVO
-                );
-                return VehiculoMapper.aDetalleItv(i, archivo, url(archivo));
-            })
-            .orElse(null);
-        DetallePncDto pnc = pncRepositorio
-            .deVehiculo(vehiculo)
-            .map(p -> {
-                Archivo archivo = archivo(
-                    p,
-                    PermisoNacionalDeCirculacion.ADJUNTO_ARCHIVO
-                );
-                return VehiculoMapper.aDetallePnc(p, archivo, url(archivo));
-            })
-            .orElse(null);
-        return VehiculoMapper.aDetalle(vehiculo, itv, pnc);
+        // ITV y PNC usan el mismo nombre de relacion: una sola consulta
+        Adjuntos adjuntos = servicioArchivos.adjuntos(
+            InspeccionTecnicaVehicular.ADJUNTO_ARCHIVO,
+            vehiculo.getInspeccionTecnicaVehicular(),
+            vehiculo.getPermisoNacionalDeCirculacion()
+        );
+        return vehiculoMapper.aDetalle(vehiculo, adjuntos);
     }
 
-    private Archivo archivo(EntidadBase documento, String adjunto) {
-        return servicioArchivos.obtener(documento, adjunto).orElse(null);
-    }
-
-    /** URL firmada del archivo; null si no hay archivo. */
-    private String url(Archivo archivo) {
-        return archivo == null ? null : servicioArchivos.url(archivo);
+    /** El archivo recien subido, con su URL firmada. */
+    private Adjuntos adjunto(
+        EntidadBase documento,
+        String adjunto,
+        Archivo archivo
+    ) {
+        return Adjuntos.vacio().con(
+            documento,
+            adjunto,
+            archivo,
+            servicioArchivos.url(archivo)
+        );
     }
 
     private Vehiculo buscar(UUID id) {

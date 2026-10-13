@@ -18,6 +18,7 @@ Stack: Java 25, Jakarta EE 11 on WildFly 41, Hibernate 7 + Jakarta Data reposito
 - JUnit 5 + Mockito, no container. Single test: `mvn -pl logica -am test -Dtest=EmpresaServicioTest#creaElPermisoSiNoTiene -Dsurefire.failIfNoSpecifiedTests=false`
 - EJBs are tested by `new`-ing them and assigning mocks to their `@Inject` / `@Resource` fields directly, so keep injected fields package-private (not `private`).
 - Singletons that read env vars expose `iniciar(Function<String,String> entorno)` (called with `System::getenv` from `@PostConstruct`) so tests can inject values. Follow this for new env-dependent beans.
+- Use real mappers in tests (`servicio.xMapper = new XMapperImpl()`), never mocks.
 - Test method names are Spanish camelCase sentences (`creaElPermisoSiNoTiene`).
 
 ## Conventions
@@ -27,6 +28,7 @@ Stack: Java 25, Jakarta EE 11 on WildFly 41, Hibernate 7 + Jakarta Data reposito
 - `CodigoError` (`datatypes/.../error/CodigoError.java`) is a client contract: only add values, never rename or remove.
 - From `logica`, throw only subclasses of the `comun.excepciones` categories (`ExcepcionNegocio`, rollback=true); the category decides the HTTP status in `ExcepcionNegocioMapper`. Never throw raw exceptions or `WebApplicationException` from `logica`.
 - Pagination is 1-based; use `Persistencia.orden()` / `Persistencia.mapear()`.
+- Mappers are MapStruct with `@Mapper(config = ConfiguracionMappers.class)`, injected as CDI beans; see README › Mappers. Jakarta Data repos run on a `StatelessSession` (no lazy loading), so whatever a mapper reads beyond an association's id must be loaded up front. `findById` joins EAGER to-one associations; queries don't (N+1) unless they `join fetch`. Archivos go to mappers as `@Context Adjuntos` (`servicioArchivos.adjuntos(...)`, one query).
 - Archivos are attached polymorphically without FKs: when deleting an owner, call `servicioArchivos.eliminarTodos(...)` explicitly (see `EmpresaServicio.eliminarEmpresa`).
 - `servicios` depends on `logica` with `provided` scope; keep runtime-only libs (e.g. jjwt-impl) in `logica`'s pom so they don't land in the WAR.
 

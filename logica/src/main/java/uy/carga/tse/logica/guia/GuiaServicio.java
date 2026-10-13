@@ -14,6 +14,8 @@ import uy.carga.tse.datatypes.guia.DetalleGuiaDto;
 import uy.carga.tse.entidades.Chofer;
 import uy.carga.tse.entidades.Empresa;
 import uy.carga.tse.entidades.Guia;
+import uy.carga.tse.entidades.InspeccionTecnicaVehicular;
+import uy.carga.tse.entidades.PermisoNacionalDeCirculacion;
 import uy.carga.tse.entidades.Vehiculo;
 import uy.carga.tse.entidades.enums.EstadoGuia;
 import uy.carga.tse.entidades.enums.Roles;
@@ -22,8 +24,6 @@ import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.empresa.EmpresaRepositorio;
 import uy.carga.tse.logica.usuario.ChoferRepositorio;
 import uy.carga.tse.logica.usuario.EncargadoEmpresaRepositorio;
-import uy.carga.tse.logica.vehiculo.ItvRepositorio;
-import uy.carga.tse.logica.vehiculo.PncRepositorio;
 import uy.carga.tse.logica.vehiculo.VehiculoRepositorio;
 
 @Stateless
@@ -42,16 +42,13 @@ public class GuiaServicio implements GuiaServicioLocal {
     VehiculoRepositorio vehiculoRepositorio;
 
     @Inject
-    ItvRepositorio itvRepositorio;
-
-    @Inject
-    PncRepositorio pncRepositorio;
-
-    @Inject
     ChoferRepositorio choferRepositorio;
 
     @Inject
     EncargadoEmpresaRepositorio encargadoRepositorio;
+
+    @Inject
+    GuiaMapper guiaMapper;
 
     // El caller es el id del usuario y su unico rol el activo (ver
     // IdentityStoreJwt)
@@ -77,7 +74,7 @@ public class GuiaServicio implements GuiaServicioLocal {
             );
         }
 
-        Guia guia = GuiaMapper.aEntidad(dto);
+        Guia guia = guiaMapper.aEntidad(dto);
         guia.setEmpresa(empresa);
         if (dto.vehiculoId() != null) {
             guia.setVehiculo(vehiculoHabilitado(dto.vehiculoId(), guia));
@@ -90,7 +87,7 @@ public class GuiaServicio implements GuiaServicioLocal {
                 ? EstadoGuia.PENDIENTE
                 : EstadoGuia.INCOMPLETA
         );
-        return GuiaMapper.aDetalle(guiaRepositorio.insert(guia));
+        return guiaMapper.aDetalle(guiaRepositorio.insert(guia));
     }
 
     /**
@@ -136,20 +133,20 @@ public class GuiaServicio implements GuiaServicioLocal {
             );
         }
         LocalDate fecha = guia.getFecha();
-        boolean itvVigente = itvRepositorio
-            .deVehiculo(vehiculo)
-            .filter(itv -> !itv.getFechaVencimiento().isBefore(fecha))
-            .isPresent();
+        InspeccionTecnicaVehicular itv =
+            vehiculo.getInspeccionTecnicaVehicular();
+        boolean itvVigente =
+            itv != null && !itv.getFechaVencimiento().isBefore(fecha);
         if (!itvVigente) {
             throw new ValidacionNegocioException(
                 CodigoError.ITV_NO_VIGENTE,
                 "El vehiculo no tiene ITV vigente para el " + fecha
             );
         }
-        boolean pncVigente = pncRepositorio
-            .deVehiculo(vehiculo)
-            .filter(pnc -> !pnc.getFechaVencimiento().isBefore(fecha))
-            .isPresent();
+        PermisoNacionalDeCirculacion pnc =
+            vehiculo.getPermisoNacionalDeCirculacion();
+        boolean pncVigente =
+            pnc != null && !pnc.getFechaVencimiento().isBefore(fecha);
         if (!pncVigente) {
             throw new ValidacionNegocioException(
                 CodigoError.PNC_NO_VIGENTE,

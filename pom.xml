@@ -37,6 +37,8 @@
 		<jjwt.version>0.13.0</jjwt.version>
 		<slf4j.version>2.0.18</slf4j.version>
 		<tika.version>4.1.0</tika.version>
+		<mapstruct.version>1.6.3</mapstruct.version>
+		<lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
 	</properties>
 
 	<dependencyManagement>
@@ -137,6 +139,12 @@
 				<version>${jjwt.version}</version>
 			</dependency>
 
+			<!-- MapStruct: genera los mappers entidad <-> DTO -->
+			<dependency>
+				<groupId>org.mapstruct</groupId>
+				<artifactId>mapstruct</artifactId>
+				<version>${mapstruct.version}</version>
+			</dependency>
 			<!-- Modulos propios -->
 			<dependency>
 				<groupId>uy.carga.tse.datatypes</groupId>
@@ -187,6 +195,19 @@
 								<groupId>org.projectlombok</groupId>
 								<artifactId>lombok</artifactId>
 								<version>${lombok.version}</version>
+							</path>
+							<!-- Para que MapStruct vea los getters/setters que genera Lombok;
+							tiene que ir despues de Lombok y antes de MapStruct -->
+							<path>
+								<groupId>org.projectlombok</groupId>
+								<artifactId>lombok-mapstruct-binding</artifactId>
+								<version>${lombok-mapstruct-binding.version}</version>
+							</path>
+							<!-- Genera las implementaciones de los mappers (@Mapper) -->
+							<path>
+								<groupId>org.mapstruct</groupId>
+								<artifactId>mapstruct-processor</artifactId>
+								<version>${mapstruct.version}</version>
 							</path>
 							<!-- Genera las implementaciones de los repositorios de Jakarta Data (@Repository) -->
 							<path>

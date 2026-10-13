@@ -1,111 +1,66 @@
 package uy.carga.tse.logica.vehiculo;
 
+import org.mapstruct.Context;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.MappingTarget;
 import uy.carga.tse.datatypes.vehiculo.CrearVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.DetalleItvDto;
 import uy.carga.tse.datatypes.vehiculo.DetallePncDto;
 import uy.carga.tse.datatypes.vehiculo.DetalleVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.ModificarVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.ResumenVehiculoDto;
-import uy.carga.tse.entidades.Archivo;
 import uy.carga.tse.entidades.InspeccionTecnicaVehicular;
 import uy.carga.tse.entidades.PermisoNacionalDeCirculacion;
 import uy.carga.tse.entidades.Vehiculo;
+import uy.carga.tse.logica.archivos.Adjuntos;
+import uy.carga.tse.logica.comun.ConfiguracionMappers;
 
-public final class VehiculoMapper {
+@Mapper(config = ConfiguracionMappers.class)
+public interface VehiculoMapper {
+    /** Sin empresa: la asigna el servicio. */
+    @Mapping(target = "empresa", ignore = true)
+    @Mapping(target = "inspeccionTecnicaVehicular", ignore = true)
+    @Mapping(target = "permisoNacionalDeCirculacion", ignore = true)
+    Vehiculo aEntidad(CrearVehiculoDto dto);
 
-    private VehiculoMapper() {}
+    @Mapping(target = "empresa", ignore = true)
+    @Mapping(target = "inspeccionTecnicaVehicular", ignore = true)
+    @Mapping(target = "permisoNacionalDeCirculacion", ignore = true)
+    void actualizar(ModificarVehiculoDto dto, @MappingTarget Vehiculo vehiculo);
 
-    public static Vehiculo aEntidad(CrearVehiculoDto dto) {
-        return armar(
-            dto.matricula(),
-            dto.marca(),
-            dto.modelo(),
-            dto.peso(),
-            dto.capacidad()
-        );
-    }
+    @Mapping(target = "empresaId", source = "empresa.id")
+    ResumenVehiculoDto aResumen(Vehiculo vehiculo);
 
-    public static Vehiculo aEntidad(ModificarVehiculoDto dto) {
-        return armar(
-            dto.matricula(),
-            dto.marca(),
-            dto.modelo(),
-            dto.peso(),
-            dto.capacidad()
-        );
-    }
+    /** ITV y PNC vienen con el vehiculo (@OneToOne inversos, siempre cargados). */
+    @Mapping(target = "empresaId", source = "empresa.id")
+    @Mapping(target = "itv", source = "inspeccionTecnicaVehicular")
+    @Mapping(target = "pnc", source = "permisoNacionalDeCirculacion")
+    DetalleVehiculoDto aDetalle(Vehiculo vehiculo, @Context Adjuntos adjuntos);
 
-    public static ResumenVehiculoDto aResumen(Vehiculo v) {
-        return new ResumenVehiculoDto(
-            v.getId(),
-            v.getMatricula(),
-            v.getMarca(),
-            v.getModelo(),
-            v.getEmpresa().getId()
-        );
-    }
-
-    /** {@code itv} y {@code pnc} pueden ser null. */
-    public static DetalleVehiculoDto aDetalle(
-        Vehiculo v,
-        DetalleItvDto itv,
-        DetallePncDto pnc
-    ) {
-        return new DetalleVehiculoDto(
-            v.getId(),
-            v.getMatricula(),
-            v.getMarca(),
-            v.getModelo(),
-            v.getPeso(),
-            v.getCapacidad(),
-            v.getEmpresa().getId(),
-            itv,
-            pnc
-        );
-    }
-
-    /** {@code archivo} y {@code urlArchivo} pueden ser null. */
-    public static DetalleItvDto aDetalleItv(
+    @Mapping(
+        target = "nombreArchivo",
+        expression = "java(adjuntos.nombreArchivo(itv, InspeccionTecnicaVehicular.ADJUNTO_ARCHIVO))"
+    )
+    @Mapping(
+        target = "urlArchivo",
+        expression = "java(adjuntos.url(itv, InspeccionTecnicaVehicular.ADJUNTO_ARCHIVO))"
+    )
+    DetalleItvDto aDetalleItv(
         InspeccionTecnicaVehicular itv,
-        Archivo archivo,
-        String urlArchivo
-    ) {
-        return new DetalleItvDto(
-            itv.getId(),
-            itv.getFechaVencimiento(),
-            archivo == null ? null : archivo.getNombre(),
-            urlArchivo
-        );
-    }
+        @Context Adjuntos adjuntos
+    );
 
-    /** {@code archivo} y {@code urlArchivo} pueden ser null. */
-    public static DetallePncDto aDetallePnc(
+    @Mapping(
+        target = "nombreArchivo",
+        expression = "java(adjuntos.nombreArchivo(pnc, PermisoNacionalDeCirculacion.ADJUNTO_ARCHIVO))"
+    )
+    @Mapping(
+        target = "urlArchivo",
+        expression = "java(adjuntos.url(pnc, PermisoNacionalDeCirculacion.ADJUNTO_ARCHIVO))"
+    )
+    DetallePncDto aDetallePnc(
         PermisoNacionalDeCirculacion pnc,
-        Archivo archivo,
-        String urlArchivo
-    ) {
-        return new DetallePncDto(
-            pnc.getId(),
-            pnc.getNumero(),
-            pnc.getFechaVencimiento(),
-            archivo == null ? null : archivo.getNombre(),
-            urlArchivo
-        );
-    }
-
-    private static Vehiculo armar(
-        String matricula,
-        String marca,
-        String modelo,
-        java.math.BigDecimal peso,
-        java.math.BigDecimal capacidad
-    ) {
-        Vehiculo vehiculo = new Vehiculo();
-        vehiculo.setMatricula(matricula);
-        vehiculo.setMarca(marca);
-        vehiculo.setModelo(modelo);
-        vehiculo.setPeso(peso);
-        vehiculo.setCapacidad(capacidad);
-        return vehiculo;
-    }
+        @Context Adjuntos adjuntos
+    );
 }

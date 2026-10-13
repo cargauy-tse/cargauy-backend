@@ -3,6 +3,7 @@ package uy.carga.tse.logica.archivos;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -21,6 +22,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -29,6 +31,10 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.entidades.Archivo;
+import uy.carga.tse.entidades.ArchivoAdjunto;
+import uy.carga.tse.entidades.EntidadBase;
+import uy.carga.tse.entidades.InspeccionTecnicaVehicular;
+import uy.carga.tse.entidades.Permiso;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoDescarga;
 import uy.carga.tse.logica.comun.excepciones.AccesoDenegadoException;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
@@ -254,6 +260,67 @@ class ArchivoServicioTest {
             ArchivoServicio.seMuestraEnNavegador("application/octet-stream")
         );
         assertFalse(ArchivoServicio.seMuestraEnNavegador(null));
+    }
+
+    @Test
+    void adjuntosBuscaTodasLasEntidadesEnUnaConsulta(@TempDir Path dir) {
+        ArchivoServicio servicio = servicio(dir);
+        Permiso permiso = Entidades.conId(new Permiso());
+        InspeccionTecnicaVehicular itv = Entidades.conId(
+            new InspeccionTecnicaVehicular()
+        );
+        Archivo primero = archivo("primero.pdf");
+        Archivo segundo = archivo("segundo.pdf");
+        Archivo deItv = archivo("itv.pdf");
+        when(
+            servicio.adjuntoRepositorio.deEntidades(
+                List.of(permiso.getId(), itv.getId()),
+                "archivo"
+            )
+        ).thenReturn(
+            List.of(
+                vinculo(permiso, primero),
+                vinculo(permiso, segundo),
+                vinculo(itv, deItv)
+            )
+        );
+
+        Adjuntos adjuntos = servicio.adjuntos("archivo", permiso, null, itv);
+
+        // De cada relacion queda el primero en orden de alta
+        assertEquals("primero.pdf", adjuntos.nombreArchivo(permiso, "archivo"));
+        assertEquals(servicio.url(primero), adjuntos.url(permiso, "archivo"));
+        assertEquals("itv.pdf", adjuntos.nombreArchivo(itv, "archivo"));
+        assertNull(adjuntos.nombreArchivo(itv, "otra"));
+        assertNull(adjuntos.url(null, "archivo"));
+    }
+
+    @Test
+    void adjuntosSinEntidadesNoConsulta(@TempDir Path dir) {
+        ArchivoServicio servicio = servicio(dir);
+
+        Adjuntos adjuntos = servicio.adjuntos("archivo", null, null);
+
+        assertNull(adjuntos.url(Entidades.conId(new Permiso()), "archivo"));
+        verifyNoInteractions(servicio.adjuntoRepositorio);
+    }
+
+    private static Archivo archivo(String nombre) {
+        Archivo archivo = Entidades.conId(new Archivo());
+        archivo.setNombre(nombre);
+        return archivo;
+    }
+
+    private static ArchivoAdjunto vinculo(
+        EntidadBase entidad,
+        Archivo archivo
+    ) {
+        ArchivoAdjunto vinculo = new ArchivoAdjunto();
+        vinculo.setTipoEntidad(entidad.getClass().getSimpleName());
+        vinculo.setEntidadId(entidad.getId());
+        vinculo.setNombre("archivo");
+        vinculo.setArchivo(archivo);
+        return vinculo;
     }
 
     private static ArchivoServicio servicio(Path dir) {
