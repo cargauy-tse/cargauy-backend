@@ -48,8 +48,13 @@ services:
       retries: 12
 
   # Genera el certificado autofirmado del listener EXTERNAL de Kafka en el
-  # volumen kafka_secrets. Lo regenera solo si cambia KAFKA_PUBLIC_HOST o
-  # KAFKA_SSL_PASSWORD. Los clientes confian en kafka-ca.pem, que se saca con:
+  # volumen kafka_secrets. El SAN siempre incluye host.docker.internal ademas
+  # de localhost/127.0.0.1, para que un nodo periferico que corre en su propio
+  # contenedor (otro docker run/compose en la misma maquina, como sistema-tracking
+  # en desarrollo) pueda llegar al broker publicado en el host; no afecta nada
+  # en un despliegue real, donde KAFKA_PUBLIC_HOST va a ser el hostname publico.
+  # Lo regenera solo si cambia KAFKA_PUBLIC_HOST o KAFKA_SSL_PASSWORD. Los
+  # clientes confian en kafka-ca.pem, que se saca con:
   # docker compose cp kafka:/etc/kafka/secrets/kafka-ca.pem .
   kafka-certs:
     image: apache/kafka:4.3.1
@@ -61,24 +66,25 @@ services:
       - |
         set -e
         cd /etc/kafka/secrets
-        if [ "$$(cat host 2>/dev/null)" = "$$HOST_PUBLICO" ] &&
-          keytool -list -keystore kafka.p12 -storepass "$$PASSWORD" > /dev/null 2>&1; then
-          echo "Certificado vigente para $$HOST_PUBLICO"
-          exit 0
-        fi
-        SAN="dns:localhost,ip:127.0.0.1"
+        SAN="dns:localhost,dns:host.docker.internal,ip:127.0.0.1"
         case "$$HOST_PUBLICO" in
           localhost) ;;
           *[!0-9.]*) SAN="$$SAN,dns:$$HOST_PUBLICO" ;;
           *) SAN="$$SAN,ip:$$HOST_PUBLICO" ;;
         esac
+        CLAVE_CACHE="$$HOST_PUBLICO:$$SAN"
+        if [ "$$(cat host 2>/dev/null)" = "$$CLAVE_CACHE" ] &&
+          keytool -list -keystore kafka.p12 -storepass "$$PASSWORD" > /dev/null 2>&1; then
+          echo "Certificado vigente para $$HOST_PUBLICO"
+          exit 0
+        fi
         rm -f kafka.p12 kafka-ca.pem host
         keytool -genkeypair -alias kafka -keyalg RSA -keysize 2048 \
           -validity 825 -dname "CN=$$HOST_PUBLICO" -ext "SAN=$$SAN" \
           -storetype PKCS12 -keystore kafka.p12 -storepass "$$PASSWORD"
         keytool -exportcert -rfc -alias kafka -keystore kafka.p12 \
           -storepass "$$PASSWORD" -file kafka-ca.pem
-        echo "$$HOST_PUBLICO" > host
+        echo "$$CLAVE_CACHE" > host
         echo "Certificado generado para $$SAN"
     volumes:
       - kafka_secrets:/etc/kafka/secrets
