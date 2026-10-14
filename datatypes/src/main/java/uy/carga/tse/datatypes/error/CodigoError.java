@@ -25,6 +25,7 @@ public enum CodigoError {
     ROL_NO_ASIGNADO,
     USUARIO_SIN_ROLES,
     USUARIO_DADO_DE_BAJA,
+    CSRF_INVALIDO,
 
     // Recursos inexistentes
     USUARIO_NO_ENCONTRADO,

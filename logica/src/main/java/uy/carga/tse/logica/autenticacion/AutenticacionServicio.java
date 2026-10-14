@@ -2,6 +2,7 @@ package uy.carga.tse.logica.autenticacion;
 
 import jakarta.ejb.Stateless;
 import jakarta.inject.Inject;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import uy.carga.tse.datatypes.error.CodigoError;
@@ -57,6 +58,18 @@ public class AutenticacionServicio implements AutenticacionServicioLocal {
             servicioJwt.emitir(usuario.getId(), rol),
             usuario
         );
+    }
+
+    @Override
+    public DetalleSesionDto detalleSesion(
+        UUID usuarioId,
+        Rol rol,
+        Instant expiraEn
+    ) throws RolRevocadoException {
+        Usuario usuario = usuarioRepositorio
+            .findById(usuarioId)
+            .orElseThrow(() -> new RolRevocadoException(usuarioId, rol));
+        return usuarioMapper.aDetalle(new Sesion(null, expiraEn, rol), usuario);
     }
 
     @Override

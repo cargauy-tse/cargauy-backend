@@ -17,6 +17,7 @@ import uy.carga.tse.logica.autenticacion.AutenticacionServicioLocal;
 import uy.carga.tse.logica.autenticacion.AutenticacionServicioLocal.Cuenta;
 import uy.carga.tse.logica.autenticacion.RolesUsuario;
 import uy.carga.tse.logica.autenticacion.ServicioJwt;
+import uy.carga.tse.logica.autenticacion.Sesion;
 import uy.carga.tse.logica.comun.excepciones.AccesoDenegadoException;
 import uy.carga.tse.logica.comun.excepciones.ConflictoException;
 import uy.carga.tse.logica.usuario.UsuarioServicioLocal;
@@ -104,6 +105,14 @@ public class SesionEmisorJwt {
      *         gub.uy o rol ambiguo
      */
     public String emitirToken(GubUyIdentity identidad, Rol rolSolicitado) {
+        return emitirSesion(identidad, rolSolicitado).token();
+    }
+
+    /**
+     * Igual que {@link #emitirToken} pero devuelve la sesion completa (token,
+     * vencimiento y rol activo): la web necesita el vencimiento para la cookie.
+     */
+    public Sesion emitirSesion(GubUyIdentity identidad, Rol rolSolicitado) {
         if (rolSolicitado != null && !ROLES_GUBUY.contains(rolSolicitado)) {
             throw new AccesoDenegadoException(
                 CodigoError.ROL_NO_PERMITIDO_GUBUY,
@@ -120,7 +129,7 @@ public class SesionEmisorJwt {
         habilitados.retainAll(ROLES_GUBUY);
 
         Rol activo = RolesUsuario.elegir(habilitados, rolSolicitado);
-        return jwt.emitir(cuenta.id(), activo).token();
+        return jwt.emitir(cuenta.id(), activo);
     }
 
     private Cuenta registrarNuevo(GubUyIdentity identidad) {

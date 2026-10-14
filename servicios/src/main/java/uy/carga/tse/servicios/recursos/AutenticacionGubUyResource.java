@@ -15,11 +15,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.logica.autenticacion.RolesUsuario;
+import uy.carga.tse.logica.autenticacion.Sesion;
 import uy.carga.tse.logica.autenticacion.gubuy.GubUyAuthException;
 import uy.carga.tse.logica.autenticacion.gubuy.GubUyConfig;
 import uy.carga.tse.logica.autenticacion.gubuy.GubUyLoginService;
 import uy.carga.tse.logica.autenticacion.gubuy.SesionEmisorJwt;
 import uy.carga.tse.logica.comun.excepciones.ExcepcionNegocio;
+import uy.carga.tse.servicios.seguridad.CookieSesion;
 
 /**
  * Login con gub.uy (ID Uruguay, OpenID Connect). Endpoints publicos: no llevan
@@ -31,9 +33,12 @@ import uy.carga.tse.logica.comun.excepciones.ExcepcionNegocio;
  *       ENCARGADO_EMPRESA o FUNCIONARIO desde la web)</li>
  *   <li>GET /auth/gubuy/callback vuelve de ID Uruguay</li>
  * </ul>
- * Al terminar redirige a returnTo con el JWT de la plataforma en el fragmento
- * ({@code #token=...}), que no se envia a servidores ni queda en logs de
- * acceso, o con {@code #error=<CodigoError>} si no se pudo iniciar sesion.
+ * Al terminar redirige a returnTo, o con {@code #error=<CodigoError>} si no se
+ * pudo iniciar sesion. Si returnTo es una pagina web (http/https) la sesion
+ * queda en la cookie httpOnly {@link CookieSesion} y el token no pasa por la URL
+ * ni por el JavaScript del front, que consulta GET /auth/me. Si es el deep link
+ * de la app movil, el JWT de la plataforma va en el fragmento
+ * ({@code #token=...}), que no se envia a servidores ni queda en logs de acceso.
  */
 @Path("/auth/gubuy")
 @RequestScoped
@@ -101,12 +106,19 @@ public class AutenticacionGubUyResource {
                 state,
                 flujo
             );
-            String token = sesiones.emitirToken(
+            Sesion sesion = sesiones.emitirSesion(
                 resultado.identity(),
                 RolesUsuario.parsear(resultado.rol())
             );
+            if (esDestinoWeb(resultado.returnTo())) {
+                return redirigir(
+                    resultado.returnTo(),
+                    borrar,
+                    CookieSesion.emitir(sesion.token(), sesion.expiraEn())
+                );
+            }
             return redirigir(
-                resultado.returnTo() + "#token=" + codificar(token),
+                resultado.returnTo() + "#token=" + codificar(sesion.token()),
                 borrar
             );
         } catch (ExcepcionNegocio e) {
@@ -138,11 +150,20 @@ public class AutenticacionGubUyResource {
             .orElseThrow(() -> causa);
     }
 
-    private static Response redirigir(String destino, NewCookie borrar) {
+    private static Response redirigir(String destino, NewCookie... cookies) {
         return Response.seeOther(URI.create(destino))
-            .cookie(borrar)
+            .cookie(cookies)
             .header("Cache-Control", "no-store")
             .build();
+    }
+
+    /** Las paginas web reciben la sesion en cookie; el deep link movil, el token. */
+    static boolean esDestinoWeb(String destino) {
+        String esquema = URI.create(destino).getScheme();
+        return (
+            "http".equalsIgnoreCase(esquema) ||
+            "https".equalsIgnoreCase(esquema)
+        );
     }
 
     private NewCookie cookieFlujo(String valor, int maxAgeSegundos) {

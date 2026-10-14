@@ -7,19 +7,25 @@ import jakarta.security.enterprise.authentication.mechanism.http.HttpAuthenticat
 import jakarta.security.enterprise.authentication.mechanism.http.HttpMessageContext;
 import jakarta.security.enterprise.identitystore.CredentialValidationResult;
 import jakarta.security.enterprise.identitystore.IdentityStoreHandler;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * Autentica cada request con el JWT del header {@code Authorization: Bearer}.
- * No hay sesion HTTP: el mecanismo corre en todas las requests. Sin header o
- * con un token invalido la request sigue como anonima: los recursos con
- * {@code @RolesAllowed} la rechazan con 401 (ver ForbiddenMapper).
+ * Autentica cada request con un JWT, que puede venir de dos lugares: el header
+ * {@code Authorization: Bearer} (app movil y scripts) o la cookie httpOnly
+ * {@link CookieSesion#NOMBRE} (fronts web). Si hay header se usa solo ese y la
+ * cookie se ignora. No hay sesion HTTP: el mecanismo corre en todas las
+ * requests. Sin token o con uno invalido la request sigue como anonima: los
+ * recursos con {@code @RolesAllowed} la rechazan con 401 (ver ForbiddenMapper).
  */
 @ApplicationScoped
 public class MecanismoJwt implements HttpAuthenticationMechanism {
 
     private static final String ESQUEMA = "Bearer ";
+
+    /** Atributo de la request con el token ya validado (lo lee GET /auth/me). */
+    public static final String ATRIBUTO_TOKEN = "uy.carga.tse.token";
 
     @Inject
     IdentityStoreHandler identityStoreHandler;
@@ -30,19 +36,52 @@ public class MecanismoJwt implements HttpAuthenticationMechanism {
         HttpServletResponse response,
         HttpMessageContext contexto
     ) {
-        String header = request.getHeader("Authorization");
-        if (
-            header == null ||
-            !header.regionMatches(true, 0, ESQUEMA, 0, ESQUEMA.length())
-        ) {
+        String token = extraerToken(
+            request.getHeader("Authorization"),
+            valorCookie(request)
+        );
+        if (token == null) {
             return contexto.doNothing();
         }
         CredentialValidationResult resultado = identityStoreHandler.validate(
-            new CredencialJwt(header.substring(ESQUEMA.length()).trim())
+            new CredencialJwt(token)
         );
         if (resultado.getStatus() != CredentialValidationResult.Status.VALID) {
             return contexto.doNothing();
         }
+        request.setAttribute(ATRIBUTO_TOKEN, token);
         return contexto.notifyContainerAboutLogin(resultado);
+    }
+
+    /**
+     * Con header Authorization manda ese (si no es Bearer la request es
+     * anonima); sin header, la cookie de sesion. Null si no hay token.
+     */
+    static String extraerToken(String authorization, String cookie) {
+        if (authorization != null) {
+            return authorization.regionMatches(
+                    true,
+                    0,
+                    ESQUEMA,
+                    0,
+                    ESQUEMA.length()
+                )
+                ? authorization.substring(ESQUEMA.length()).trim()
+                : null;
+        }
+        return cookie == null || cookie.isBlank() ? null : cookie;
+    }
+
+    private static String valorCookie(HttpServletRequest request) {
+        Cookie[] cookies = request.getCookies();
+        if (cookies == null) {
+            return null;
+        }
+        for (Cookie cookie : cookies) {
+            if (CookieSesion.NOMBRE.equals(cookie.getName())) {
+                return cookie.getValue();
+            }
+        }
+        return null;
     }
 }

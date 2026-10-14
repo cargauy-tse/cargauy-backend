@@ -111,13 +111,8 @@ public class ServicioJwt {
     }
 
     public Identidad verificar(String token) {
+        Claims claims = leer(token);
         try {
-            Claims claims = Jwts.parser()
-                .verifyWith(clave)
-                .requireIssuer(EMISOR)
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
             return new Identidad(
                 UUID.fromString(claims.getSubject()),
                 Rol.valueOf(claims.get(CLAIM_ROL, String.class))
@@ -127,6 +122,31 @@ public class ServicioJwt {
             | IllegalArgumentException
             | NullPointerException e
         ) {
+            throw new TokenInvalidoException(e);
+        }
+    }
+
+    /**
+     * Instante en que vence el token. Verifica la firma y el emisor igual que
+     * {@link #verificar}.
+     */
+    public Instant vencimiento(String token) {
+        Date expiracion = leer(token).getExpiration();
+        if (expiracion == null) {
+            throw new TokenInvalidoException("El token no tiene vencimiento");
+        }
+        return expiracion.toInstant();
+    }
+
+    private Claims leer(String token) {
+        try {
+            return Jwts.parser()
+                .verifyWith(clave)
+                .requireIssuer(EMISOR)
+                .build()
+                .parseSignedClaims(token)
+                .getPayload();
+        } catch (JwtException | IllegalArgumentException e) {
             throw new TokenInvalidoException(e);
         }
     }

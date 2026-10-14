@@ -15,6 +15,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -145,6 +146,22 @@ class SesionEmisorJwtTest {
         Identidad identidad = identidadDe(emisor.emitirToken(IDENTIDAD, null));
         assertEquals(new Identidad(id, Rol.CHOFER), identidad);
         assertEquals(0, consultasPdi, "ya registrado: no se consulta la PDI");
+    }
+
+    @Test
+    void emitirSesionDevuelveElTokenConSuVencimientoYRol() {
+        UUID id = alta(Rol.CHOFER);
+        Sesion sesion = emisor.emitirSesion(IDENTIDAD, null);
+
+        assertEquals(Rol.CHOFER, sesion.rol());
+        assertEquals(
+            new Identidad(id, Rol.CHOFER),
+            identidadDe(sesion.token())
+        );
+        assertEquals(
+            sesion.expiraEn().truncatedTo(ChronoUnit.SECONDS),
+            jwt.vencimiento(sesion.token())
+        );
     }
 
     @Test
