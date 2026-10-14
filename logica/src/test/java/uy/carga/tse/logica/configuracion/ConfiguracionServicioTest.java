@@ -39,6 +39,7 @@ class ConfiguracionServicioTest {
         configuracion.setCantidadInfraccionesRecurrentes(5);
         configuracion.setPeriodoInfraccionRecurrente(Duration.ofDays(365));
 
+        servicio.configuracionMapper = new ConfiguracionMapperImpl();
         servicio.configuracionRepositorio = mock(
             ConfiguracionRepositorio.class
         );

@@ -14,9 +14,12 @@ public class ConfiguracionServicio implements ConfiguracionServicioLocal {
     @Inject
     ConfiguracionRepositorio configuracionRepositorio;
 
+    @Inject
+    ConfiguracionMapper configuracionMapper;
+
     @Override
     public DetalleConfiguracionFiscalizacionDto obtenerFiscalizacion() {
-        return ConfiguracionMapper.aDetalle(buscar());
+        return configuracionMapper.aDetalle(buscar());
     }
 
     @Override
@@ -24,8 +27,8 @@ public class ConfiguracionServicio implements ConfiguracionServicioLocal {
         ModificarConfiguracionFiscalizacionDto dto
     ) {
         ConfiguracionSistema configuracion = buscar();
-        ConfiguracionMapper.aplicar(dto, configuracion);
-        return ConfiguracionMapper.aDetalle(
+        configuracionMapper.actualizar(dto, configuracion);
+        return configuracionMapper.aDetalle(
             configuracionRepositorio.update(configuracion)
         );
     }
