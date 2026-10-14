@@ -38,6 +38,36 @@
       <groupId>org.slf4j</groupId>
       <artifactId>slf4j-api</artifactId>
     </dependency>
+
+    <!-- Mockito: doble de la coleccion de Mongo en los tests -->
+    <dependency>
+      <groupId>org.mockito</groupId>
+      <artifactId>mockito-junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- El Byte Buddy que trae Mockito no soporta Java 25; en logica no pasa
+         porque Hibernate trae uno mas nuevo -->
+    <dependency>
+      <groupId>net.bytebuddy</groupId>
+      <artifactId>byte-buddy</artifactId>
+      <version>1.18.8</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>net.bytebuddy</groupId>
+      <artifactId>byte-buddy-agent</artifactId>
+      <version>1.18.8</version>
+      <scope>test</scope>
+    </dependency>
+
+    <!-- Tests del parseo de eventos: jakarta.jakartaee-api trae solo la API
+         de JSON-P; en WildFly la implementacion la da el servidor -->
+    <dependency>
+      <groupId>org.eclipse.parsson</groupId>
+      <artifactId>parsson</artifactId>
+      <version>1.1.7</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
