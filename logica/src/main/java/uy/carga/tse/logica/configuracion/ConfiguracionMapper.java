@@ -1,47 +1,74 @@
 package uy.carga.tse.logica.configuracion;
 
 import java.time.Duration;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.MappingTarget;
+import org.mapstruct.Named;
 import uy.carga.tse.datatypes.configuracion.DetalleConfiguracionFiscalizacionDto;
 import uy.carga.tse.datatypes.configuracion.ModificarConfiguracionFiscalizacionDto;
 import uy.carga.tse.entidades.ConfiguracionSistema;
+import uy.carga.tse.logica.comun.ConfiguracionMappers;
 
-public final class ConfiguracionMapper {
+@Mapper(config = ConfiguracionMappers.class)
+public interface ConfiguracionMapper {
+    @Mapping(target = "toleranciaDesvioRutaMetros", source = "toleranciaDesvioRuta")
+    @Mapping(
+        target = "periodoDescargoHoras",
+        source = "periodoDescargo",
+        qualifiedByName = "aHoras"
+    )
+    @Mapping(
+        target = "periodoMaximoViajeHoras",
+        source = "periodoMaximoViaje",
+        qualifiedByName = "aHoras"
+    )
+    @Mapping(
+        target = "periodoInfraccionRecurrenteDias",
+        source = "periodoInfraccionRecurrente",
+        qualifiedByName = "aDias"
+    )
+    DetalleConfiguracionFiscalizacionDto aDetalle(ConfiguracionSistema c);
 
-    private ConfiguracionMapper() {}
+    /** Reemplaza todos los parametros de la configuracion. */
+    @Mapping(target = "toleranciaDesvioRuta", source = "toleranciaDesvioRutaMetros")
+    @Mapping(
+        target = "periodoDescargo",
+        source = "periodoDescargoHoras",
+        qualifiedByName = "deHoras"
+    )
+    @Mapping(
+        target = "periodoMaximoViaje",
+        source = "periodoMaximoViajeHoras",
+        qualifiedByName = "deHoras"
+    )
+    @Mapping(
+        target = "periodoInfraccionRecurrente",
+        source = "periodoInfraccionRecurrenteDias",
+        qualifiedByName = "deDias"
+    )
+    void actualizar(
+        ModificarConfiguracionFiscalizacionDto dto,
+        @MappingTarget ConfiguracionSistema c
+    );
 
-    public static DetalleConfiguracionFiscalizacionDto aDetalle(
-        ConfiguracionSistema c
-    ) {
-        return new DetalleConfiguracionFiscalizacionDto(
-            c.getToleranciaExcesoCarga(),
-            c.getToleranciaDesvioRuta(),
-            c.getToleranciaDiferenciaPesoBalanzas(),
-            c.getPeriodoDescargo().toHours(),
-            c.getPeriodoMaximoViaje().toHours(),
-            c.getCantidadInfraccionesRecurrentes(),
-            c.getPeriodoInfraccionRecurrente().toDays()
-        );
+    @Named("aHoras")
+    default long aHoras(Duration duracion) {
+        return duracion.toHours();
     }
 
-    /** Copia los valores del DTO sobre la configuracion. */
-    public static void aplicar(
-        ModificarConfiguracionFiscalizacionDto dto,
-        ConfiguracionSistema c
-    ) {
-        c.setToleranciaExcesoCarga(dto.toleranciaExcesoCarga());
-        c.setToleranciaDesvioRuta(dto.toleranciaDesvioRutaMetros());
-        c.setToleranciaDiferenciaPesoBalanzas(
-            dto.toleranciaDiferenciaPesoBalanzas()
-        );
-        c.setPeriodoDescargo(Duration.ofHours(dto.periodoDescargoHoras()));
-        c.setPeriodoMaximoViaje(
-            Duration.ofHours(dto.periodoMaximoViajeHoras())
-        );
-        c.setCantidadInfraccionesRecurrentes(
-            dto.cantidadInfraccionesRecurrentes()
-        );
-        c.setPeriodoInfraccionRecurrente(
-            Duration.ofDays(dto.periodoInfraccionRecurrenteDias())
-        );
+    @Named("aDias")
+    default long aDias(Duration duracion) {
+        return duracion.toDays();
+    }
+
+    @Named("deHoras")
+    default Duration deHoras(Long horas) {
+        return Duration.ofHours(horas);
+    }
+
+    @Named("deDias")
+    default Duration deDias(Long dias) {
+        return Duration.ofDays(dias);
     }
 }
