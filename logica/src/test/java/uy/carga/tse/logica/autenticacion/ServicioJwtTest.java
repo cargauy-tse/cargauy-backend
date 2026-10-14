@@ -8,6 +8,7 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.Date;
 import java.util.HashMap;
@@ -53,6 +54,29 @@ class ServicioJwtTest {
             servicio.verificar(sesion.token())
         );
         assertEquals(Rol.CHOFER, sesion.rol());
+    }
+
+    @Test
+    void vencimientoDevuelveElExpDelToken() {
+        Sesion sesion = servicio.emitir(UUID.randomUUID(), Rol.CHOFER);
+
+        // el exp del JWT tiene precision de segundos
+        assertEquals(
+            sesion.expiraEn().truncatedTo(ChronoUnit.SECONDS),
+            servicio.vencimiento(sesion.token())
+        );
+    }
+
+    @Test
+    void vencimientoRechazaUnTokenInvalido() {
+        assertThrows(
+            TokenInvalidoException.class,
+            () -> servicio.vencimiento("basura")
+        );
+        assertThrows(
+            TokenInvalidoException.class,
+            () -> servicio.vencimiento(null)
+        );
     }
 
     @Test

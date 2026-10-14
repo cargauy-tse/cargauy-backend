@@ -16,6 +16,10 @@ import java.util.stream.Stream;
  * Contesta el preflight (OPTIONS) sin
  * pasar por la seguridad y agrega los headers a toda respuesta, errores
  * incluidos, cuando el Origin esta en la lista permitida.
+ * <p>
+ * Los fronts llaman con credenciales porque la sesion web viaja en una cookie
+ * httpOnly (ver CookieSesion): el navegador solo la acepta y la manda si la
+ * respuesta trae Access-Control-Allow-Credentials y un origen exacto, no "*".
  */
 @Provider
 @PreMatching
@@ -49,6 +53,7 @@ public class CorsFilter
         }
         var headers = response.getHeaders();
         headers.putSingle("Access-Control-Allow-Origin", origen);
+        headers.putSingle("Access-Control-Allow-Credentials", "true");
         headers.putSingle("Vary", "Origin");
         headers.putSingle(
             "Access-Control-Allow-Methods",
@@ -56,7 +61,7 @@ public class CorsFilter
         );
         headers.putSingle(
             "Access-Control-Allow-Headers",
-            "Content-Type, Authorization"
+            "Content-Type, Authorization, X-Requested-With"
         );
         headers.putSingle("Access-Control-Max-Age", "3600");
     }

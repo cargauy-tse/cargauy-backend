@@ -35,6 +35,7 @@ Stack: Java 25, Jakarta EE 11 on WildFly 41, Hibernate 7 + Jakarta Data reposito
 ## Auth
 
 - JWT via a Jakarta Security `HttpAuthenticationMechanism` (`servicios/.../seguridad/`). Missing/invalid tokens continue as anonymous and `@RolesAllowed` rejects them.
+- The token comes from `Authorization: Bearer` (mobile app, scripts) or, for the web fronts, from the httpOnly cookie `cargauy_token` (`CookieSesion`); if the header is present the cookie is ignored. `POST /auth/login` sets the cookie (the body carries no token); the gub.uy callback sets it when `returnTo` is http/https and puts `#token=` in the fragment only for the mobile deep link; `POST /auth/logout` clears it; `GET /auth/me` returns the current session. A non-GET request authenticated only by the cookie must send `X-Requested-With: cargauy` (`FiltroCsrf`, 403 `CSRF_INVALIDO` otherwise). `CorsFilter` allows credentials for `FRONTOFFICE_URL` / `BACKOFFICE_URL`.
 - In `@RolesAllowed` use the constants in `entidades/.../enums/Roles.java`, not the `Rol` enum.
 - Do not put `@RolesAllowed` on EJBs. Role checks go on JAX-RS resources; inside EJBs read the caller from `@Resource SessionContext contexto`: `getCallerPrincipal().getName()` is the user UUID, `isCallerInRole(Roles.X)` checks the role. Ownership checks live in the EJB.
 
