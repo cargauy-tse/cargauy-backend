@@ -30,6 +30,13 @@ Stack: Java 25, Jakarta EE 11 on WildFly 41, Hibernate 7 + Jakarta Data reposito
 - Archivos are attached polymorphically without FKs: when deleting an owner, call `servicioArchivos.eliminarTodos(...)` explicitly (see `EmpresaServicio.eliminarEmpresa`).
 - `servicios` depends on `logica` with `provided` scope; keep runtime-only libs (e.g. jjwt-impl) in `logica`'s pom so they don't land in the WAR.
 
+## ingesta-tracking
+
+- Delivery is at-least-once: the offset is committed only after the batch is saved in Mongo, and duplicates are dropped by `_id = matricula_timestamp` (timestamp truncated to millis, Mongo's date precision). Keep that order if you touch `ConsumidorTracking`.
+- Invalid messages are logged and skipped, never retried: retrying would block the partition forever.
+- Pass Kafka deserializers as instances, not class names in the properties: Kafka loads them with a classloader that can't see the WAR.
+- Its pom pins Byte Buddy (test scope) because the one Mockito brings doesn't support Java 25; `logica` doesn't need it because Hibernate brings a newer one.
+
 ## Auth
 
 - JWT via a Jakarta Security `HttpAuthenticationMechanism` (`servicios/.../seguridad/`). Missing/invalid tokens continue as anonymous and `@RolesAllowed` rejects them.

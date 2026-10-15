@@ -13,8 +13,8 @@ import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 
 /**
- * Posicion de un vehiculo en un instante, tal como la publica el nodo de
- * tracking: {@code { matricula, timestamp (ISO-8601), geom (GeoJSON Point) }}.
+ * Posicion de un vehiculo en un instante
+ * {@code { matricula, timestamp (ISO-8601), geom (GeoJSON Point) }}.
  */
 record EventoTracking(
     String matricula,
@@ -23,7 +23,7 @@ record EventoTracking(
     double latitud
 ) {
     /**
-     * Id del documento en Mongo. Kafka entrega at-least-once (DA013): el
+     * Id del documento en Mongo. Kafka entrega at-least-once: el
      * mismo evento recibido dos veces da el mismo id y Mongo rechaza el
      * segundo.
      */

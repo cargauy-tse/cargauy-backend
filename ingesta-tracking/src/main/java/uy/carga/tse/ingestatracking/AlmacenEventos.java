@@ -11,7 +11,7 @@ import org.bson.Document;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Guarda los eventos de tracking en la coleccion {@code eventos_tracking}. */
+/** Guarda los eventos de tracking en la coleccion */
 class AlmacenEventos {
 
     static final int CLAVE_DUPLICADA = 11000;

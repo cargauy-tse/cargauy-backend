@@ -74,10 +74,8 @@ public class ConsumidorTracking {
     @PostConstruct
     void iniciar() {
         iniciar(System::getenv);
-        // El loop no termina nunca: si corriera aca, el deploy quedaria
-        // colgado esperando al @PostConstruct
-        // LONGRUNNING_HINT: le avisa a WildFly que la tarea no termina, para
-        // que no la tome por colgada
+        // PostConstruct es sincronico, hasta que no hace return
+        // no hace deploy el war, entonces se usa un executor
         tarea = executor.submit(
             ManagedExecutors.managedTask(
                 () -> consumir(),
