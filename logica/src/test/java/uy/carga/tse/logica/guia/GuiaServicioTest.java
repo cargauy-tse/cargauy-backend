@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -12,11 +13,15 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uy.carga.tse.logica.testsupport.Entidades.conId;
 
+import jakarta.data.page.Page;
+import jakarta.data.page.PageRequest;
+import jakarta.data.page.impl.PageRecord;
 import jakarta.ejb.SessionContext;
 import java.math.BigDecimal;
 import java.security.Principal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,20 +31,28 @@ import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.guia.CoordenadaDto;
 import uy.carga.tse.datatypes.guia.CrearGuiaDto;
 import uy.carga.tse.datatypes.guia.DetalleGuiaDto;
+import uy.carga.tse.datatypes.guia.ModificarGuiaDto;
+import uy.carga.tse.datatypes.guia.ResumenGuiaDto;
 import uy.carga.tse.entidades.Chofer;
 import uy.carga.tse.entidades.Empresa;
+import uy.carga.tse.entidades.Guia;
 import uy.carga.tse.entidades.InspeccionTecnicaVehicular;
 import uy.carga.tse.entidades.PermisoNacionalDeCirculacion;
 import uy.carga.tse.entidades.Usuario;
 import uy.carga.tse.entidades.Vehiculo;
+import uy.carga.tse.entidades.enums.EstadoGuia;
 import uy.carga.tse.entidades.enums.Roles;
+import uy.carga.tse.entidades.enums.Rubro;
+import uy.carga.tse.entidades.enums.TipoCarga;
+import uy.carga.tse.logica.comun.Coordenadas;
+import uy.carga.tse.logica.comun.excepciones.ConflictoException;
 import uy.carga.tse.logica.comun.excepciones.ExcepcionNegocio;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
+import uy.carga.tse.logica.empresa.AccesoEmpresa;
 import uy.carga.tse.logica.empresa.EmpresaRepositorio;
 import uy.carga.tse.logica.testsupport.MutableClock;
 import uy.carga.tse.logica.usuario.ChoferRepositorio;
-import uy.carga.tse.logica.usuario.EncargadoEmpresaRepositorio;
 import uy.carga.tse.logica.vehiculo.VehiculoRepositorio;
 
 class GuiaServicioTest {
@@ -56,12 +69,17 @@ class GuiaServicioTest {
         -31.3833,
         -57.9667
     );
+    private static final CoordenadaDto PAYSANDU = new CoordenadaDto(
+        -32.3214,
+        -58.0756
+    );
 
     private final GuiaServicio servicio = new GuiaServicio();
     private final MutableClock reloj = new MutableClock(AHORA);
     private final Empresa empresa = conId(new Empresa());
     private final Vehiculo vehiculo = conId(new Vehiculo());
     private final Chofer chofer = conId(new Chofer());
+    private final Guia guia = conId(new Guia());
     private final InspeccionTecnicaVehicular itv = conId(
         new InspeccionTecnicaVehicular()
     );
@@ -75,7 +93,7 @@ class GuiaServicioTest {
         servicio.empresaRepositorio = mock(EmpresaRepositorio.class);
         servicio.vehiculoRepositorio = mock(VehiculoRepositorio.class);
         servicio.choferRepositorio = mock(ChoferRepositorio.class);
-        servicio.encargadoRepositorio = mock(EncargadoEmpresaRepositorio.class);
+        servicio.accesoEmpresa = mock(AccesoEmpresa.class);
         servicio.contexto = mock(SessionContext.class);
         servicio.reloj = reloj;
         servicio.guiaMapper = new GuiaMapperImpl();
@@ -93,9 +111,9 @@ class GuiaServicioTest {
         when(
             servicio.contexto.isCallerInRole(Roles.ENCARGADO_EMPRESA)
         ).thenReturn(true);
-        when(
-            servicio.encargadoRepositorio.gestiona(USUARIO_ID, empresa.getId())
-        ).thenReturn(true);
+        when(servicio.accesoEmpresa.esEncargadoDe(empresa.getId())).thenReturn(
+            true
+        );
         when(servicio.empresaRepositorio.findById(empresa.getId())).thenReturn(
             Optional.of(empresa)
         );
@@ -111,6 +129,23 @@ class GuiaServicioTest {
         when(servicio.guiaRepositorio.insert(any())).thenAnswer(i ->
             conId(i.getArgument(0))
         );
+        when(servicio.guiaRepositorio.update(any())).thenAnswer(i ->
+            i.getArgument(0)
+        );
+        when(servicio.guiaRepositorio.conChofer(guia.getId())).thenReturn(
+            Optional.of(guia)
+        );
+
+        guia.setEmpresa(empresa);
+        guia.setRubroCliente(Rubro.ALIMENTOS);
+        guia.setTipoCarga(TipoCarga.GENERAL);
+        guia.setPesoCarga(new BigDecimal("15000"));
+        guia.setFecha(HOY.plusDays(1));
+        guia.setOrigen("Montevideo");
+        guia.setDestino("Salto");
+        guia.setUbicacionOrigen(Coordenadas.aPunto(MONTEVIDEO));
+        guia.setUbicacionDestino(Coordenadas.aPunto(SALTO));
+        guia.setEstado(EstadoGuia.INCOMPLETA);
     }
 
     @Test
@@ -155,27 +190,15 @@ class GuiaServicioTest {
 
     @Test
     void noEncuentraLaEmpresaSiNoEsEncargado() {
-        when(
-            servicio.encargadoRepositorio.gestiona(USUARIO_ID, empresa.getId())
-        ).thenReturn(false);
+        when(servicio.accesoEmpresa.esEncargadoDe(empresa.getId())).thenReturn(
+            false
+        );
 
         rechaza(
             RecursoNoEncontradoException.class,
             CodigoError.EMPRESA_NO_ENCONTRADA,
             () -> servicio.crearGuia(datos(null, null))
         );
-    }
-
-    @Test
-    void noEncuentraLaEmpresaSiElCallerNoTieneRolEncargado() {
-        when(servicio.contexto.isCallerInRole(anyString())).thenReturn(false);
-
-        rechaza(
-            RecursoNoEncontradoException.class,
-            CodigoError.EMPRESA_NO_ENCONTRADA,
-            () -> servicio.crearGuia(datos(null, null))
-        );
-        verifyNoInteractions(servicio.encargadoRepositorio);
     }
 
     @Test
@@ -350,6 +373,412 @@ class GuiaServicioTest {
         );
     }
 
+    // Modificacion
+
+    @Test
+    void modificaLaGuiaYRecalculaElEstado() {
+        DetalleGuiaDto detalle = servicio.modificarGuia(
+            guia.getId(),
+            modificacion(
+                HOY.plusDays(2),
+                vehiculo.getId(),
+                chofer.getUsuario().getId()
+            )
+        );
+
+        assertEquals("PENDIENTE", detalle.estado());
+        assertEquals(HOY.plusDays(2), detalle.fecha());
+        assertEquals("Paysandu", detalle.destino());
+        assertEquals(PAYSANDU, detalle.ubicacionDestino());
+        assertEquals(vehiculo.getId(), detalle.vehiculoId());
+        assertEquals(chofer.getUsuario().getId(), detalle.choferId());
+        assertEquals(empresa.getId(), detalle.empresaId());
+        verify(servicio.guiaRepositorio).update(guia);
+    }
+
+    @Test
+    void quitarElChoferDejaLaGuiaIncompleta() {
+        guia.setVehiculo(vehiculo);
+        guia.setChofer(chofer);
+        guia.setEstado(EstadoGuia.PENDIENTE);
+
+        DetalleGuiaDto detalle = servicio.modificarGuia(
+            guia.getId(),
+            modificacion(HOY.plusDays(1), vehiculo.getId(), null)
+        );
+
+        assertEquals("INCOMPLETA", detalle.estado());
+        assertNull(detalle.choferId());
+        assertEquals(vehiculo.getId(), detalle.vehiculoId());
+    }
+
+    @Test
+    void permiteModificarLaGuiaDeHoy() {
+        guia.setFecha(HOY);
+
+        DetalleGuiaDto detalle = servicio.modificarGuia(
+            guia.getId(),
+            modificacion(HOY, null, null)
+        );
+
+        assertEquals(HOY, detalle.fecha());
+    }
+
+    @Test
+    void noEncuentraLaGuiaSiNoEsEncargadoDeSuEmpresa() {
+        when(servicio.accesoEmpresa.esEncargadoDe(empresa.getId())).thenReturn(
+            false
+        );
+
+        rechaza(
+            RecursoNoEncontradoException.class,
+            CodigoError.GUIA_NO_ENCONTRADA,
+            () -> servicio.modificarGuia(guia.getId(), modificacionValida())
+        );
+    }
+
+    @Test
+    void noEncuentraLaGuiaInexistente() {
+        UUID id = UUID.randomUUID();
+        when(servicio.guiaRepositorio.conChofer(id)).thenReturn(
+            Optional.empty()
+        );
+
+        rechaza(
+            RecursoNoEncontradoException.class,
+            CodigoError.GUIA_NO_ENCONTRADA,
+            () -> servicio.modificarGuia(id, modificacionValida())
+        );
+    }
+
+    @Test
+    void rechazaModificarLaGuiaCuyaFechaYaPaso() {
+        guia.setFecha(HOY.minusDays(1));
+
+        rechaza(ConflictoException.class, CodigoError.GUIA_NO_MODIFICABLE, () ->
+            servicio.modificarGuia(guia.getId(), modificacionValida())
+        );
+    }
+
+    @Test
+    void rechazaModificarLaGuiaEnCurso() {
+        guia.setFecha(HOY);
+        guia.setEstado(EstadoGuia.EN_CURSO);
+
+        rechaza(ConflictoException.class, CodigoError.GUIA_NO_MODIFICABLE, () ->
+            servicio.modificarGuia(guia.getId(), modificacionValida())
+        );
+    }
+
+    @Test
+    void rechazaModificarLaGuiaFinalizada() {
+        guia.setEstado(EstadoGuia.FINALIZADA);
+
+        rechaza(ConflictoException.class, CodigoError.GUIA_NO_MODIFICABLE, () ->
+            servicio.modificarGuia(guia.getId(), modificacionValida())
+        );
+    }
+
+    @Test
+    void rechazaModificarConFechaPasada() {
+        rechaza(
+            ValidacionNegocioException.class,
+            CodigoError.FECHA_PASADA,
+            () ->
+                servicio.modificarGuia(
+                    guia.getId(),
+                    modificacion(HOY.minusDays(1), null, null)
+                )
+        );
+    }
+
+    @Test
+    void revalidaLaItvDelVehiculoParaLaNuevaFecha() {
+        guia.setVehiculo(vehiculo);
+        itv.setFechaVencimiento(HOY.plusDays(5));
+
+        rechaza(
+            ValidacionNegocioException.class,
+            CodigoError.ITV_NO_VIGENTE,
+            () ->
+                servicio.modificarGuia(
+                    guia.getId(),
+                    modificacion(HOY.plusDays(6), vehiculo.getId(), null)
+                )
+        );
+    }
+
+    @Test
+    void rechazaModificarConPesoMayorALaCapacidad() {
+        ModificarGuiaDto dto = new ModificarGuiaDto(
+            "alimentos",
+            "general",
+            new BigDecimal("20000.001"),
+            HOY.plusDays(1),
+            "Montevideo",
+            "Salto",
+            MONTEVIDEO,
+            SALTO,
+            vehiculo.getId(),
+            null
+        );
+
+        rechaza(
+            ValidacionNegocioException.class,
+            CodigoError.CAPACIDAD_EXCEDIDA,
+            () -> servicio.modificarGuia(guia.getId(), dto)
+        );
+    }
+
+    @Test
+    void noEncuentraElChoferDeOtraEmpresaAlModificar() {
+        UUID ajeno = UUID.randomUUID();
+        when(
+            servicio.choferRepositorio.deEmpresa(ajeno, empresa.getId())
+        ).thenReturn(Optional.empty());
+
+        rechaza(
+            RecursoNoEncontradoException.class,
+            CodigoError.CHOFER_NO_ENCONTRADO,
+            () ->
+                servicio.modificarGuia(
+                    guia.getId(),
+                    modificacion(HOY.plusDays(1), null, ajeno)
+                )
+        );
+    }
+
+    // Consulta
+
+    @Test
+    void elFuncionarioVeCualquierGuia() {
+        comoRol(Roles.FUNCIONARIO);
+
+        assertEquals(guia.getId(), servicio.obtener(guia.getId()).id());
+    }
+
+    @Test
+    void elEncargadoVeLaGuiaDeSuEmpresa() {
+        assertEquals(guia.getId(), servicio.obtener(guia.getId()).id());
+    }
+
+    @Test
+    void elEncargadoNoVeLaGuiaDeOtraEmpresa() {
+        when(servicio.accesoEmpresa.esEncargadoDe(empresa.getId())).thenReturn(
+            false
+        );
+
+        rechaza(
+            RecursoNoEncontradoException.class,
+            CodigoError.GUIA_NO_ENCONTRADA,
+            () -> servicio.obtener(guia.getId())
+        );
+    }
+
+    @Test
+    void elChoferVeLaGuiaQueTieneAsignada() {
+        comoRol(Roles.CHOFER);
+        Chofer propio = conId(new Chofer());
+        Usuario usuario = conId(new Usuario());
+        propio.setUsuario(usuario);
+        when(servicio.contexto.getCallerPrincipal()).thenReturn(() ->
+            usuario.getId().toString()
+        );
+        guia.setChofer(propio);
+
+        assertEquals(
+            usuario.getId(),
+            servicio.obtener(guia.getId()).choferId()
+        );
+    }
+
+    @Test
+    void elChoferNoVeLaGuiaAsignadaAOtro() {
+        comoRol(Roles.CHOFER);
+        guia.setChofer(chofer);
+
+        rechaza(
+            RecursoNoEncontradoException.class,
+            CodigoError.GUIA_NO_ENCONTRADA,
+            () -> servicio.obtener(guia.getId())
+        );
+    }
+
+    @Test
+    void elChoferNoVeLaGuiaSinChofer() {
+        comoRol(Roles.CHOFER);
+
+        rechaza(
+            RecursoNoEncontradoException.class,
+            CodigoError.GUIA_NO_ENCONTRADA,
+            () -> servicio.obtener(guia.getId())
+        );
+    }
+
+    // Listado por empresa
+
+    @Test
+    void elFuncionarioListaLasGuiasDeCualquierEmpresa() {
+        comoRol(Roles.FUNCIONARIO);
+        when(
+            servicio.guiaRepositorio.porEmpresa(
+                eq(empresa.getId()),
+                any(),
+                any()
+            )
+        ).thenReturn(pagina());
+
+        Page<ResumenGuiaDto> resultado = servicio.listarPorEmpresa(
+            empresa.getId(),
+            PageRequest.ofPage(1),
+            List.of()
+        );
+
+        assertEquals(guia.getId(), resultado.content().getFirst().id());
+    }
+
+    @Test
+    void elFuncionarioNoEncuentraLaEmpresaInexistente() {
+        comoRol(Roles.FUNCIONARIO);
+        UUID id = UUID.randomUUID();
+        when(servicio.empresaRepositorio.findById(id)).thenReturn(
+            Optional.empty()
+        );
+
+        ExcepcionNegocio e = assertThrows(
+            RecursoNoEncontradoException.class,
+            () ->
+                servicio.listarPorEmpresa(id, PageRequest.ofPage(1), List.of())
+        );
+        assertEquals(CodigoError.EMPRESA_NO_ENCONTRADA, e.codigo());
+    }
+
+    @Test
+    void elEncargadoListaTodasLasGuiasDeSuEmpresa() {
+        when(
+            servicio.guiaRepositorio.porEmpresa(
+                eq(empresa.getId()),
+                any(),
+                any()
+            )
+        ).thenReturn(pagina());
+
+        Page<ResumenGuiaDto> resultado = servicio.listarPorEmpresa(
+            empresa.getId(),
+            PageRequest.ofPage(1),
+            List.of()
+        );
+
+        assertEquals(1, resultado.content().size());
+        assertEquals("INCOMPLETA", resultado.content().getFirst().estado());
+    }
+
+    @Test
+    void elEncargadoNoEncuentraLaEmpresaAjena() {
+        when(servicio.accesoEmpresa.esEncargadoDe(empresa.getId())).thenReturn(
+            false
+        );
+
+        ExcepcionNegocio e = assertThrows(
+            RecursoNoEncontradoException.class,
+            () ->
+                servicio.listarPorEmpresa(
+                    empresa.getId(),
+                    PageRequest.ofPage(1),
+                    List.of()
+                )
+        );
+        assertEquals(CodigoError.EMPRESA_NO_ENCONTRADA, e.codigo());
+    }
+
+    @Test
+    void elChoferListaSoloSusGuiasDeLaEmpresa() {
+        comoRol(Roles.CHOFER);
+        when(servicio.accesoEmpresa.esEncargadoDe(empresa.getId())).thenReturn(
+            false
+        );
+        when(
+            servicio.choferRepositorio.deEmpresa(USUARIO_ID, empresa.getId())
+        ).thenReturn(Optional.of(chofer));
+        when(
+            servicio.guiaRepositorio.porEmpresaYChofer(
+                eq(empresa.getId()),
+                eq(USUARIO_ID),
+                any(),
+                any()
+            )
+        ).thenReturn(pagina());
+
+        Page<ResumenGuiaDto> resultado = servicio.listarPorEmpresa(
+            empresa.getId(),
+            PageRequest.ofPage(1),
+            List.of()
+        );
+
+        assertEquals(1, resultado.content().size());
+        verify(servicio.guiaRepositorio, never()).porEmpresa(
+            any(),
+            any(),
+            any()
+        );
+    }
+
+    @Test
+    void elChoferNoEncuentraLaEmpresaParaLaQueNoTrabaja() {
+        comoRol(Roles.CHOFER);
+        when(servicio.accesoEmpresa.esEncargadoDe(empresa.getId())).thenReturn(
+            false
+        );
+        when(
+            servicio.choferRepositorio.deEmpresa(USUARIO_ID, empresa.getId())
+        ).thenReturn(Optional.empty());
+
+        ExcepcionNegocio e = assertThrows(
+            RecursoNoEncontradoException.class,
+            () ->
+                servicio.listarPorEmpresa(
+                    empresa.getId(),
+                    PageRequest.ofPage(1),
+                    List.of()
+                )
+        );
+        assertEquals(CodigoError.EMPRESA_NO_ENCONTRADA, e.codigo());
+    }
+
+    /** El caller pasa a tener solo ese rol. */
+    private void comoRol(String rol) {
+        when(servicio.contexto.isCallerInRole(anyString())).thenAnswer(i ->
+            rol.equals(i.getArgument(0))
+        );
+    }
+
+    private Page<Guia> pagina() {
+        return new PageRecord<>(PageRequest.ofPage(1), List.of(guia), 1);
+    }
+
+    private ModificarGuiaDto modificacionValida() {
+        return modificacion(HOY.plusDays(1), null, null);
+    }
+
+    private ModificarGuiaDto modificacion(
+        LocalDate fecha,
+        UUID vehiculoId,
+        UUID choferId
+    ) {
+        return new ModificarGuiaDto(
+            "alimentos",
+            "general",
+            new BigDecimal("15000"),
+            fecha,
+            "Montevideo",
+            " Paysandu ",
+            MONTEVIDEO,
+            PAYSANDU,
+            vehiculoId,
+            choferId
+        );
+    }
+
     private void rechaza(
         Class<? extends ExcepcionNegocio> tipo,
         CodigoError codigo,
@@ -358,6 +787,7 @@ class GuiaServicioTest {
         ExcepcionNegocio e = assertThrows(tipo, accion);
         assertEquals(codigo, e.codigo());
         verify(servicio.guiaRepositorio, never()).insert(any());
+        verify(servicio.guiaRepositorio, never()).update(any());
     }
 
     private CrearGuiaDto datos(UUID vehiculoId, UUID choferId) {
