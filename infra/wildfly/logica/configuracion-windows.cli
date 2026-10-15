@@ -1,0 +1,22 @@
+# Workarounds de desarrollo para Docker Desktop en Windows. Se aplica ENCIMA de
+# configuracion.cli solo cuando la imagen se construye con ENTORNO=windows
+# (ver docker-compose.windows.yml). La imagen normal no lo incluye.
+embed-server --server-config=standalone.xml --std-out=echo
+
+# El scanner de deployments mira ./ear/target (montado como volumen). En Docker
+# Desktop sobre Windows los timestamps del volumen cambian solos y el EAR se
+# redespliega en bucle (~15 s), dejando /api sin respuesta (404). Con
+# scan-interval=0 solo despliega al arrancar: despues de compilar hay que
+# reiniciar el contenedor (docker compose restart wildfly-logica).
+/subsystem=deployment-scanner/scanner=default:write-attribute(name=scan-interval, value=0)
+
+# CORS preflight: Undertow contesta los OPTIONS con un 405 propio antes de que
+# lleguen a los filtros de servlet, asi que el preflight se contesta aca, a
+# nivel de host. Los headers de las respuestas reales los pone CorsFilter solo
+# para los origenes de FRONTOFFICE_URL / BACKOFFICE_URL; si el origen no esta
+# permitido, el navegador descarta la respuesta real aunque el preflight pase.
+/subsystem=undertow/configuration=filter/expression-filter=cors-preflight:add( \
+    expression="method(OPTIONS) -> { set(attribute='%{o,Access-Control-Allow-Origin}', value='%{i,Origin}'); set(attribute='%{o,Access-Control-Allow-Credentials}', value='true'); set(attribute='%{o,Access-Control-Allow-Methods}', value='GET, POST, PUT, PATCH, DELETE, OPTIONS'); set(attribute='%{o,Access-Control-Allow-Headers}', value='Content-Type, Authorization, X-Requested-With'); set(attribute='%{o,Access-Control-Max-Age}', value='3600'); set(attribute='%{o,Vary}', value='Origin'); response-code(value=204) }")
+/subsystem=undertow/server=default-server/host=default-host/filter-ref=cors-preflight:add
+
+stop-embedded-server
