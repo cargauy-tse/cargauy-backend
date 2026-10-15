@@ -38,6 +38,8 @@
 		<slf4j.version>2.0.18</slf4j.version>
 		<tika.version>4.1.0</tika.version>
 		<mapstruct.version>1.6.3</mapstruct.version>
+		<!-- La que trae WildFly; solo para los tests de la serializacion JSON -->
+		<yasson.version>3.0.4</yasson.version>
 		<lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
 	</properties>
 
@@ -144,6 +146,12 @@
 				<groupId>org.mapstruct</groupId>
 				<artifactId>mapstruct</artifactId>
 				<version>${mapstruct.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>org.eclipse</groupId>
+				<artifactId>yasson</artifactId>
+				<version>${yasson.version}</version>
+				<scope>test</scope>
 			</dependency>
 			<!-- Modulos propios -->
 			<dependency>
