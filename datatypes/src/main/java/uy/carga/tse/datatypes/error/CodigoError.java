@@ -85,4 +85,7 @@ public enum CodigoError {
     PLAZO_DESCARGO_VENCIDO,
     PLAZO_DESCARGO_VIGENTE,
     INFRACCION_MODIFICADA,
+
+    // Sistema de balanzas
+    BALANZAS_NO_DISPONIBLE,
 }
