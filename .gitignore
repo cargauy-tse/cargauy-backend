@@ -16,6 +16,7 @@ buildNumber.properties
 .project
 .settings/
 bin/
+.factorypath
 
 # IntelliJ
 .idea/

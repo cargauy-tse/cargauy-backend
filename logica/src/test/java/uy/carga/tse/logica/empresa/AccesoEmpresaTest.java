@@ -67,11 +67,8 @@ class AccesoEmpresaTest {
     }
 
     @Test
-    void exigirAccesoAceptaAlAdministradorYAutoridad() {
-        conRol(Roles.ADMINISTRADOR);
-        assertDoesNotThrow(() -> acceso.exigirAcceso(empresa.getId()));
-
-        conRol(Roles.AUTORIDAD);
+    void exigirAccesoAceptaAlFuncionario() {
+        conRol(Roles.FUNCIONARIO);
         assertDoesNotThrow(() -> acceso.exigirAcceso(empresa.getId()));
 
         verifyNoInteractions(acceso.encargadoRepositorio);
@@ -79,7 +76,7 @@ class AccesoEmpresaTest {
 
     @Test
     void exigirAccesoRespondeNoEncontradaSiNoExiste() {
-        conRol(Roles.ADMINISTRADOR);
+        conRol(Roles.FUNCIONARIO);
         UUID otra = UUID.randomUUID();
         when(acceso.empresaRepositorio.findById(otra)).thenReturn(
             Optional.empty()
