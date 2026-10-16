@@ -44,14 +44,13 @@ public class AccesoEmpresa {
     }
 
     /**
-     * Para leer los datos de la empresa: administradores y autoridades ven
-     * cualquiera, los encargados solo las suyas. Si no existe o no tiene
-     * acceso, la empresa no se encuentra.
+     * Para leer los datos de la empresa: los funcionarios ven
+     * cualquiera, los encargados solo las suyas. Si no
+     * existe o no tiene acceso, la empresa no se encuentra.
      */
     public void exigirAcceso(UUID empresaId) {
         boolean puedeVer =
-            contexto.isCallerInRole(Roles.ADMINISTRADOR) ||
-            contexto.isCallerInRole(Roles.AUTORIDAD)
+            contexto.isCallerInRole(Roles.FUNCIONARIO)
                 ? empresaRepositorio.findById(empresaId).isPresent()
                 : esEncargadoDe(empresaId);
         if (!puedeVer) {

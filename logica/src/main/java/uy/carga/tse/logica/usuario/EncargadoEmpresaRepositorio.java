@@ -41,4 +41,11 @@ public interface EncargadoEmpresaRepositorio
             " where e.usuario.id = :usuarioId order by emp.nombre"
     )
     List<Empresa> empresasDe(UUID usuarioId);
+
+    /** Encargados de la empresa que no estan dados de baja. */
+    @Query(
+        "select e from EncargadoEmpresa e join e.empresas emp" +
+            " where emp.id = :empresaId and e.usuario.fechaBaja is null"
+    )
+    List<EncargadoEmpresa> activosDeEmpresa(UUID empresaId);
 }
