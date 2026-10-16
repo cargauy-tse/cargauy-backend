@@ -47,34 +47,130 @@ services:
       timeout: 5s
       retries: 12
 
+  # Genera el certificado autofirmado del listener EXTERNAL de Kafka en el
+  # volumen kafka_secrets. El SAN siempre incluye host.docker.internal ademas
+  # de localhost/127.0.0.1, para que un nodo periferico que corre en su propio
+  # contenedor (otro docker run/compose en la misma maquina, como sistema-tracking
+  # en desarrollo) pueda llegar al broker publicado en el host; no afecta nada
+  # en un despliegue real, donde KAFKA_PUBLIC_HOST va a ser el hostname publico.
+  # Lo regenera solo si cambia KAFKA_PUBLIC_HOST o KAFKA_SSL_PASSWORD. Los
+  # clientes confian en kafka-ca.pem, que se saca con:
+  # docker compose cp kafka:/etc/kafka/secrets/kafka-ca.pem .
+  kafka-certs:
+    image: apache/kafka:4.3.1
+    entrypoint: ["/bin/sh", "-c"]
+    environment:
+      HOST_PUBLICO: ${KAFKA_PUBLIC_HOST:-localhost}
+      PASSWORD: ${KAFKA_SSL_PASSWORD:?falta KAFKA_SSL_PASSWORD en .env}
+    command:
+      - |
+        set -e
+        cd /etc/kafka/secrets
+        SAN="dns:localhost,dns:host.docker.internal,ip:127.0.0.1"
+        case "$$HOST_PUBLICO" in
+          localhost) ;;
+          *[!0-9.]*) SAN="$$SAN,dns:$$HOST_PUBLICO" ;;
+          *) SAN="$$SAN,ip:$$HOST_PUBLICO" ;;
+        esac
+        CLAVE_CACHE="$$HOST_PUBLICO:$$SAN"
+        if [ "$$(cat host 2>/dev/null)" = "$$CLAVE_CACHE" ] &&
+          keytool -list -keystore kafka.p12 -storepass "$$PASSWORD" > /dev/null 2>&1; then
+          echo "Certificado vigente para $$HOST_PUBLICO"
+          exit 0
+        fi
+        rm -f kafka.p12 kafka-ca.pem host
+        keytool -genkeypair -alias kafka -keyalg RSA -keysize 2048 \
+          -validity 825 -dname "CN=$$HOST_PUBLICO" -ext "SAN=$$SAN" \
+          -storetype PKCS12 -keystore kafka.p12 -storepass "$$PASSWORD"
+        keytool -exportcert -rfc -alias kafka -keystore kafka.p12 \
+          -storepass "$$PASSWORD" -file kafka-ca.pem
+        echo "$$CLAVE_CACHE" > host
+        echo "Certificado generado para $$SAN"
+    volumes:
+      - kafka_secrets:/etc/kafka/secrets
+
   kafka:
     image: apache/kafka:4.3.1
-    env_file:
-      - .env
+    depends_on:
+      kafka-certs:
+        condition: service_completed_successfully
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_LISTENERS: PLAINTEXT://:9092,PLAINTEXT_HOST://:29092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      # INTERNAL: red interna (ingesta, kafka-init), sin TLS ni autenticacion.
+      # Nunca se publica fuera de la red interna
+      # EXTERNAL: por aca publica el nodo de tracking, con TLS + SCRAM
+      KAFKA_LISTENERS: INTERNAL://:9092,EXTERNAL://:29092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://${KAFKA_PUBLIC_HOST:-localhost}:${KAFKA_PUBLIC_PORT:-29092}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,EXTERNAL:SASL_SSL
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       KAFKA_NUM_PARTITIONS: 3
+      # Los topics se crean solo desde kafka-init: asi un nombre mal escrito
+      # en un cliente falla en vez de crear un topic nuevo
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      # SCRAM en EXTERNAL. Los usuarios los crea kafka-init. La imagen pasa
+      # KAFKA_X_Y a x.y y ___ a "-": esta es
+      # listener.name.external.scram-sha-512.sasl.jaas.config
+      KAFKA_SASL_ENABLED_MECHANISMS: SCRAM-SHA-512
+      KAFKA_LISTENER_NAME_EXTERNAL_SCRAM___SHA___512_SASL_JAAS_CONFIG: "org.apache.kafka.common.security.scram.ScramLoginModule required;"
+      KAFKA_SSL_KEYSTORE_TYPE: PKCS12
+      KAFKA_SSL_KEYSTORE_LOCATION: /etc/kafka/secrets/kafka.p12
+      KAFKA_SSL_KEYSTORE_PASSWORD: ${KAFKA_SSL_PASSWORD}
+      KAFKA_SSL_KEY_PASSWORD: ${KAFKA_SSL_PASSWORD}
+      # ACLs: cada usuario de EXTERNAL solo puede lo que le da kafka-init. Lo
+      # que entra por INTERNAL y CONTROLLER llega como ANONYMOUS y tiene
+      # permiso total, por eso esos listeners no se publican
+      KAFKA_AUTHORIZER_CLASS_NAME: org.apache.kafka.metadata.authorizer.StandardAuthorizer
+      KAFKA_SUPER_USERS: User:ANONYMOUS
       CLUSTER_ID: ${KAFKA_CLUSTER_ID}
     ports:
       - "29092:29092"
     volumes:
       - kafka_data:/var/lib/kafka/data
+      - kafka_secrets:/etc/kafka/secrets:ro
     healthcheck:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null"]
       interval: 10s
       timeout: 10s
       retries: 12
+
+  # Crea el topic de eventos de tracking, el usuario SCRAM del nodo de
+  # tracking y sus ACLs. Es idempotente: si ya existen, actualiza retencion,
+  # tope y contrasena (las particiones no se tocan). Retencion: 3 dias o
+  # 2 GiB por particion. El usuario de tracking solo puede escribir en el topic
+  kafka-init:
+    image: apache/kafka:4.3.1
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    environment:
+      TRACKING_USER: ${KAFKA_TRACKING_USER:-tracking}
+      TRACKING_PASSWORD: ${KAFKA_TRACKING_PASSWORD:?falta KAFKA_TRACKING_PASSWORD en .env}
+    command:
+      - |
+        set -e
+        BIN=/opt/kafka/bin
+        $$BIN/kafka-topics.sh --bootstrap-server kafka:9092 \
+          --create --if-not-exists --topic tracking-eventos \
+          --partitions 3 --replication-factor 1
+        $$BIN/kafka-configs.sh --bootstrap-server kafka:9092 \
+          --alter --entity-type topics --entity-name tracking-eventos \
+          --add-config retention.ms=259200000,retention.bytes=2147483648
+        $$BIN/kafka-configs.sh --bootstrap-server kafka:9092 \
+          --alter --entity-type users --entity-name "$$TRACKING_USER" \
+          --add-config "SCRAM-SHA-512=[password=$$TRACKING_PASSWORD]"
+        $$BIN/kafka-acls.sh --bootstrap-server kafka:9092 --add \
+          --allow-principal "User:$$TRACKING_USER" \
+          --operation Write --operation Describe --topic tracking-eventos
+        $$BIN/kafka-topics.sh --bootstrap-server kafka:9092 \
+          --describe --topic tracking-eventos
 
   # WildFly con la logica de negocio (cargauy.ear: logica + servicios en /api)
   wildfly-logica:
@@ -148,8 +244,8 @@ services:
     depends_on:
       mongodb:
         condition: service_healthy
-      kafka:
-        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
     ports:
       - "8081:8080"
       - "9991:9990"
@@ -166,3 +262,4 @@ volumes:
   postgis_data:
   mongodb_data:
   kafka_data:
+  kafka_secrets:
