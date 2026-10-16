@@ -34,12 +34,14 @@ public enum CodigoError {
     ARCHIVO_NO_ENCONTRADO,
     CHOFER_NO_ENCONTRADO,
     CONFIGURACION_NO_ENCONTRADA,
+    GUIA_NO_ENCONTRADA,
 
     // Conflictos y permisos sobre los datos
     CI_EN_USO,
     EMAIL_EN_USO,
     EMPRESA_AJENA,
     ENLACE_ARCHIVO_VENCIDO,
+    GUIA_NO_MODIFICABLE,
 
     // Validaciones de negocio
     CI_INVALIDA,

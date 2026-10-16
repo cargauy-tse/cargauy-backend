@@ -4,11 +4,14 @@ import java.util.Arrays;
 import org.locationtech.jts.geom.Point;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
+import org.mapstruct.MappingTarget;
 import org.mapstruct.Named;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.guia.CoordenadaDto;
 import uy.carga.tse.datatypes.guia.CrearGuiaDto;
 import uy.carga.tse.datatypes.guia.DetalleGuiaDto;
+import uy.carga.tse.datatypes.guia.ModificarGuiaDto;
+import uy.carga.tse.datatypes.guia.ResumenGuiaDto;
 import uy.carga.tse.entidades.Guia;
 import uy.carga.tse.entidades.enums.Rubro;
 import uy.carga.tse.entidades.enums.TipoCarga;
@@ -31,11 +34,29 @@ public interface GuiaMapper {
     @Mapping(target = "eventos", ignore = true)
     Guia aEntidad(CrearGuiaDto dto);
 
-    // Solo ids de las asociaciones: no inicializan los proxies lazy
+    /** Igual que aEntidad: las asociaciones y el estado los asigna el servicio. */
+    @Mapping(target = "rubroCliente", qualifiedByName = "rubro")
+    @Mapping(target = "tipoCarga", qualifiedByName = "tipoCarga")
+    @Mapping(target = "origen", qualifiedByName = "recortar")
+    @Mapping(target = "destino", qualifiedByName = "recortar")
+    @Mapping(target = "estado", ignore = true)
+    @Mapping(target = "empresa", ignore = true)
+    @Mapping(target = "vehiculo", ignore = true)
+    @Mapping(target = "chofer", ignore = true)
+    @Mapping(target = "eventos", ignore = true)
+    void actualizar(ModificarGuiaDto dto, @MappingTarget Guia guia);
+
+    // Ids de las asociaciones. El del usuario del chofer necesita el chofer
+    // cargado (ver GuiaRepositorio)
     @Mapping(target = "empresaId", source = "empresa.id")
     @Mapping(target = "vehiculoId", source = "vehiculo.id")
     @Mapping(target = "choferId", source = "chofer.usuario.id")
     DetalleGuiaDto aDetalle(Guia guia);
+
+    @Mapping(target = "empresaId", source = "empresa.id")
+    @Mapping(target = "vehiculoId", source = "vehiculo.id")
+    @Mapping(target = "choferId", source = "chofer.usuario.id")
+    ResumenGuiaDto aResumen(Guia guia);
 
     default Point aPunto(CoordenadaDto dto) {
         return Coordenadas.aPunto(dto);
