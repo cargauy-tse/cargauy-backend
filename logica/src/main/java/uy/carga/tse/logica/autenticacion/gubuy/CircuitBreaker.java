@@ -14,6 +14,9 @@ import uy.carga.tse.logica.comun.excepciones.ServicioNoDisponibleException;
  * ({@link GubUyAuthException}) significa que gub.uy respondio, por lo tanto no abre el breaker.
  * Mientras esta abierto falla rapido sin hacer el pedido, de modo que un gub.uy caido no
  * consume hilos del servidor de aplicaciones.
+ * <p>
+ * Tambien lo usa el cliente de la PDI: el codigo de error y el nombre del servicio que salen en
+ * los mensajes se eligen al construirlo (por defecto, gub.uy).
  */
 public class CircuitBreaker {
 
@@ -26,6 +29,8 @@ public class CircuitBreaker {
     private final int failureThreshold;
     private final Duration openDuration;
     private final Clock clock;
+    private final CodigoError codigoError;
+    private final String servicio;
 
     private State state = State.CLOSED;
     private int consecutiveFailures;
@@ -37,6 +42,22 @@ public class CircuitBreaker {
         Duration openDuration,
         Clock clock
     ) {
+        this(
+            failureThreshold,
+            openDuration,
+            clock,
+            CodigoError.GUBUY_NO_DISPONIBLE,
+            "gub.uy"
+        );
+    }
+
+    public CircuitBreaker(
+        int failureThreshold,
+        Duration openDuration,
+        Clock clock,
+        CodigoError codigoError,
+        String servicio
+    ) {
         if (failureThreshold < 1) {
             throw new IllegalArgumentException(
                 "failureThreshold debe ser >= 1"
@@ -45,6 +66,8 @@ public class CircuitBreaker {
         this.failureThreshold = failureThreshold;
         this.openDuration = openDuration;
         this.clock = clock;
+        this.codigoError = codigoError;
+        this.servicio = servicio;
     }
 
     public <T> T execute(Supplier<T> call) {
@@ -71,8 +94,8 @@ public class CircuitBreaker {
         if (state == State.OPEN) {
             if (clock.instant().isBefore(openedAt.plus(openDuration))) {
                 throw new ServicioNoDisponibleException(
-                    CodigoError.GUBUY_NO_DISPONIBLE,
-                    "gub.uy no disponible (circuit breaker abierto)"
+                    codigoError,
+                    servicio + " no disponible (circuit breaker abierto)"
                 );
             }
             state = State.HALF_OPEN;
@@ -81,8 +104,8 @@ public class CircuitBreaker {
         if (state == State.HALF_OPEN) {
             if (probeInFlight) {
                 throw new ServicioNoDisponibleException(
-                    CodigoError.GUBUY_NO_DISPONIBLE,
-                    "gub.uy no disponible (probando recuperacion)"
+                    codigoError,
+                    servicio + " no disponible (probando recuperacion)"
                 );
             }
             probeInFlight = true; // un unico pedido de prueba
