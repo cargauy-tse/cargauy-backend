@@ -174,6 +174,15 @@ class SesionEmisorJwtTest {
     }
 
     @Test
+    void resolverDevuelveElUsuarioYRolSinEmitirToken() {
+        UUID id = alta(Rol.CHOFER, Rol.ENCARGADO_EMPRESA);
+        assertEquals(
+            new SesionEmisorJwt.CuentaActiva(id, Rol.CHOFER),
+            emisor.resolver(IDENTIDAD, Rol.CHOFER)
+        );
+    }
+
+    @Test
     void conVariosRolesYSinIndicarCualEsAmbiguo() {
         alta(Rol.CHOFER, Rol.ENCARGADO_EMPRESA);
         assertEquals(

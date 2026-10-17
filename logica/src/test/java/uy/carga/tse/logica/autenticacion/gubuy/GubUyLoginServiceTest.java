@@ -57,6 +57,8 @@ class GubUyLoginServiceTest {
 
     private FakeGubUy gubuy;
 
+    private static final String CHALLENGE = GubUyLoginService.s256("verifier");
+
     private GubUyLoginService service(boolean pkce) {
         var cfg = config(pkce);
         var flows = new FlowStateService(cfg, CLOCK);
@@ -122,7 +124,7 @@ class GubUyLoginServiceTest {
     @Test
     void flujoCompletoOk() {
         var svc = service(false);
-        var start = svc.start("cargauy://auth");
+        var start = svc.start("cargauy://auth", null, CHALLENGE);
         var q = query(start.authorizationUri());
         gubuy.nonceToEcho = q.get("nonce");
         // el nonce del token coincide con el del flujo; el resto del token lo arma TestSupport
@@ -130,6 +132,7 @@ class GubUyLoginServiceTest {
 
         assertEquals("12345678", result.identity().documento());
         assertEquals("cargauy://auth", result.returnTo());
+        assertEquals(CHALLENGE, result.challenge());
         assertEquals(List.of("abc123"), gubuy.codes);
     }
 
@@ -217,8 +220,10 @@ class GubUyLoginServiceTest {
         assertDoesNotThrow(() ->
             svc.start("https://app.carga.uy/empresas?x=1")
         );
-        assertDoesNotThrow(() -> svc.start("cargauy://auth"));
-        assertDoesNotThrow(() -> svc.start("cargauy://auth?x=1"));
+        assertDoesNotThrow(() -> svc.start("cargauy://auth", null, CHALLENGE));
+        assertDoesNotThrow(() ->
+            svc.start("cargauy://auth?x=1", null, CHALLENGE)
+        );
     }
 
     @Test
@@ -242,7 +247,7 @@ class GubUyLoginServiceTest {
     @Test
     void elRolSolicitadoViajaEnElFlujoYLlegaAlResultado() {
         var svc = service(false);
-        var start = svc.start("cargauy://auth", "CHOFER");
+        var start = svc.start("cargauy://auth", "CHOFER", CHALLENGE);
         var q = query(start.authorizationUri());
         assertNull(q.get("rol"), "el rol no se envia a gub.uy");
         gubuy.nonceToEcho = q.get("nonce");
@@ -265,5 +270,48 @@ class GubUyLoginServiceTest {
                 )
                 .rol()
         );
+    }
+
+    @Test
+    void elLoginMovilExigeUnChallengeValido() {
+        var svc = service(false);
+        for (String malo : java.util.Arrays.asList(
+            null,
+            "",
+            "corto",
+            CHALLENGE + "x",
+            CHALLENGE.substring(1) + "="
+        )) {
+            var e = assertThrows(
+                ValidacionNegocioException.class,
+                () -> svc.start("cargauy://auth", "CHOFER", malo),
+                String.valueOf(malo)
+            );
+            assertEquals(CodigoError.CHALLENGE_INVALIDO, e.codigo());
+        }
+    }
+
+    @Test
+    void elLoginWebIgnoraElChallenge() {
+        var svc = service(false);
+        var start = svc.start("https://app.carga.uy/", null, "cualquiera");
+        assertNull(
+            new FlowStateService(config(false), CLOCK)
+                .verify(start.flowToken())
+                .challenge()
+        );
+    }
+
+    @Test
+    void lasPaginasWebSonDestinoWebYElDeepLinkNo() {
+        assertTrue(
+            GubUyLoginService.esDestinoWeb(
+                "http://localhost:3000/auth/callback"
+            )
+        );
+        assertTrue(
+            GubUyLoginService.esDestinoWeb("https://carga.example.uy/callback")
+        );
+        assertFalse(GubUyLoginService.esDestinoWeb("cargauy://auth"));
     }
 }

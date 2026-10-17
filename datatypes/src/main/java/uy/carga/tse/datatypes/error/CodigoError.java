@@ -88,4 +88,8 @@ public enum CodigoError {
 
     // Sistema de balanzas
     BALANZAS_NO_DISPONIBLE,
+    
+    // Login movil con gub.uy
+    GUBUY_TICKET_INVALIDO,
+    CHALLENGE_INVALIDO,
 }

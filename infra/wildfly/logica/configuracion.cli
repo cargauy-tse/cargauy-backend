@@ -27,4 +27,12 @@ data-source add \
 # exige que el usuario exista en su dominio y rechaza el login (ELY01177)
 /subsystem=undertow/application-security-domain=other:write-attribute(name=integrated-jaspi, value=false)
 
+# gub.uy vuelve a la redirect_uri registrada en AGESIC, que es la raiz del
+# servidor (http://host/?code=...&state=...). Se reescribe al callback de la API
+# (query string incluida) solo cuando trae code o error, para no tocar el resto
+# de las peticiones a /
+/subsystem=undertow/configuration=filter/expression-filter=gubuy-callback:add( \
+    expression="path('/') and (exists('%{q,code}') or exists('%{q,error}')) -> rewrite('/api/auth/gubuy/callback')")
+/subsystem=undertow/server=default-server/host=default-host/filter-ref=gubuy-callback:add
+
 stop-embedded-server
