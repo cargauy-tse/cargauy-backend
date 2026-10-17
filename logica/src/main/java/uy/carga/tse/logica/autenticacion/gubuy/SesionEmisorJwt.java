@@ -113,6 +113,18 @@ public class SesionEmisorJwt {
      * vencimiento y rol activo): la web necesita el vencimiento para la cookie.
      */
     public Sesion emitirSesion(GubUyIdentity identidad, Rol rolSolicitado) {
+        CuentaActiva cuenta = resolver(identidad, rolSolicitado);
+        return jwt.emitir(cuenta.usuarioId(), cuenta.rol());
+    }
+
+    /** Usuario y rol activo con los que se emitiria la sesion. */
+    public record CuentaActiva(UUID usuarioId, Rol rol) {}
+
+    /**
+     * Lo mismo que {@link #emitirSesion} sin emitir el JWT: el login movil lo
+     * emite recien al canjear el ticket ({@link TicketMovilServicioLocal}).
+     */
+    public CuentaActiva resolver(GubUyIdentity identidad, Rol rolSolicitado) {
         if (rolSolicitado != null && !ROLES_GUBUY.contains(rolSolicitado)) {
             throw new AccesoDenegadoException(
                 CodigoError.ROL_NO_PERMITIDO_GUBUY,
@@ -129,7 +141,7 @@ public class SesionEmisorJwt {
         habilitados.retainAll(ROLES_GUBUY);
 
         Rol activo = RolesUsuario.elegir(habilitados, rolSolicitado);
-        return jwt.emitir(cuenta.id(), activo);
+        return new CuentaActiva(cuenta.id(), activo);
     }
 
     private Cuenta registrarNuevo(GubUyIdentity identidad) {

@@ -11,6 +11,7 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 
@@ -24,6 +25,11 @@ public class GubUyLoginService {
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
+    // SHA-256 en base64url sin padding: 43 caracteres
+    private static final Pattern CHALLENGE = Pattern.compile(
+        "[A-Za-z0-9_-]{43}"
+    );
+
     public record LoginStart(
         URI authorizationUri,
         String flowToken,
@@ -33,7 +39,8 @@ public class GubUyLoginService {
     public record LoginResult(
         GubUyIdentity identity,
         String returnTo,
-        String rol
+        String rol,
+        String challenge
     ) {}
 
     private final GubUyConfig config;
@@ -62,15 +69,31 @@ public class GubUyLoginService {
     }
 
     public LoginStart start(String requestedReturnTo) {
-        return start(requestedReturnTo, null);
+        return start(requestedReturnTo, null, null);
     }
 
     /**
      * @param rolSolicitado rol con el que el usuario quiere entrar (un usuario puede tener varios, DA001);
      *                      null si el cliente no lo indica. Se valida contra los roles de gub.uy recien en {@link SesionEmisorJwt}.
+     * @param challenge     base64url(SHA-256(verifier)) de la app movil; obligatorio si returnTo es un deep link,
+     *                      ignorado si es una pagina web. Ata el ticket del callback a la app que inicio el login.
      */
-    public LoginStart start(String requestedReturnTo, String rolSolicitado) {
+    public LoginStart start(
+        String requestedReturnTo,
+        String rolSolicitado,
+        String challenge
+    ) {
         String returnTo = resolveReturnTo(requestedReturnTo);
+        if (esDestinoWeb(returnTo)) {
+            challenge = null;
+        } else if (
+            challenge == null || !CHALLENGE.matcher(challenge).matches()
+        ) {
+            throw new ValidacionNegocioException(
+                CodigoError.CHALLENGE_INVALIDO,
+                "El login movil requiere un challenge S256 en base64url"
+            );
+        }
         String state = randomToken();
         String nonce = randomToken();
         String verifier = config.usePkce() ? randomToken() : null;
@@ -104,7 +127,8 @@ public class GubUyLoginService {
                 nonce,
                 verifier,
                 returnTo,
-                rolSolicitado
+                rolSolicitado,
+                challenge
             )
         );
         return new LoginStart(uri, flowToken, config.flowTtl());
@@ -139,7 +163,24 @@ public class GubUyLoginService {
             tokens.idToken(),
             flow.nonce()
         );
-        return new LoginResult(identity, flow.returnTo(), flow.rol());
+        return new LoginResult(
+            identity,
+            flow.returnTo(),
+            flow.rol(),
+            flow.challenge()
+        );
+    }
+
+    /**
+     * Las paginas web (http/https) reciben la sesion en cookie; el deep link
+     * movil, un ticket que la app canjea con su verifier.
+     */
+    public static boolean esDestinoWeb(String destino) {
+        String esquema = URI.create(destino).getScheme();
+        return (
+            "http".equalsIgnoreCase(esquema) ||
+            "https".equalsIgnoreCase(esquema)
+        );
     }
 
     /** Destino al que volver si gub.uy informo un error (p. ej. el usuario cancelo). */
@@ -189,7 +230,7 @@ public class GubUyLoginService {
 
     // ---- utilidades ----
 
-    private static String randomToken() {
+    static String randomToken() {
         byte[] bytes = new byte[32];
         RANDOM.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);

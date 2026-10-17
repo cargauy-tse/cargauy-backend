@@ -18,8 +18,9 @@ class FlowStateServiceTest {
         "st",
         "no",
         "verif",
-        "https://app.carga.uy/inicio",
-        null
+        "cargauy://auth",
+        null,
+        "challenge"
     );
 
     @Test
@@ -35,9 +36,11 @@ class FlowStateServiceTest {
             "no",
             null,
             "https://app.carga.uy/",
-            "CHOFER"
+            "CHOFER",
+            null
         );
         assertNull(service.verify(service.sign(sinPkce)).codeVerifier());
+        assertNull(service.verify(service.sign(sinPkce)).challenge());
     }
 
     @Test
