@@ -12,7 +12,8 @@ import javax.crypto.SecretKey;
 import uy.carga.tse.datatypes.error.CodigoError;
 
 /**
- * Firma y valida el "estado del flujo" (state, nonce, code_verifier, returnTo) como un JWT HS256 de vida corta.
+ * Firma y valida el "estado del flujo" (state, nonce, code_verifier, returnTo, rol y el challenge de la app movil)
+ * como un JWT HS256 de vida corta.
  * Viaja en una cookie HttpOnly: el servidor no guarda nada en sesion, asi que sigue siendo stateless (AC06).
  */
 @ApplicationScoped
@@ -25,7 +26,8 @@ public class FlowStateService {
         String nonce,
         String codeVerifier,
         String returnTo,
-        String rol
+        String rol,
+        String challenge
     ) {}
 
     private final SecretKey key;
@@ -64,6 +66,9 @@ public class FlowStateService {
         if (flow.codeVerifier() != null) {
             builder.claim("cv", flow.codeVerifier());
         }
+        if (flow.challenge() != null) {
+            builder.claim("ch", flow.challenge());
+        }
         return builder.signWith(key).compact();
     }
 
@@ -87,7 +92,8 @@ public class FlowStateService {
                 c.get("nonce", String.class),
                 c.get("cv", String.class),
                 c.get("returnTo", String.class),
-                c.get("rol", String.class)
+                c.get("rol", String.class),
+                c.get("ch", String.class)
             );
         } catch (JwtException | IllegalArgumentException e) {
             throw new GubUyAuthException(

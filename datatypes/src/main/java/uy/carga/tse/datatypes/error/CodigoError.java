@@ -85,4 +85,8 @@ public enum CodigoError {
     PLAZO_DESCARGO_VENCIDO,
     PLAZO_DESCARGO_VIGENTE,
     INFRACCION_MODIFICADA,
+
+    // Login movil con gub.uy
+    GUBUY_TICKET_INVALIDO,
+    CHALLENGE_INVALIDO,
 }
