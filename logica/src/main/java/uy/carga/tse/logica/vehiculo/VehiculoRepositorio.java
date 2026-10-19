@@ -7,6 +7,7 @@ import jakarta.data.repository.CrudRepository;
 import jakarta.data.repository.Query;
 import jakarta.data.repository.Repository;
 import jakarta.transaction.Transactional;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import uy.carga.tse.entidades.Vehiculo;
@@ -39,6 +40,18 @@ public interface VehiculoRepositorio extends CrudRepository<Vehiculo, UUID> {
         PageRequest pageRequest,
         Order<Vehiculo> orden
     );
+
+    /**
+     * Tara, capacidad y empresa de los vehiculos con esas matriculas, para
+     * auditar los pesajes. Proyeccion: no carga las entidades ni sus ITV/PNC.
+     * Las matriculas que no son de ningun vehiculo no aparecen.
+     */
+    @Query(
+        "select new uy.carga.tse.logica.vehiculo.PesoVehiculo(" +
+            " v.id, v.empresa.id, v.matricula, v.peso, v.capacidad)" +
+            " from Vehiculo v where v.matricula in :matriculas"
+    )
+    List<PesoVehiculo> pesosPorMatricula(Collection<String> matriculas);
 
     /** Todos los vehiculos de la empresa, con su ITV y PNC. */
     @Query(

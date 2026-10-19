@@ -88,6 +88,9 @@ public enum CodigoError {
     PLAZO_DESCARGO_VIGENTE,
     INFRACCION_MODIFICADA,
 
+    // Sistema de balanzas
+    BALANZAS_NO_DISPONIBLE,
+    
     // Login movil con gub.uy
     GUBUY_TICKET_INVALIDO,
     CHALLENGE_INVALIDO,
