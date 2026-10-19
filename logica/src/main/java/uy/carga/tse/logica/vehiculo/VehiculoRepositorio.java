@@ -7,6 +7,7 @@ import jakarta.data.repository.CrudRepository;
 import jakarta.data.repository.Query;
 import jakarta.data.repository.Repository;
 import jakarta.transaction.Transactional;
+import java.util.List;
 import java.util.UUID;
 import uy.carga.tse.entidades.Vehiculo;
 
@@ -36,4 +37,14 @@ public interface VehiculoRepositorio extends CrudRepository<Vehiculo, UUID> {
         PageRequest pageRequest,
         Order<Vehiculo> orden
     );
+
+    /** Todos los vehiculos de la empresa, con su ITV y PNC. */
+    @Query(
+        "from Vehiculo v" +
+            " left join fetch v.inspeccionTecnicaVehicular" +
+            " left join fetch v.permisoNacionalDeCirculacion" +
+            " where v.empresa.id = :empresaId" +
+            " order by v.matricula"
+    )
+    List<Vehiculo> todosDeEmpresa(UUID empresaId);
 }

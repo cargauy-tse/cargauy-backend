@@ -7,11 +7,13 @@ import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
 import org.mapstruct.Named;
 import uy.carga.tse.datatypes.error.CodigoError;
+import uy.carga.tse.datatypes.chofer.ResumenChoferDto;
 import uy.carga.tse.datatypes.guia.CoordenadaDto;
 import uy.carga.tse.datatypes.guia.CrearGuiaDto;
 import uy.carga.tse.datatypes.guia.DetalleGuiaDto;
 import uy.carga.tse.datatypes.guia.ModificarGuiaDto;
 import uy.carga.tse.datatypes.guia.ResumenGuiaDto;
+import uy.carga.tse.entidades.Chofer;
 import uy.carga.tse.entidades.Guia;
 import uy.carga.tse.entidades.enums.Rubro;
 import uy.carga.tse.entidades.enums.TipoCarga;
@@ -57,6 +59,14 @@ public interface GuiaMapper {
     @Mapping(target = "vehiculoId", source = "vehiculo.id")
     @Mapping(target = "choferId", source = "chofer.usuario.id")
     ResumenGuiaDto aResumen(Guia guia);
+
+    // El usuario tiene que venir cargado (ver ChoferRepositorio)
+    @Mapping(target = "id", source = "chofer.usuario.id")
+    @Mapping(target = "ci", source = "chofer.usuario.ci")
+    @Mapping(target = "nombre", source = "chofer.usuario.nombre")
+    @Mapping(target = "apellido", source = "chofer.usuario.apellido")
+    @Mapping(target = "viajesEseDia", source = "viajesEseDia")
+    ResumenChoferDto aResumenChofer(Chofer chofer, int viajesEseDia);
 
     default Point aPunto(CoordenadaDto dto) {
         return Coordenadas.aPunto(dto);
