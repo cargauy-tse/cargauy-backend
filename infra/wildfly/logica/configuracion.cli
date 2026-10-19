@@ -35,4 +35,8 @@ data-source add \
     expression="path('/') and (exists('%{q,code}') or exists('%{q,error}')) -> rewrite('/api/auth/gubuy/callback')")
 /subsystem=undertow/server=default-server/host=default-host/filter-ref=gubuy-callback:add
 
+# En dev la carpeta deployments es ./ear/target (bind mount) y Maven deja .xml
+# ahi (el build de antrun, por ejemplo). Solo se despliega el ear
+/subsystem=deployment-scanner/scanner=default:write-attribute(name=auto-deploy-xml, value=false)
+
 stop-embedded-server

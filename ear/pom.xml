@@ -54,6 +54,9 @@
           si no, el jar/war sueltos que deja ahi se despliegan por segunda vez
           junto al ear y chocan los context-root -->
           <workDirectory>${project.build.directory}/../ear-work</workDirectory>
+          <!-- Por lo mismo, el application.xml generado tampoco va en target/:
+          WildFly despliega los .xml sueltos como un deployment aparte -->
+          <generatedDescriptorLocation>${project.build.directory}/../ear-work/META-INF</generatedDescriptorLocation>
           <outputFileNameMapping>@{artifactId}@@{dashClassifier?}@.@{extension}@</outputFileNameMapping>
           <modules>
             <webModule>
@@ -63,6 +66,31 @@
             </webModule>
           </modules>
         </configuration>
+      </plugin>
+      <!-- Redondea la fecha de modificacion del ear al segundo. El scanner de
+      WildFly redespliega si no coincide con la del marcador .deployed, y en el
+      bind mount de Docker en macOS el marcador pierde los milisegundos: sin esto
+      el ear se redespliega en cada scan (cada ~5s) -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-antrun-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>redondear-fecha-ear</id>
+            <phase>package</phase>
+            <goals>
+              <goal>run</goal>
+            </goals>
+            <configuration>
+              <target>
+                <tstamp>
+                  <format property="fecha.ear" pattern="yyyy-MM-dd HH:mm:ss" />
+                </tstamp>
+                <touch file="${project.build.directory}/${project.build.finalName}.ear" datetime="${fecha.ear}" pattern="yyyy-MM-dd HH:mm:ss" />
+              </target>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
       <!-- ear-work queda fuera de target/ y hay que limpiarlo aparte: el plugin
       del ear solo copia una dependencia si es mas nueva que la que ya esta, y
