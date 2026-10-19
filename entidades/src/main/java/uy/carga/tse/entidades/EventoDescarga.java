@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import uy.carga.tse.entidades.enums.EtapaEvento;
 
 @Entity
 @DiscriminatorValue("DESCARGA")
@@ -18,4 +19,9 @@ public class EventoDescarga extends EventoViaje {
     // Peso descargado, en kg
     @Column(precision = 12, scale = 3)
     private BigDecimal peso;
+
+    @Override
+    public EtapaEvento etapa() {
+        return EtapaEvento.DURANTE;
+    }
 }

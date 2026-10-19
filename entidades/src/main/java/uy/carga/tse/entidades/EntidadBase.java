@@ -1,28 +1,33 @@
 package uy.carga.tse.entidades;
 
 import jakarta.persistence.Column;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.MappedSuperclass;
 import java.time.Instant;
 import java.util.UUID;
+import lombok.AccessLevel;
 import lombok.Getter;
+import lombok.Setter;
 import org.hibernate.Hibernate;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 /**
- * Superclase de todas las entidades: id UUID generado por Hibernate (columna
- * uuid en PostgreSQL), marcas de alta y ultima modificacion, y equals/hashCode
- * compatibles con proxies lazy de Hibernate (igualdad por clase real + id).
+ * Superclase de todas las entidades: id UUID generado por Hibernate salvo que
+ * venga asignado (columna uuid en PostgreSQL, ver {@link UuidAsignable}),
+ * marcas de alta y ultima modificacion, y equals/hashCode compatibles con
+ * proxies lazy de Hibernate (igualdad por clase real + id).
  */
 @MappedSuperclass
 @Getter
 public abstract class EntidadBase {
 
+    // Solo se asigna a mano cuando lo genera el cliente: las subclases que lo
+    // permiten hacen publico el setter (ej. EventoViaje). Si no, lo genera
+    // Hibernate al insertar
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
+    @UuidAsignable
+    @Setter(AccessLevel.PROTECTED)
     private UUID id;
 
     // Momento del alta. Se toma del reloj de la JVM y no de la base:

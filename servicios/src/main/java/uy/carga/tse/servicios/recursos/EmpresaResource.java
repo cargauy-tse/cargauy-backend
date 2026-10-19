@@ -73,12 +73,15 @@ public class EmpresaResource {
         );
     }
 
-    /** Empresas del encargado, para elegir con cual trabajar. */
+    /**
+     * Empresas del encargado (las que gestiona) o del chofer (para las que
+     * trabaja), para elegir con cual trabajar.
+     */
     @GET
     @Path("/mias")
-    @RolesAllowed(Roles.ENCARGADO_EMPRESA)
+    @RolesAllowed({ Roles.ENCARGADO_EMPRESA, Roles.CHOFER })
     public List<ResumenEmpresaDto> listarMias() {
-        return empresaServicio.listarDelEncargado();
+        return empresaServicio.listarMias();
     }
 
     /** El encargado solo ve las suyas (control en EmpresaServicio). */

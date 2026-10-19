@@ -10,13 +10,19 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.UUID;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import uy.carga.tse.entidades.enums.EtapaEvento;
 
 /**
  * Jerarquia en una sola tabla: las columnas de las subclases (autogenerado,
  * peso, descripcion) son nullables.
+ * <p>
+ * El id lo genera la app movil, que registra los eventos sin conexion y los
+ * sincroniza despues: reenviar el mismo evento no lo duplica. Los que crea el
+ * sistema (ej. el fin automatico) lo reciben de Hibernate.
  */
 @Entity
 @Table(name = "eventos_viaje")
@@ -33,4 +39,12 @@ public abstract class EventoViaje extends EntidadBase {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "guia_id", nullable = false)
     private Guia guia;
+
+    /** Momento del viaje en que se registra; de ella dependen las reglas. */
+    public abstract EtapaEvento etapa();
+
+    @Override
+    public void setId(UUID id) {
+        super.setId(id);
+    }
 }

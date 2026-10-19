@@ -1,5 +1,6 @@
 package uy.carga.tse.logica.archivos;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,11 +23,13 @@ public final class Adjuntos {
 
     private record Clave(String tipoEntidad, UUID entidadId, String nombre) {}
 
-    private record Entrada(String nombreArchivo, String url) {}
+    /** Un archivo de una relacion: su nombre y su URL firmada. */
+    public record Entrada(String nombreArchivo, String url) {}
 
-    private final Map<Clave, Entrada> entradas;
+    // Por relacion, los archivos en orden de alta
+    private final Map<Clave, List<Entrada>> entradas;
 
-    private Adjuntos(Map<Clave, Entrada> entradas) {
+    private Adjuntos(Map<Clave, List<Entrada>> entradas) {
         this.entradas = entradas;
     }
 
@@ -45,50 +48,87 @@ public final class Adjuntos {
         Archivo archivo,
         String url
     ) {
-        Map<Clave, Entrada> copia = new HashMap<>(entradas);
+        Map<Clave, List<Entrada>> copia = new HashMap<>(entradas);
         copia.put(
             clave(entidad, nombre),
-            new Entrada(archivo.getNombre(), url)
+            List.of(new Entrada(archivo.getNombre(), url))
         );
         return new Adjuntos(copia);
     }
 
     /**
-     * A partir de los vinculos en orden de alta. Para cada relacion queda el
-     * primero, como en {@link ArchivoServicioLocal#obtener}.
+     * Copia con los archivos ya conocidos (ej. los que se acaban de subir) como
+     * los de la relacion {@code nombre} de la entidad, en ese orden.
      */
+    public Adjuntos conTodos(
+        EntidadBase entidad,
+        String nombre,
+        List<Archivo> archivos,
+        Function<Archivo, String> url
+    ) {
+        Map<Clave, List<Entrada>> copia = new HashMap<>(entradas);
+        copia.put(
+            clave(entidad, nombre),
+            archivos
+                .stream()
+                .map(a -> new Entrada(a.getNombre(), url.apply(a)))
+                .toList()
+        );
+        return new Adjuntos(copia);
+    }
+
+    /** A partir de los vinculos en orden de alta. */
     static Adjuntos de(
         List<ArchivoAdjunto> vinculos,
         Function<Archivo, String> url
     ) {
-        Map<Clave, Entrada> entradas = new HashMap<>();
+        Map<Clave, List<Entrada>> entradas = new HashMap<>();
         for (ArchivoAdjunto a : vinculos) {
-            entradas.computeIfAbsent(
-                new Clave(a.getTipoEntidad(), a.getEntidadId(), a.getNombre()),
-                c ->
+            entradas
+                .computeIfAbsent(
+                    new Clave(
+                        a.getTipoEntidad(),
+                        a.getEntidadId(),
+                        a.getNombre()
+                    ),
+                    c -> new ArrayList<>()
+                )
+                .add(
                     new Entrada(
                         a.getArchivo().getNombre(),
                         url.apply(a.getArchivo())
                     )
-            );
+                );
         }
         return new Adjuntos(entradas);
     }
 
-    /** Nombre del archivo de la relacion; null si no tiene. */
+    /**
+     * Nombre del primer archivo de la relacion, como en
+     * {@link ArchivoServicioLocal#obtener}; null si no tiene.
+     */
     public String nombreArchivo(EntidadBase entidad, String nombre) {
-        Entrada e = buscar(entidad, nombre);
+        Entrada e = primero(entidad, nombre);
         return e == null ? null : e.nombreArchivo();
     }
 
-    /** URL firmada del archivo de la relacion; null si no tiene. */
+    /** URL firmada del primer archivo de la relacion; null si no tiene. */
     public String url(EntidadBase entidad, String nombre) {
-        Entrada e = buscar(entidad, nombre);
+        Entrada e = primero(entidad, nombre);
         return e == null ? null : e.url();
     }
 
-    private Entrada buscar(EntidadBase entidad, String nombre) {
-        return entidad == null ? null : entradas.get(clave(entidad, nombre));
+    /** Todos los archivos de la relacion, en orden de alta. */
+    public List<Entrada> todos(EntidadBase entidad, String nombre) {
+        if (entidad == null) {
+            return List.of();
+        }
+        return entradas.getOrDefault(clave(entidad, nombre), List.of());
+    }
+
+    private Entrada primero(EntidadBase entidad, String nombre) {
+        List<Entrada> lista = todos(entidad, nombre);
+        return lista.isEmpty() ? null : lista.getFirst();
     }
 
     private static Clave clave(EntidadBase entidad, String nombre) {

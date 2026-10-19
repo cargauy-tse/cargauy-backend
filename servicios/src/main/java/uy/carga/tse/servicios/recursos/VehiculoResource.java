@@ -73,13 +73,29 @@ public class VehiculoResource {
         );
     }
 
+    /**
+     * Los encargados y choferes solo ven los vehiculos de sus empresas (se
+     * chequea en la logica).
+     */
     @GET
     @Path("/{id}")
+    @RolesAllowed({
+        Roles.ADMINISTRADOR,
+        Roles.AUTORIDAD,
+        Roles.ENCARGADO_EMPRESA,
+        Roles.CHOFER,
+    })
     public DetalleVehiculoDto obtener(@PathParam("id") UUID id) {
         return vehiculoServicio.obtener(id);
     }
 
+    /** Los encargados solo crean vehiculos en sus empresas. */
     @POST
+    @RolesAllowed({
+        Roles.ADMINISTRADOR,
+        Roles.AUTORIDAD,
+        Roles.ENCARGADO_EMPRESA,
+    })
     public Response crear(@Valid CrearVehiculoDto dto) {
         DetalleVehiculoDto creado = vehiculoServicio.crearVehiculo(dto);
         return Response.created(
@@ -92,8 +108,14 @@ public class VehiculoResource {
             .build();
     }
 
+    /** Los encargados solo modifican los vehiculos de sus empresas. */
     @PUT
     @Path("/{id}")
+    @RolesAllowed({
+        Roles.ADMINISTRADOR,
+        Roles.AUTORIDAD,
+        Roles.ENCARGADO_EMPRESA,
+    })
     public DetalleVehiculoDto modificar(
         @PathParam("id") UUID id,
         @Valid ModificarVehiculoDto dto

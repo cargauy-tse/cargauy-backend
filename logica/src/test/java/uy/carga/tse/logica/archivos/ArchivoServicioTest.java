@@ -293,6 +293,16 @@ class ArchivoServicioTest {
         assertEquals("itv.pdf", adjuntos.nombreArchivo(itv, "archivo"));
         assertNull(adjuntos.nombreArchivo(itv, "otra"));
         assertNull(adjuntos.url(null, "archivo"));
+        // Y todos, en orden de alta
+        assertEquals(
+            List.of(
+                new Adjuntos.Entrada("primero.pdf", servicio.url(primero)),
+                new Adjuntos.Entrada("segundo.pdf", servicio.url(segundo))
+            ),
+            adjuntos.todos(permiso, "archivo")
+        );
+        assertEquals(List.of(), adjuntos.todos(itv, "otra"));
+        assertEquals(List.of(), adjuntos.todos(null, "archivo"));
     }
 
     @Test
