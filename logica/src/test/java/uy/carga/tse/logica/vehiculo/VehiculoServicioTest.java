@@ -428,6 +428,7 @@ class VehiculoServicioTest {
         );
         vehiculo.setInspeccionTecnicaVehicular(itv);
         vehiculo.setPermisoNacionalDeCirculacion(pnc);
+        comoEncargado(true);
 
         servicio.eliminarVehiculo(vehiculo.getId());
 
@@ -436,6 +437,18 @@ class VehiculoServicioTest {
         verify(servicio.servicioArchivos).eliminarTodos(pnc);
         verify(servicio.pncRepositorio).delete(pnc);
         verify(servicio.vehiculoRepositorio).delete(vehiculo);
+    }
+
+    @Test
+    void soloElEncargadoDeLaEmpresaEliminaElVehiculo() {
+        comoEncargado(false);
+
+        RecursoNoEncontradoException e = assertThrows(
+            RecursoNoEncontradoException.class,
+            () -> servicio.eliminarVehiculo(vehiculo.getId())
+        );
+        assertEquals(CodigoError.VEHICULO_NO_ENCONTRADO, e.codigo());
+        verify(servicio.vehiculoRepositorio, never()).delete(any());
     }
 
     private static Archivo archivo(String nombre) {

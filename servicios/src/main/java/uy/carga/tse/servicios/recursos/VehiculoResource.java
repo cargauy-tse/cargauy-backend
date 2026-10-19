@@ -123,8 +123,10 @@ public class VehiculoResource {
         return vehiculoServicio.modificarVehiculo(id, dto);
     }
 
+    /** Solo los encargados de la empresa del vehiculo. */
     @DELETE
     @Path("/{id}")
+    @RolesAllowed(Roles.ENCARGADO_EMPRESA)
     public Response eliminar(@PathParam("id") UUID id) {
         vehiculoServicio.eliminarVehiculo(id);
         return Response.noContent().build();
