@@ -4,12 +4,15 @@ import jakarta.data.Sort;
 import jakarta.data.page.Page;
 import jakarta.data.page.PageRequest;
 import jakarta.ejb.Local;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
+import uy.carga.tse.datatypes.chofer.ResumenChoferDto;
 import uy.carga.tse.datatypes.guia.CrearGuiaDto;
 import uy.carga.tse.datatypes.guia.DetalleGuiaDto;
 import uy.carga.tse.datatypes.guia.ModificarGuiaDto;
 import uy.carga.tse.datatypes.guia.ResumenGuiaDto;
+import uy.carga.tse.datatypes.vehiculo.ResumenVehiculoDto;
 
 @Local
 public interface GuiaServicioLocal {
@@ -43,4 +46,26 @@ public interface GuiaServicioLocal {
         PageRequest pageRequest,
         List<Sort<Object>> sorts
     );
+
+    /**
+     * Vehiculos de la empresa que se pueden asignar a una guia de esa fecha y
+     * peso: con capacidad para la carga e ITV y PNC vigentes en la fecha, con
+     * la cantidad de viajes que ya tienen ese dia. Solo para los encargados de
+     * la empresa.
+     *
+     * @param fecha en formato ISO (yyyy-MM-dd)
+     */
+    List<ResumenVehiculoDto> vehiculosDisponibles(
+        UUID empresaId,
+        String fecha,
+        BigDecimal pesoCarga
+    );
+
+    /**
+     * Choferes activos de la empresa, con la cantidad de viajes que ya tienen
+     * en la fecha. Solo para los encargados de la empresa.
+     *
+     * @param fecha en formato ISO (yyyy-MM-dd)
+     */
+    List<ResumenChoferDto> choferesDisponibles(UUID empresaId, String fecha);
 }
