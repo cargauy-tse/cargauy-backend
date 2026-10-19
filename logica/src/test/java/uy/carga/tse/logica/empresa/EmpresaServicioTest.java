@@ -16,7 +16,10 @@ import static uy.carga.tse.logica.testsupport.Entidades.conId;
 import jakarta.ejb.SessionContext;
 import java.io.ByteArrayInputStream;
 import java.security.Principal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -33,13 +36,17 @@ import uy.carga.tse.entidades.Archivo;
 import uy.carga.tse.entidades.Empresa;
 import uy.carga.tse.entidades.EntidadBase;
 import uy.carga.tse.entidades.Permiso;
+import uy.carga.tse.entidades.enums.Roles;
 import uy.carga.tse.entidades.enums.Rubro;
 import uy.carga.tse.logica.archivos.Adjuntos;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoSubido;
+import uy.carga.tse.logica.comun.excepciones.AccesoDenegadoException;
+import uy.carga.tse.logica.comun.excepciones.ConflictoException;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.usuario.EncargadoEmpresaRepositorio;
+import uy.carga.tse.logica.usuario.UsuarioServicioLocal;
 
 class EmpresaServicioTest {
 
@@ -53,6 +60,9 @@ class EmpresaServicioTest {
         new ByteArrayInputStream(new byte[0])
     );
 
+    private static final String CI = "1.234.567-8";
+    private static final Instant BAJA = Instant.parse("2026-10-01T12:00:00Z");
+
     private static final String URL_ARCHIVO =
         "http://localhost:8080/api/archivos/firmado";
 
@@ -65,6 +75,7 @@ class EmpresaServicioTest {
         servicio.empresaRepositorio = mock(EmpresaRepositorio.class);
         servicio.permisoRepositorio = mock(PermisoRepositorio.class);
         servicio.encargadoRepositorio = mock(EncargadoEmpresaRepositorio.class);
+        servicio.usuarioServicio = mock(UsuarioServicioLocal.class);
         servicio.servicioArchivos = mock(ArchivoServicioLocal.class);
         servicio.contexto = mock(SessionContext.class);
         servicio.accesoEmpresa = mock(AccesoEmpresa.class);
@@ -171,15 +182,65 @@ class EmpresaServicioTest {
     }
 
     @Test
-    void eliminarEmpresaBorraSuPermisoYArchivos() {
-        Permiso permiso = conId(new Permiso());
-        empresa.setPermiso(permiso);
+    void eliminarEmpresaLaDaDeBajaSinBorrarNada() {
+        empresa.setPermiso(conId(new Permiso()));
+        servicio.reloj = Clock.fixed(BAJA, ZoneOffset.UTC);
 
         servicio.eliminarEmpresa(empresa.getId());
 
-        verify(servicio.servicioArchivos).eliminarTodos(permiso);
-        verify(servicio.permisoRepositorio).delete(permiso);
-        verify(servicio.empresaRepositorio).delete(empresa);
+        assertEquals(BAJA, empresa.getFechaBaja());
+        verify(servicio.empresaRepositorio).update(empresa);
+        verify(servicio.empresaRepositorio, never()).delete(any());
+        verifyNoInteractions(
+            servicio.permisoRepositorio,
+            servicio.servicioArchivos
+        );
+    }
+
+    @Test
+    void eliminarUnaEmpresaYaDadaDeBajaConservaLaFechaOriginal() {
+        empresa.setFechaBaja(BAJA);
+
+        servicio.eliminarEmpresa(empresa.getId());
+
+        assertEquals(BAJA, empresa.getFechaBaja());
+        verify(servicio.empresaRepositorio, never()).update(any());
+    }
+
+    @Test
+    void elDetalleInformaLaFechaDeBaja() {
+        empresa.setFechaBaja(BAJA);
+
+        assertEquals(BAJA, servicio.obtener(empresa.getId()).fechaBaja());
+    }
+
+    @Test
+    void noSeModificaUnaEmpresaDadaDeBaja() {
+        empresa.setFechaBaja(BAJA);
+
+        ConflictoException e = assertThrows(ConflictoException.class, () ->
+            servicio.modificarEmpresa(
+                empresa.getId(),
+                modificacion("456", "otro")
+            )
+        );
+
+        assertEquals(CodigoError.EMPRESA_DADA_DE_BAJA, e.codigo());
+        verify(servicio.empresaRepositorio, never()).update(any());
+    }
+
+    @Test
+    void noSeCargaElPermisoDeUnaEmpresaDadaDeBaja() {
+        comoEncargado(true);
+        empresa.setFechaBaja(BAJA);
+
+        ConflictoException e = assertThrows(ConflictoException.class, () ->
+            servicio.reemplazarPermiso(empresa.getId(), DATOS, SUBIDO)
+        );
+
+        assertEquals(CodigoError.EMPRESA_DADA_DE_BAJA, e.codigo());
+        verifyNoInteractions(servicio.servicioArchivos);
+        verify(servicio.permisoRepositorio, never()).insert(any());
     }
 
     @Test
@@ -236,17 +297,233 @@ class EmpresaServicioTest {
     }
 
     @Test
-    void crearEmpresaNoTienePermiso() {
-        when(servicio.empresaRepositorio.insert(any())).thenAnswer(i ->
-            conId(i.getArgument(0))
+    void elEncargadoVeSuEmpresa() {
+        encargadoQueGestiona(true);
+
+        assertEquals(empresa.getId(), servicio.obtener(empresa.getId()).id());
+    }
+
+    @Test
+    void elEncargadoNoVeEmpresasAjenas() {
+        encargadoQueGestiona(false);
+
+        RecursoNoEncontradoException e = assertThrows(
+            RecursoNoEncontradoException.class,
+            () -> servicio.obtener(empresa.getId())
+        );
+        assertEquals(CodigoError.EMPRESA_NO_ENCONTRADA, e.codigo());
+    }
+
+    @Test
+    void funcionariosYAutoridadesVenCualquierEmpresa() {
+        // sin el rol de encargado no se controla a quien pertenece
+        assertEquals(empresa.getId(), servicio.obtener(empresa.getId()).id());
+        verifyNoInteractions(servicio.accesoEmpresa);
+    }
+
+    @Test
+    void elEncargadoModificaSuEmpresaSinCambiarElRubro() {
+        encargadoQueGestiona(true);
+        when(servicio.empresaRepositorio.update(empresa)).thenReturn(empresa);
+
+        DetalleEmpresaDto detalle = servicio.modificarEmpresa(
+            empresa.getId(),
+            modificacion(" 456 ", "otro")
         );
 
-        DetalleEmpresaDto detalle = servicio.crearEmpresa(
-            new CrearEmpresaDto("Nueva", "Nueva SA", "123", "Calle 1", "otro")
+        assertEquals("Nueva", detalle.nombre());
+        assertEquals("456", detalle.numero());
+        verify(servicio.empresaRepositorio).existeNumeroEnOtra(
+            "456",
+            empresa.getId()
         );
+    }
+
+    @Test
+    void elEncargadoNoPuedeCambiarElRubro() {
+        encargadoQueGestiona(true);
+
+        AccesoDenegadoException e = assertThrows(
+            AccesoDenegadoException.class,
+            () ->
+                servicio.modificarEmpresa(
+                    empresa.getId(),
+                    modificacion("456", "forestal")
+                )
+        );
+
+        assertEquals(CodigoError.OPERACION_NO_PERMITIDA, e.codigo());
+        assertEquals(Rubro.OTRO, empresa.getRubro());
+        verify(servicio.empresaRepositorio, never()).update(any());
+    }
+
+    @Test
+    void elEncargadoNoModificaEmpresasAjenas() {
+        encargadoQueGestiona(false);
+
+        RecursoNoEncontradoException e = assertThrows(
+            RecursoNoEncontradoException.class,
+            () ->
+                servicio.modificarEmpresa(
+                    empresa.getId(),
+                    modificacion("456", "otro")
+                )
+        );
+
+        assertEquals(CodigoError.EMPRESA_NO_ENCONTRADA, e.codigo());
+        verify(servicio.empresaRepositorio, never()).update(any());
+    }
+
+    @Test
+    void elFuncionarioPuedeCambiarElRubro() {
+        when(servicio.empresaRepositorio.update(empresa)).thenReturn(empresa);
+
+        DetalleEmpresaDto detalle = servicio.modificarEmpresa(
+            empresa.getId(),
+            modificacion("456", "forestal")
+        );
+
+        assertEquals("FORESTAL", detalle.rubro());
+    }
+
+    @Test
+    void modificarRechazaElNumeroDeOtraEmpresa() {
+        when(
+            servicio.empresaRepositorio.existeNumeroEnOtra(
+                "456",
+                empresa.getId()
+            )
+        ).thenReturn(true);
+
+        ConflictoException e = assertThrows(ConflictoException.class, () ->
+            servicio.modificarEmpresa(
+                empresa.getId(),
+                modificacion("456", "otro")
+            )
+        );
+
+        assertEquals(CodigoError.NUMERO_EMPRESA_EN_USO, e.codigo());
+        verify(servicio.empresaRepositorio, never()).update(any());
+    }
+
+    @Test
+    void crearEmpresaNoTienePermiso() {
+        insertarEmpresas();
+
+        DetalleEmpresaDto detalle = servicio.crearEmpresa(alta("123", CI));
 
         assertNull(detalle.permiso());
         verifyNoInteractions(servicio.permisoRepositorio);
+    }
+
+    @Test
+    void crearEmpresaAsociaAlEncargadoDeLaCedulaNormalizada() {
+        insertarEmpresas();
+        UUID encargadoId = UUID.randomUUID();
+        when(servicio.usuarioServicio.asegurarEncargado("12345678")).thenReturn(
+            encargadoId
+        );
+
+        DetalleEmpresaDto detalle = servicio.crearEmpresa(alta("123", CI));
+
+        assertEquals("Nueva", detalle.nombre());
+        assertEquals("OTRO", detalle.rubro());
+        verify(servicio.encargadoRepositorio).asociar(
+            encargadoId,
+            detalle.id()
+        );
+    }
+
+    @Test
+    void crearEmpresaGuardaElNumeroSinEspacios() {
+        insertarEmpresas();
+
+        DetalleEmpresaDto detalle = servicio.crearEmpresa(alta(" 123 ", CI));
+
+        assertEquals("123", detalle.numero());
+        verify(servicio.empresaRepositorio).existeNumero("123");
+    }
+
+    @Test
+    void crearEmpresaRechazaUnNumeroYaRegistrado() {
+        when(servicio.empresaRepositorio.existeNumero("123")).thenReturn(true);
+
+        ConflictoException e = assertThrows(ConflictoException.class, () ->
+            servicio.crearEmpresa(alta("123", CI))
+        );
+
+        assertEquals(CodigoError.NUMERO_EMPRESA_EN_USO, e.codigo());
+        verifyNoInteractions(servicio.usuarioServicio);
+        verify(servicio.empresaRepositorio, never()).insert(any());
+    }
+
+    @Test
+    void crearEmpresaRechazaUnaCedulaConFormatoInvalido() {
+        ValidacionNegocioException e = assertThrows(
+            ValidacionNegocioException.class,
+            () -> servicio.crearEmpresa(alta("123", "12-34"))
+        );
+
+        assertEquals(CodigoError.CI_INVALIDA, e.codigo());
+        verifyNoInteractions(servicio.usuarioServicio);
+        verify(servicio.empresaRepositorio, never()).insert(any());
+    }
+
+    @Test
+    void siNoSePuedeObtenerElEncargadoNoCreaLaEmpresa() {
+        when(servicio.usuarioServicio.asegurarEncargado("12345678")).thenThrow(
+            new ValidacionNegocioException(
+                CodigoError.PERSONA_NO_ENCONTRADA,
+                "La PDI no tiene registrada la cedula"
+            )
+        );
+
+        ValidacionNegocioException e = assertThrows(
+            ValidacionNegocioException.class,
+            () -> servicio.crearEmpresa(alta("123", CI))
+        );
+
+        assertEquals(CodigoError.PERSONA_NO_ENCONTRADA, e.codigo());
+        verify(servicio.empresaRepositorio, never()).insert(any());
+        verify(servicio.encargadoRepositorio, never()).asociar(any(), any());
+    }
+
+    private static ModificarEmpresaDto modificacion(
+        String numero,
+        String rubro
+    ) {
+        return new ModificarEmpresaDto(
+            "Nueva",
+            "Nueva SA",
+            numero,
+            "Calle 1",
+            rubro
+        );
+    }
+
+    /** El caller tiene el rol de encargado y gestiona (o no) la empresa. */
+    private void encargadoQueGestiona(boolean gestiona) {
+        when(
+            servicio.contexto.isCallerInRole(Roles.ENCARGADO_EMPRESA)
+        ).thenReturn(true);
+        comoEncargado(gestiona);
+    }
+
+    private static CrearEmpresaDto alta(String numero, String ci) {
+        return new CrearEmpresaDto(
+            "Nueva",
+            "Nueva SA",
+            numero,
+            "Calle 1",
+            "otro",
+            ci
+        );
+    }
+
+    private void insertarEmpresas() {
+        when(servicio.empresaRepositorio.insert(any())).thenAnswer(i ->
+            conId(i.getArgument(0))
+        );
     }
 
     /** Permiso de la empresa con un archivo adjunto. */

@@ -193,6 +193,18 @@ class GuiaServicioTest {
     }
 
     @Test
+    void noCreaGuiasEnUnaEmpresaDadaDeBaja() {
+        empresa.setFechaBaja(Instant.parse("2026-10-01T12:00:00Z"));
+
+        rechaza(
+            ConflictoException.class,
+            CodigoError.EMPRESA_DADA_DE_BAJA,
+            () -> servicio.crearGuia(datos(null, null))
+        );
+        verify(servicio.guiaRepositorio, never()).insert(any());
+    }
+
+    @Test
     void noEncuentraLaEmpresaSiNoEsEncargado() {
         when(servicio.accesoEmpresa.esEncargadoDe(empresa.getId())).thenReturn(
             false
@@ -426,6 +438,18 @@ class GuiaServicioTest {
         );
 
         assertEquals(HOY, detalle.fecha());
+    }
+
+    @Test
+    void noModificaGuiasDeUnaEmpresaDadaDeBaja() {
+        empresa.setFechaBaja(Instant.parse("2026-10-01T12:00:00Z"));
+
+        rechaza(
+            ConflictoException.class,
+            CodigoError.EMPRESA_DADA_DE_BAJA,
+            () -> servicio.modificarGuia(guia.getId(), modificacionValida())
+        );
+        verify(servicio.guiaRepositorio, never()).update(any());
     }
 
     @Test
@@ -881,6 +905,31 @@ class GuiaServicioTest {
                 )
             ),
             disponibles
+        );
+    }
+
+    @Test
+    void noOfreceVehiculosNiChoferesDeUnaEmpresaDadaDeBaja() {
+        empresa.setFechaBaja(Instant.parse("2026-10-01T12:00:00Z"));
+
+        rechaza(
+            ConflictoException.class,
+            CodigoError.EMPRESA_DADA_DE_BAJA,
+            () ->
+                servicio.vehiculosDisponibles(
+                    empresa.getId(),
+                    HOY.plusDays(1).toString(),
+                    new BigDecimal("15000")
+                )
+        );
+        rechaza(
+            ConflictoException.class,
+            CodigoError.EMPRESA_DADA_DE_BAJA,
+            () ->
+                servicio.choferesDisponibles(
+                    empresa.getId(),
+                    HOY.plusDays(1).toString()
+                )
         );
     }
 

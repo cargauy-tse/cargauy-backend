@@ -8,6 +8,8 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import jakarta.ejb.EJBException;
@@ -342,6 +344,32 @@ class SesionEmisorJwtTest {
             assertThrows(EJBException.class, () ->
                 emisor.emitirToken(IDENTIDAD, null)
             )
+        );
+    }
+
+    @Test
+    void elUsuarioYaRegistradoGuardaElCorreoDeGubUySiNoTenia() {
+        // creado por un funcionario como encargado de empresa (sin correo)
+        UUID id = alta(Rol.ENCARGADO_EMPRESA);
+
+        emisor.emitirToken(IDENTIDAD, null);
+
+        verify(usuarios).completarEmail(id, "persona@example.uy");
+        verify(usuarios, never()).registrarCiudadano(any());
+    }
+
+    @Test
+    void siElCorreoDeGubUyLoUsaOtroUsuarioNoEntra() {
+        UUID id = alta(Rol.ENCARGADO_EMPRESA);
+        doThrow(
+            new ConflictoException(CodigoError.EMAIL_EN_USO, "email repetido")
+        )
+            .when(usuarios)
+            .completarEmail(id, "persona@example.uy");
+
+        assertEquals(
+            CodigoError.EMAIL_EN_USO,
+            rechazo(IDENTIDAD, null).codigo()
         );
     }
 

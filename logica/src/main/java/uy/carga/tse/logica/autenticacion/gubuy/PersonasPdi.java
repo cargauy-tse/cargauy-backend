@@ -1,6 +1,7 @@
 package uy.carga.tse.logica.autenticacion.gubuy;
 
 import java.time.LocalDate;
+import java.time.Period;
 import java.util.Objects;
 import java.util.Optional;
 import uy.carga.tse.logica.comun.excepciones.ServicioNoDisponibleException;
@@ -20,6 +21,9 @@ import uy.carga.tse.logica.comun.excepciones.ServicioNoDisponibleException;
  * {@code @Alternative @Priority(...)}: reemplaza a {@link PersonasPdiNoConfigurada}.
  */
 public interface PersonasPdi {
+    /** Edad a partir de la cual una persona puede registrarse en carga.uy. */
+    int EDAD_MINIMA = 18;
+
     record DatosPersona(
         String nombre,
         String apellido,
@@ -29,6 +33,13 @@ public interface PersonasPdi {
             Objects.requireNonNull(nombre, "nombre");
             Objects.requireNonNull(apellido, "apellido");
             Objects.requireNonNull(fechaNacimiento, "fechaNacimiento");
+        }
+
+        /** Si a la fecha {@code hoy} cumplio {@link #EDAD_MINIMA} anios. */
+        public boolean esMayorDeEdad(LocalDate hoy) {
+            return (
+                Period.between(fechaNacimiento, hoy).getYears() >= EDAD_MINIMA
+            );
         }
     }
 

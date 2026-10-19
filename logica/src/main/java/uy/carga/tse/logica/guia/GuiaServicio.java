@@ -99,6 +99,7 @@ public class GuiaServicio implements GuiaServicioLocal {
             .conChofer(id)
             .filter(g -> accesoEmpresa.esEncargadoDe(g.getEmpresa().getId()))
             .orElseThrow(() -> guiaNoEncontrada(id));
+        empresaActiva(guia.getEmpresa().getId());
         if (!modificable(guia)) {
             throw new ConflictoException(
                 CodigoError.GUIA_NO_MODIFICABLE,
@@ -276,16 +277,29 @@ public class GuiaServicio implements GuiaServicioLocal {
     }
 
     /**
-     * Empresa del caller. Al que no es encargado de la empresa se le responde
-     * como si no existiera, para no revelar que existe.
+     * Empresa del caller, que tiene que estar activa. Al que no es encargado
+     * de la empresa se le responde como si no existiera, para no revelar que
+     * existe.
      */
     private Empresa empresaDelEncargado(UUID empresaId) {
         if (!accesoEmpresa.esEncargadoDe(empresaId)) {
             throw empresaNoEncontrada(empresaId);
         }
-        return empresaRepositorio
+        return empresaActiva(empresaId);
+    }
+
+    /**
+     * Una empresa dada de baja no registra guias nuevas, no modifica las que
+     * tiene ni ofrece vehiculos o choferes para asignar.
+     *
+     * @throws ConflictoException con EMPRESA_DADA_DE_BAJA
+     */
+    private Empresa empresaActiva(UUID empresaId) {
+        Empresa empresa = empresaRepositorio
             .findById(empresaId)
             .orElseThrow(() -> empresaNoEncontrada(empresaId));
+        AccesoEmpresa.exigirActiva(empresa);
+        return empresa;
     }
 
     private LocalDate hoy() {

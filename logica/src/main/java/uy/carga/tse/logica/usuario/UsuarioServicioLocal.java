@@ -13,11 +13,16 @@ import uy.carga.tse.datatypes.usuario.ModificarUsuarioDto;
 import uy.carga.tse.datatypes.usuario.ResumenUsuarioDto;
 import uy.carga.tse.logica.comun.excepciones.ConflictoException;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
+import uy.carga.tse.logica.comun.excepciones.ServicioNoDisponibleException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 
 @Local
 public interface UsuarioServicioLocal {
-    /** Datos de un ciudadano que entra por primera vez con gub.uy. */
+    /**
+     * Datos de un ciudadano nuevo: el que entra por primera vez con gub.uy o
+     * el que da de alta un funcionario como encargado de empresa (en ese caso
+     * sin correo, que se completa en su primer ingreso).
+     */
     record NuevoUsuario(
         String ci,
         String nombre,
@@ -40,6 +45,30 @@ public interface UsuarioServicioLocal {
      *         el correo ya estan registrados
      */
     UUID registrarCiudadano(NuevoUsuario datos);
+
+    /**
+     * Caso de uso 3.4.8, pasos 5, 5.a y 5.b: el rol de encargado de empresa
+     * del ciudadano con esa cedula. Si el usuario existe y no tiene el rol se
+     * lo agrega sin tocar sus otros roles; si no existe lo registra con los
+     * datos de la PDI, sin correo ni contrasenia, y con ese unico rol.
+     *
+     * @param ci cedula ya normalizada (solo digitos)
+     * @return id del {@code EncargadoEmpresa}
+     * @throws ConflictoException con USUARIO_DADO_DE_BAJA si el usuario existe
+     *         pero esta dado de baja
+     * @throws ValidacionNegocioException con PERSONA_NO_ENCONTRADA si la PDI no
+     *         conoce la cedula, o MENOR_DE_EDAD
+     * @throws ServicioNoDisponibleException con PDI_NO_DISPONIBLE
+     */
+    UUID asegurarEncargado(String ci);
+
+    /**
+     * Guarda el correo del usuario si todavia no tiene uno (el que se creo a
+     * partir de la PDI). Si ya tiene, no hace nada.
+     *
+     * @throws ConflictoException con EMAIL_EN_USO si lo usa otro usuario
+     */
+    void completarEmail(UUID usuarioId, String email);
 
     /**
      * @throws ConflictoException si la cedula o el correo los usa otro usuario

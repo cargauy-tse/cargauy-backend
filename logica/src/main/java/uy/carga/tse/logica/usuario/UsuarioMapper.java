@@ -99,8 +99,9 @@ public abstract class UsuarioMapper {
         return cedula;
     }
 
+    /** null si el usuario todavia no tiene correo (lo creo un funcionario). */
     @Named("email")
-    protected String email(String email) {
-        return email.trim();
+    public String email(String email) {
+        return email == null ? null : email.trim();
     }
 }

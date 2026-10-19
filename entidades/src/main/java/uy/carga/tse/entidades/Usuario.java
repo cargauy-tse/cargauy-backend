@@ -25,7 +25,9 @@ public class Usuario extends EntidadBase {
     @Column(nullable = false)
     private String apellido;
 
-    @Column(nullable = false, unique = true)
+    // null si el usuario lo creo un funcionario a partir de la PDI y todavia
+    // no ingreso con gub.uy: el correo se guarda en su primera autenticacion
+    @Column(unique = true)
     private String email;
 
     @Column

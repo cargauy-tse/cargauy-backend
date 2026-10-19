@@ -20,4 +20,15 @@ import uy.carga.tse.entidades.Empresa;
 public interface EmpresaRepositorio extends CrudRepository<Empresa, UUID> {
     @Query("from Empresa e left join fetch e.permiso")
     Page<Empresa> todas(PageRequest pageRequest, Order<Empresa> orden);
+
+    /** Si ya hay una empresa con ese numero. */
+    @Query("select count(e) > 0 from Empresa e where e.numero = :numero")
+    boolean existeNumero(String numero);
+
+    /** Si otra empresa (distinta de la indicada) ya usa ese numero. */
+    @Query(
+        "select count(e) > 0 from Empresa e" +
+            " where e.numero = :numero and e.id <> :id"
+    )
+    boolean existeNumeroEnOtra(String numero, UUID id);
 }
