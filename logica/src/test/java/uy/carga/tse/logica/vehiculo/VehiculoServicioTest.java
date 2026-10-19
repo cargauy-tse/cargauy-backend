@@ -226,6 +226,14 @@ class VehiculoServicioTest {
     }
 
     @Test
+    void patronBusquedaIgnoraMayusculasTildesYComodines() {
+        assertEquals("%", VehiculoServicio.patronBusqueda(null));
+        assertEquals("%", VehiculoServicio.patronBusqueda("  "));
+        assertEquals("%perez%", VehiculoServicio.patronBusqueda(" PÉrez "));
+        assertEquals("%a\\%b\\_c%", VehiculoServicio.patronBusqueda("a%b_c"));
+    }
+
+    @Test
     void listarPorEmpresaExigeAcceso() {
         doThrow(
             new RecursoNoEncontradoException(
@@ -239,11 +247,13 @@ class VehiculoServicioTest {
         assertThrows(RecursoNoEncontradoException.class, () ->
             servicio.listarPorEmpresa(
                 empresa.getId(),
+                null,
                 PageRequest.ofPage(1),
                 List.of()
             )
         );
         verify(servicio.vehiculoRepositorio, never()).porEmpresa(
+            any(),
             any(),
             any(),
             any()

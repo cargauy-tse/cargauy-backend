@@ -13,6 +13,7 @@ import jakarta.ws.rs.core.MediaType;
 import java.util.UUID;
 import uy.carga.tse.datatypes.paginacion.PaginaDto;
 import uy.carga.tse.datatypes.paginacion.PaginacionParams;
+import uy.carga.tse.datatypes.vehiculo.FiltroVehiculoParams;
 import uy.carga.tse.datatypes.vehiculo.ResumenVehiculoDto;
 import uy.carga.tse.entidades.enums.Roles;
 import uy.carga.tse.logica.vehiculo.VehiculoServicioLocal;
@@ -33,11 +34,13 @@ public class VehiculoEmpresaResource {
     @GET
     public PaginaDto<ResumenVehiculoDto> listar(
         @PathParam("empresaId") UUID empresaId,
-        @BeanParam @Valid PaginacionParams params
+        @BeanParam @Valid PaginacionParams params,
+        @BeanParam FiltroVehiculoParams filtro
     ) {
         return PaginaDto.de(
             vehiculoServicio.listarPorEmpresa(
                 empresaId,
+                filtro.getSearch(),
                 params.toPageRequest(),
                 params.toSorts(VehiculoResource.CAMPOS_ORDENABLES)
             )
