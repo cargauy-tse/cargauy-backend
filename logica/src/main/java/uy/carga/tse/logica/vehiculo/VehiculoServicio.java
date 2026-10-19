@@ -117,6 +117,7 @@ public class VehiculoServicio implements VehiculoServicioLocal {
     @Override
     public void eliminarVehiculo(UUID id) {
         Vehiculo vehiculo = buscar(id);
+        exigirEncargado(vehiculo);
         // Los archivos se vinculan sin FK: hay que borrarlos a mano
         InspeccionTecnicaVehicular itv =
             vehiculo.getInspeccionTecnicaVehicular();
