@@ -8,6 +8,7 @@ import jakarta.persistence.ManyToMany;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -40,6 +41,11 @@ public class Empresa extends EntidadBase {
     @Column(nullable = false)
     private Rubro rubro;
 
+    // Baja logica: null = activa. Se conservan sus datos, vehiculos, guias e
+    // infracciones (pista de auditoria)
+    @Column(name = "fecha_baja")
+    private Instant fechaBaja;
+
     // Inverso: se carga siempre (no puede ser lazy). Las consultas que
     // devuelven empresas lo traen con join para no hacer una consulta extra
     // por empresa
@@ -60,4 +66,8 @@ public class Empresa extends EntidadBase {
 
     @OneToMany(mappedBy = "empresa")
     private List<Infraccion> infracciones = new ArrayList<>();
+
+    public boolean estaDeBaja() {
+        return fechaBaja != null;
+    }
 }

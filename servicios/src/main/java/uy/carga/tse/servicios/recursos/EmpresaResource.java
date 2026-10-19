@@ -35,7 +35,13 @@ import uy.carga.tse.entidades.enums.Roles;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoSubido;
 import uy.carga.tse.logica.empresa.EmpresaServicioLocal;
 
-@RolesAllowed({ Roles.ADMINISTRADOR, Roles.AUTORIDAD })
+/**
+ * Empresas transportistas. Las gestionan los funcionarios (alta, baja,
+ * modificacion); las autoridades solo las consultan y el encargado ve y
+ * actualiza las suyas. El administrador no tiene acceso: gestiona usuarios,
+ * roles y nodos perifericos, no empresas.
+ */
+@RolesAllowed({ Roles.FUNCIONARIO, Roles.AUTORIDAD })
 @Path("/empresas")
 @RequestScoped
 @Produces(MediaType.APPLICATION_JSON)
@@ -75,13 +81,19 @@ public class EmpresaResource {
         return empresaServicio.listarDelEncargado();
     }
 
+    /** El encargado solo ve las suyas (control en EmpresaServicio). */
     @GET
     @Path("/{id}")
+    @RolesAllowed(
+        { Roles.FUNCIONARIO, Roles.AUTORIDAD, Roles.ENCARGADO_EMPRESA }
+    )
     public DetalleEmpresaDto obtener(@PathParam("id") UUID id) {
         return empresaServicio.obtener(id);
     }
 
+    /** Alta de empresa (caso de uso 3.4.8). */
     @POST
+    @RolesAllowed(Roles.FUNCIONARIO)
     public Response crear(@Valid CrearEmpresaDto dto) {
         DetalleEmpresaDto creada = empresaServicio.crearEmpresa(dto);
         return Response.created(
@@ -94,8 +106,13 @@ public class EmpresaResource {
             .build();
     }
 
+    /**
+     * El encargado solo modifica las suyas y sin cambiar el rubro (control en
+     * EmpresaServicio).
+     */
     @PUT
     @Path("/{id}")
+    @RolesAllowed({ Roles.FUNCIONARIO, Roles.ENCARGADO_EMPRESA })
     public DetalleEmpresaDto modificar(
         @PathParam("id") UUID id,
         @Valid ModificarEmpresaDto dto
@@ -103,8 +120,13 @@ public class EmpresaResource {
         return empresaServicio.modificarEmpresa(id, dto);
     }
 
+    /**
+     * Baja logica: la empresa y su historia se conservan, pero ya no puede
+     * modificarse ni registrar vehiculos, guias o permiso.
+     */
     @DELETE
     @Path("/{id}")
+    @RolesAllowed(Roles.FUNCIONARIO)
     public Response eliminar(@PathParam("id") UUID id) {
         empresaServicio.eliminarEmpresa(id);
         return Response.noContent().build();

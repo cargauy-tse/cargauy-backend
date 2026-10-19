@@ -7,6 +7,8 @@ import jakarta.data.page.PageRequest;
 import jakarta.ejb.SessionContext;
 import jakarta.ejb.Stateless;
 import jakarta.inject.Inject;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import uy.carga.tse.datatypes.empresa.CrearEmpresaDto;
@@ -19,14 +21,19 @@ import uy.carga.tse.datatypes.permiso.ReemplazarPermisoDto;
 import uy.carga.tse.entidades.Archivo;
 import uy.carga.tse.entidades.Empresa;
 import uy.carga.tse.entidades.Permiso;
+import uy.carga.tse.entidades.enums.Roles;
 import uy.carga.tse.logica.archivos.Adjuntos;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoSubido;
+import uy.carga.tse.logica.comun.Cedula;
 import uy.carga.tse.logica.comun.Fechas;
 import uy.carga.tse.logica.comun.Persistencia;
+import uy.carga.tse.logica.comun.excepciones.AccesoDenegadoException;
+import uy.carga.tse.logica.comun.excepciones.ConflictoException;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.usuario.EncargadoEmpresaRepositorio;
+import uy.carga.tse.logica.usuario.UsuarioServicioLocal;
 
 @Stateless
 public class EmpresaServicio implements EmpresaServicioLocal {
@@ -43,6 +50,9 @@ public class EmpresaServicio implements EmpresaServicioLocal {
     EncargadoEmpresaRepositorio encargadoRepositorio;
 
     @Inject
+    UsuarioServicioLocal usuarioServicio;
+
+    @Inject
     ArchivoServicioLocal servicioArchivos;
 
     @Inject
@@ -56,42 +66,98 @@ public class EmpresaServicio implements EmpresaServicioLocal {
     @Resource
     SessionContext contexto;
 
+    Clock reloj = Clock.systemUTC();
+
+    /**
+     * Caso de uso 3.4.8. Todo corre en una transaccion: si falla la
+     * resolucion del encargado (PDI, menor de edad, etc.) no queda ni el
+     * usuario ni la empresa.
+     */
     @Override
     public DetalleEmpresaDto crearEmpresa(CrearEmpresaDto dto) {
+        String ci = Cedula.normalizar(dto.ciEncargado());
+        if (!Cedula.tieneFormatoValido(ci)) {
+            throw new ValidacionNegocioException(
+                CodigoError.CI_INVALIDA,
+                "La cedula del encargado tiene que tener entre 6 y 8 digitos"
+            );
+        }
         Empresa empresa = empresaMapper.aEntidad(dto);
+        empresa.setNumero(empresa.getNumero().trim());
+        // La constraint unique sigue siendo la garantia ante altas concurrentes
+        if (empresaRepositorio.existeNumero(empresa.getNumero())) {
+            throw numeroEnUso(empresa.getNumero());
+        }
+
+        UUID encargadoId = usuarioServicio.asegurarEncargado(ci);
+        Empresa creada = empresaRepositorio.insert(empresa);
+        encargadoRepositorio.asociar(encargadoId, creada.getId());
+
         // Recien creada no puede tener permiso
-        return empresaMapper.aDetalle(
-            empresaRepositorio.insert(empresa),
-            Adjuntos.vacio()
-        );
+        return empresaMapper.aDetalle(creada, Adjuntos.vacio());
     }
 
+    /**
+     * Los funcionarios modifican cualquier empresa; el encargado solo las
+     * suyas y sin cambiar el rubro (la letra le permite actualizar nombre,
+     * razon social, numero y direccion). Una empresa dada de baja no se
+     * modifica.
+     */
     @Override
     public DetalleEmpresaDto modificarEmpresa(
         UUID id,
         ModificarEmpresaDto dto
     ) {
         Empresa empresa = buscar(id);
+        boolean encargado = esEncargado();
+        if (encargado) {
+            exigirEncargado(empresa);
+        }
+        AccesoEmpresa.exigirActiva(empresa);
+        if (
+            encargado &&
+            EmpresaMapper.parsearRubro(dto.rubro()) != empresa.getRubro()
+        ) {
+            throw new AccesoDenegadoException(
+                CodigoError.OPERACION_NO_PERMITIDA,
+                "El encargado no puede cambiar el rubro de la empresa"
+            );
+        }
+        String numero = dto.numero().trim();
+        if (empresaRepositorio.existeNumeroEnOtra(numero, id)) {
+            throw numeroEnUso(numero);
+        }
         empresaMapper.actualizar(dto, empresa);
+        empresa.setNumero(numero);
         return detalle(empresaRepositorio.update(empresa));
     }
 
+    /**
+     * Baja logica: se conservan la empresa, su permiso, vehiculos, guias e
+     * infracciones (la pista de auditoria no puede perderse). Es idempotente:
+     * si ya estaba de baja conserva la fecha original.
+     */
     @Override
     public void eliminarEmpresa(UUID id) {
         Empresa empresa = buscar(id);
-        // Los archivos se vinculan sin FK: hay que borrarlos a mano
-        Permiso permiso = empresa.getPermiso();
-        if (permiso != null) {
-            servicioArchivos.eliminarTodos(permiso);
-            permisoRepositorio.delete(permiso);
+        if (!empresa.estaDeBaja()) {
+            empresa.setFechaBaja(Instant.now(reloj));
+            empresaRepositorio.update(empresa);
         }
-        empresaRepositorio.delete(empresa);
     }
 
+    /**
+     * Funcionarios y autoridades ven cualquier empresa; el encargado solo las
+     * suyas (a las demas se responde como si no existieran).
+     */
     @Override
     public DetalleEmpresaDto obtener(UUID id)
         throws RecursoNoEncontradoException {
-        return detalle(buscar(id));
+        Empresa empresa = buscar(id);
+        if (esEncargado()) {
+            exigirEncargado(empresa);
+        }
+        return detalle(empresa);
     }
 
     /** Listado paginado. La pagina empieza en 1. */
@@ -125,6 +191,7 @@ public class EmpresaServicio implements EmpresaServicioLocal {
     ) {
         Empresa empresa = buscar(empresaId);
         exigirEncargado(empresa);
+        AccesoEmpresa.exigirActiva(empresa);
 
         Permiso permiso = empresa.getPermiso();
         if (permiso == null) {
@@ -187,6 +254,17 @@ public class EmpresaServicio implements EmpresaServicioLocal {
         if (!accesoEmpresa.esEncargadoDe(empresa.getId())) {
             throw noEncontrada(empresa.getId());
         }
+    }
+
+    private boolean esEncargado() {
+        return contexto.isCallerInRole(Roles.ENCARGADO_EMPRESA);
+    }
+
+    private static ConflictoException numeroEnUso(String numero) {
+        return new ConflictoException(
+            CodigoError.NUMERO_EMPRESA_EN_USO,
+            "Ya existe una empresa con el numero " + numero
+        );
     }
 
     private static RecursoNoEncontradoException noEncontrada(UUID id) {

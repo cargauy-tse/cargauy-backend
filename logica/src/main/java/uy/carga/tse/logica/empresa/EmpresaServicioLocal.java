@@ -13,14 +13,29 @@ import uy.carga.tse.datatypes.empresa.ResumenEmpresaDto;
 import uy.carga.tse.datatypes.permiso.DetallePermisoDto;
 import uy.carga.tse.datatypes.permiso.ReemplazarPermisoDto;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoSubido;
+import uy.carga.tse.logica.comun.excepciones.ConflictoException;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
+import uy.carga.tse.logica.comun.excepciones.ServicioNoDisponibleException;
+import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 
 @Local
 public interface EmpresaServicioLocal {
+    /**
+     * Caso de uso 3.4.8: registra la empresa y le asocia como encargado al
+     * ciudadano de la cedula indicada (ver
+     * {@code UsuarioServicioLocal.asegurarEncargado}).
+     *
+     * @throws ValidacionNegocioException con CI_INVALIDA, RUBRO_INVALIDO,
+     *         PERSONA_NO_ENCONTRADA o MENOR_DE_EDAD
+     * @throws ConflictoException con NUMERO_EMPRESA_EN_USO o
+     *         USUARIO_DADO_DE_BAJA
+     * @throws ServicioNoDisponibleException con PDI_NO_DISPONIBLE
+     */
     DetalleEmpresaDto crearEmpresa(CrearEmpresaDto dto);
 
     DetalleEmpresaDto modificarEmpresa(UUID id, ModificarEmpresaDto dto);
 
+    /** Baja logica de la empresa. Es idempotente. */
     void eliminarEmpresa(UUID id);
 
     DetalleEmpresaDto obtener(UUID id) throws RecursoNoEncontradoException;

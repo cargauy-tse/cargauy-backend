@@ -6,7 +6,9 @@ import jakarta.ejb.Stateless;
 import jakarta.inject.Inject;
 import java.util.UUID;
 import uy.carga.tse.datatypes.error.CodigoError;
+import uy.carga.tse.entidades.Empresa;
 import uy.carga.tse.entidades.enums.Roles;
+import uy.carga.tse.logica.comun.excepciones.ConflictoException;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.usuario.EncargadoEmpresaRepositorio;
 
@@ -41,6 +43,22 @@ public class AccesoEmpresa {
                 empresaId
             )
         );
+    }
+
+    /**
+     * Una empresa dada de baja se puede consultar (incluidas sus infracciones
+     * y descargos) pero no genera actividad nueva: no se modifica, no carga
+     * permiso, ni da de alta vehiculos o guias.
+     *
+     * @throws ConflictoException con EMPRESA_DADA_DE_BAJA
+     */
+    public static void exigirActiva(Empresa empresa) {
+        if (empresa.estaDeBaja()) {
+            throw new ConflictoException(
+                CodigoError.EMPRESA_DADA_DE_BAJA,
+                "La empresa esta dada de baja: " + empresa.getId()
+            );
+        }
     }
 
     /**

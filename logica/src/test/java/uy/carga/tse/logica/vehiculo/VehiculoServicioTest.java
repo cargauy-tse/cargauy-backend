@@ -15,12 +15,15 @@ import static uy.carga.tse.logica.testsupport.Entidades.conId;
 
 import jakarta.data.page.PageRequest;
 import java.io.ByteArrayInputStream;
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import uy.carga.tse.datatypes.error.CodigoError;
+import uy.carga.tse.datatypes.vehiculo.CrearVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.DetalleItvDto;
 import uy.carga.tse.datatypes.vehiculo.DetallePncDto;
 import uy.carga.tse.datatypes.vehiculo.DetalleVehiculoDto;
@@ -35,6 +38,7 @@ import uy.carga.tse.entidades.Vehiculo;
 import uy.carga.tse.logica.archivos.Adjuntos;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoSubido;
+import uy.carga.tse.logica.comun.excepciones.ConflictoException;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.empresa.AccesoEmpresa;
@@ -93,6 +97,29 @@ class VehiculoServicioTest {
         when(servicio.pncRepositorio.update(any())).thenAnswer(i ->
             i.getArgument(0)
         );
+    }
+
+    @Test
+    void noDaDeAltaVehiculosEnUnaEmpresaDadaDeBaja() {
+        empresa.setFechaBaja(Instant.parse("2026-10-01T12:00:00Z"));
+        when(servicio.empresaRepositorio.findById(empresa.getId())).thenReturn(
+            Optional.of(empresa)
+        );
+        CrearVehiculoDto dto = new CrearVehiculoDto(
+            "abc1234",
+            "Volvo",
+            "FH",
+            new BigDecimal("10000"),
+            new BigDecimal("20000"),
+            empresa.getId()
+        );
+
+        ConflictoException e = assertThrows(ConflictoException.class, () ->
+            servicio.crearVehiculo(dto)
+        );
+
+        assertEquals(CodigoError.EMPRESA_DADA_DE_BAJA, e.codigo());
+        verify(servicio.vehiculoRepositorio, never()).insert(any());
     }
 
     @Test
