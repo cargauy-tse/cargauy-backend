@@ -45,6 +45,7 @@ import uy.carga.tse.logica.comun.excepciones.AccesoDenegadoException;
 import uy.carga.tse.logica.comun.excepciones.ConflictoException;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
+import uy.carga.tse.logica.usuario.ChoferRepositorio;
 import uy.carga.tse.logica.usuario.EncargadoEmpresaRepositorio;
 import uy.carga.tse.logica.usuario.UsuarioServicioLocal;
 
@@ -75,6 +76,7 @@ class EmpresaServicioTest {
         servicio.empresaRepositorio = mock(EmpresaRepositorio.class);
         servicio.permisoRepositorio = mock(PermisoRepositorio.class);
         servicio.encargadoRepositorio = mock(EncargadoEmpresaRepositorio.class);
+        servicio.choferRepositorio = mock(ChoferRepositorio.class);
         servicio.usuarioServicio = mock(UsuarioServicioLocal.class);
         servicio.servicioArchivos = mock(ArchivoServicioLocal.class);
         servicio.contexto = mock(SessionContext.class);
@@ -168,17 +170,32 @@ class EmpresaServicioTest {
     }
 
     @Test
-    void listarDelEncargadoDevuelveSusEmpresas() {
+    void listarMiasDevuelveLasEmpresasDelEncargado() {
         empresa.setNombre("Transportes SA");
         when(servicio.encargadoRepositorio.empresasDe(USUARIO_ID)).thenReturn(
             List.of(empresa)
         );
 
-        List<ResumenEmpresaDto> empresas = servicio.listarDelEncargado();
+        List<ResumenEmpresaDto> empresas = servicio.listarMias();
 
         assertEquals(1, empresas.size());
         assertEquals(empresa.getId(), empresas.get(0).id());
         assertEquals("Transportes SA", empresas.get(0).nombre());
+        verifyNoInteractions(servicio.choferRepositorio);
+    }
+
+    @Test
+    void listarMiasDevuelveLasEmpresasParaLasQueTrabajaElChofer() {
+        when(servicio.contexto.isCallerInRole(Roles.CHOFER)).thenReturn(true);
+        when(servicio.choferRepositorio.empresasDe(USUARIO_ID)).thenReturn(
+            List.of(empresa)
+        );
+
+        List<ResumenEmpresaDto> empresas = servicio.listarMias();
+
+        assertEquals(1, empresas.size());
+        assertEquals(empresa.getId(), empresas.get(0).id());
+        verifyNoInteractions(servicio.encargadoRepositorio);
     }
 
     @Test

@@ -48,6 +48,20 @@ public interface GuiaServicioLocal {
     );
 
     /**
+     * Guias asignadas al chofer que llama, de cualquier empresa, con el
+     * detalle completo. Si empresaId no es null, solo las de esa empresa (sin
+     * chequear que trabaje para ella: solo se devuelven guias suyas). Si
+     * vigentes es true, solo las que no estan finalizadas ni no realizadas; si
+     * es false, solo esas; si es null, todas.
+     */
+    Page<DetalleGuiaDto> listarMias(
+        UUID empresaId,
+        Boolean vigentes,
+        PageRequest pageRequest,
+        List<Sort<Object>> sorts
+    );
+
+    /**
      * Vehiculos de la empresa que se pueden asignar a una guia de esa fecha y
      * peso: con capacidad para la carga e ITV y PNC vigentes en la fecha, con
      * la cantidad de viajes que ya tienen ese dia. Solo para los encargados de

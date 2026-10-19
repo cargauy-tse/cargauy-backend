@@ -6,6 +6,7 @@ import jakarta.persistence.Entity;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import uy.carga.tse.entidades.enums.EtapaEvento;
 
 @Entity
 @DiscriminatorValue("INCIDENTE")
@@ -19,4 +20,9 @@ public class EventoIncidente extends EventoViaje {
 
     @Column(columnDefinition = "text")
     private String descripcion;
+
+    @Override
+    public EtapaEvento etapa() {
+        return EtapaEvento.DURANTE;
+    }
 }

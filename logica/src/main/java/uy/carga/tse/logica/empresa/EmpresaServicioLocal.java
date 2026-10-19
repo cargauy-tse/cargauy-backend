@@ -46,8 +46,11 @@ public interface EmpresaServicioLocal {
         List<Sort<Object>> sorts
     );
 
-    /** Empresas que gestiona el encargado que llama, por nombre. */
-    List<ResumenEmpresaDto> listarDelEncargado();
+    /**
+     * Empresas del que llama, por nombre: las que gestiona si es encargado,
+     * las que trabaja si es chofer.
+     */
+    List<ResumenEmpresaDto> listarMias();
 
     /**
      * Crea o reemplaza el permiso de la empresa. Solo para sus encargados. El

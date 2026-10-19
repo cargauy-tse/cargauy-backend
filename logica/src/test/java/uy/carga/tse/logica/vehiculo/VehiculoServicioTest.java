@@ -14,12 +14,15 @@ import static org.mockito.Mockito.when;
 import static uy.carga.tse.logica.testsupport.Entidades.conId;
 
 import jakarta.data.page.PageRequest;
+import jakarta.ejb.SessionContext;
 import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
+import java.security.Principal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import uy.carga.tse.datatypes.error.CodigoError;
@@ -27,14 +30,17 @@ import uy.carga.tse.datatypes.vehiculo.CrearVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.DetalleItvDto;
 import uy.carga.tse.datatypes.vehiculo.DetallePncDto;
 import uy.carga.tse.datatypes.vehiculo.DetalleVehiculoDto;
+import uy.carga.tse.datatypes.vehiculo.ModificarVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.ReemplazarItvDto;
 import uy.carga.tse.datatypes.vehiculo.ReemplazarPncDto;
 import uy.carga.tse.entidades.Archivo;
+import uy.carga.tse.entidades.Chofer;
 import uy.carga.tse.entidades.Empresa;
 import uy.carga.tse.entidades.EntidadBase;
 import uy.carga.tse.entidades.InspeccionTecnicaVehicular;
 import uy.carga.tse.entidades.PermisoNacionalDeCirculacion;
 import uy.carga.tse.entidades.Vehiculo;
+import uy.carga.tse.entidades.enums.Roles;
 import uy.carga.tse.logica.archivos.Adjuntos;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoSubido;
@@ -43,6 +49,7 @@ import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.empresa.AccesoEmpresa;
 import uy.carga.tse.logica.empresa.EmpresaRepositorio;
+import uy.carga.tse.logica.usuario.ChoferRepositorio;
 
 class VehiculoServicioTest {
 
@@ -57,6 +64,8 @@ class VehiculoServicioTest {
         "documento.pdf",
         new ByteArrayInputStream(new byte[0])
     );
+
+    private static final UUID USUARIO_ID = UUID.randomUUID();
 
     private static final String URL_ARCHIVO =
         "http://localhost:8080/api/archivos/firmado";
@@ -74,7 +83,14 @@ class VehiculoServicioTest {
         servicio.pncRepositorio = mock(PncRepositorio.class);
         servicio.servicioArchivos = mock(ArchivoServicioLocal.class);
         servicio.accesoEmpresa = mock(AccesoEmpresa.class);
+        servicio.choferRepositorio = mock(ChoferRepositorio.class);
+        servicio.contexto = mock(SessionContext.class);
         servicio.vehiculoMapper = new VehiculoMapperImpl();
+
+        Principal caller = () -> USUARIO_ID.toString();
+        when(servicio.contexto.getCallerPrincipal()).thenReturn(caller);
+        // Por defecto el caller ve y gestiona cualquier vehiculo
+        comoRol(Roles.ADMINISTRADOR);
 
         when(
             servicio.vehiculoRepositorio.findById(vehiculo.getId())
@@ -85,6 +101,15 @@ class VehiculoServicioTest {
                 any(EntidadBase[].class)
             )
         ).thenReturn(Adjuntos.vacio());
+        when(servicio.empresaRepositorio.findById(empresa.getId())).thenReturn(
+            Optional.of(empresa)
+        );
+        when(servicio.vehiculoRepositorio.insert(any())).thenAnswer(i ->
+            conId(i.getArgument(0))
+        );
+        when(servicio.vehiculoRepositorio.update(any())).thenAnswer(i ->
+            i.getArgument(0)
+        );
         when(servicio.itvRepositorio.insert(any())).thenAnswer(i ->
             conId(i.getArgument(0))
         );
@@ -295,6 +320,95 @@ class VehiculoServicioTest {
     }
 
     @Test
+    void elEncargadoCreaVehiculosEnSuEmpresa() {
+        comoEncargado(true);
+
+        DetalleVehiculoDto detalle = servicio.crearVehiculo(creacion());
+
+        assertEquals("ABC1234", detalle.matricula());
+        verify(servicio.vehiculoRepositorio).insert(any());
+    }
+
+    @Test
+    void respondeEmpresaNoEncontradaAlEncargadoQueCreaEnOtraEmpresa() {
+        comoEncargado(false);
+
+        RecursoNoEncontradoException e = assertThrows(
+            RecursoNoEncontradoException.class,
+            () -> servicio.crearVehiculo(creacion())
+        );
+        assertEquals(CodigoError.EMPRESA_NO_ENCONTRADA, e.codigo());
+        verify(servicio.vehiculoRepositorio, never()).insert(any());
+    }
+
+    @Test
+    void elEncargadoModificaLosVehiculosDeSuEmpresa() {
+        comoEncargado(true);
+
+        DetalleVehiculoDto detalle = servicio.modificarVehiculo(
+            vehiculo.getId(),
+            modificacion()
+        );
+
+        assertEquals("XYZ9876", detalle.matricula());
+        verify(servicio.vehiculoRepositorio).update(vehiculo);
+    }
+
+    @Test
+    void respondeNoEncontradoAlEncargadoQueModificaUnVehiculoAjeno() {
+        comoEncargado(false);
+
+        RecursoNoEncontradoException e = assertThrows(
+            RecursoNoEncontradoException.class,
+            () -> servicio.modificarVehiculo(vehiculo.getId(), modificacion())
+        );
+        assertEquals(CodigoError.VEHICULO_NO_ENCONTRADO, e.codigo());
+        verify(servicio.vehiculoRepositorio, never()).update(any());
+    }
+
+    @Test
+    void elEncargadoVeLosVehiculosDeSuEmpresa() {
+        comoEncargado(true);
+
+        assertEquals(vehiculo.getId(), servicio.obtener(vehiculo.getId()).id());
+    }
+
+    @Test
+    void respondeNoEncontradoAlEncargadoDeOtraEmpresaQueObtiene() {
+        comoEncargado(false);
+
+        RecursoNoEncontradoException e = assertThrows(
+            RecursoNoEncontradoException.class,
+            () -> servicio.obtener(vehiculo.getId())
+        );
+        assertEquals(CodigoError.VEHICULO_NO_ENCONTRADO, e.codigo());
+    }
+
+    @Test
+    void elChoferVeLosVehiculosDeLasEmpresasParaLasQueTrabaja() {
+        comoRol(Roles.CHOFER);
+        when(
+            servicio.choferRepositorio.deEmpresa(USUARIO_ID, empresa.getId())
+        ).thenReturn(Optional.of(new Chofer()));
+
+        assertEquals(vehiculo.getId(), servicio.obtener(vehiculo.getId()).id());
+    }
+
+    @Test
+    void respondeNoEncontradoAlChoferDeOtraEmpresa() {
+        comoRol(Roles.CHOFER);
+        when(
+            servicio.choferRepositorio.deEmpresa(USUARIO_ID, empresa.getId())
+        ).thenReturn(Optional.empty());
+
+        RecursoNoEncontradoException e = assertThrows(
+            RecursoNoEncontradoException.class,
+            () -> servicio.obtener(vehiculo.getId())
+        );
+        assertEquals(CodigoError.VEHICULO_NO_ENCONTRADO, e.codigo());
+    }
+
+    @Test
     void eliminarVehiculoBorraItvPncYArchivos() {
         InspeccionTecnicaVehicular itv = conId(
             new InspeccionTecnicaVehicular()
@@ -320,7 +434,36 @@ class VehiculoServicioTest {
         return archivo;
     }
 
+    private CrearVehiculoDto creacion() {
+        return new CrearVehiculoDto(
+            " abc1234 ",
+            "Volvo",
+            "FH",
+            BigDecimal.TEN,
+            BigDecimal.ONE,
+            empresa.getId()
+        );
+    }
+
+    private static ModificarVehiculoDto modificacion() {
+        return new ModificarVehiculoDto(
+            "xyz9876",
+            "Scania",
+            "R450",
+            BigDecimal.TEN,
+            BigDecimal.ONE
+        );
+    }
+
+    /** El caller pasa a tener solo ese rol. */
+    private void comoRol(String rol) {
+        when(servicio.contexto.isCallerInRole(anyString())).thenAnswer(i ->
+            rol.equals(i.getArgument(0))
+        );
+    }
+
     private void comoEncargado(boolean gestiona) {
+        comoRol(Roles.ENCARGADO_EMPRESA);
         when(servicio.accesoEmpresa.esEncargadoDe(empresa.getId())).thenReturn(
             gestiona
         );

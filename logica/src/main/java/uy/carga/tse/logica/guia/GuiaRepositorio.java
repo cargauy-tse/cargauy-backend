@@ -7,11 +7,13 @@ import jakarta.data.repository.CrudRepository;
 import jakarta.data.repository.Query;
 import jakarta.data.repository.Repository;
 import jakarta.transaction.Transactional;
+import java.util.Collection;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import uy.carga.tse.entidades.Guia;
+import uy.carga.tse.entidades.enums.EstadoGuia;
 
 /**
  * El detalle y el resumen leen el usuario del chofer (choferId es el id del
@@ -34,14 +36,21 @@ public interface GuiaRepositorio extends CrudRepository<Guia, UUID> {
         Order<Guia> orden
     );
 
-    /** Guias de la empresa asignadas al chofer con ese id de usuario. */
+    /**
+     * Guias asignadas al chofer con ese id de usuario, en alguno de esos
+     * estados. Si empresaId no es null, solo las de esa empresa. Sin alias en
+     * el join fetch: Hibernate corre con JPQL estricto y lo rechaza.
+     */
     @Query(
-        "from Guia g join fetch g.chofer c" +
-            " where g.empresa.id = :empresaId and c.usuario.id = :usuarioId"
+        "from Guia g join fetch g.chofer" +
+            " where g.chofer.usuario.id = :usuarioId" +
+            " and (:empresaId is null or g.empresa.id = :empresaId)" +
+            " and g.estado in :estados"
     )
-    Page<Guia> porEmpresaYChofer(
-        UUID empresaId,
+    Page<Guia> deChofer(
         UUID usuarioId,
+        UUID empresaId,
+        Collection<EstadoGuia> estados,
         PageRequest pageRequest,
         Order<Guia> orden
     );

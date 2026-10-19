@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -21,6 +22,7 @@ import java.math.BigDecimal;
 import java.security.Principal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -729,9 +731,10 @@ class GuiaServicioTest {
             servicio.choferRepositorio.deEmpresa(USUARIO_ID, empresa.getId())
         ).thenReturn(Optional.of(chofer));
         when(
-            servicio.guiaRepositorio.porEmpresaYChofer(
-                eq(empresa.getId()),
+            servicio.guiaRepositorio.deChofer(
                 eq(USUARIO_ID),
+                eq(empresa.getId()),
+                eq(EnumSet.allOf(EstadoGuia.class)),
                 any(),
                 any()
             )
@@ -771,6 +774,108 @@ class GuiaServicioTest {
                 )
         );
         assertEquals(CodigoError.EMPRESA_NO_ENCONTRADA, e.codigo());
+    }
+
+    @Test
+    void elChoferListaTodasSusGuiasConElDetalle() {
+        comoRol(Roles.CHOFER);
+        when(
+            servicio.guiaRepositorio.deChofer(
+                eq(USUARIO_ID),
+                isNull(),
+                eq(EnumSet.allOf(EstadoGuia.class)),
+                any(),
+                any()
+            )
+        ).thenReturn(pagina());
+
+        Page<DetalleGuiaDto> resultado = servicio.listarMias(
+            null,
+            null,
+            PageRequest.ofPage(1),
+            List.of()
+        );
+
+        assertEquals(1, resultado.totalElements());
+        DetalleGuiaDto detalle = resultado.content().get(0);
+        assertEquals(guia.getId(), detalle.id());
+        assertEquals(MONTEVIDEO, detalle.ubicacionOrigen());
+    }
+
+    @Test
+    void elChoferFiltraSusGuiasPorEmpresa() {
+        comoRol(Roles.CHOFER);
+        when(
+            servicio.guiaRepositorio.deChofer(
+                eq(USUARIO_ID),
+                eq(empresa.getId()),
+                any(),
+                any(),
+                any()
+            )
+        ).thenReturn(pagina());
+
+        Page<DetalleGuiaDto> resultado = servicio.listarMias(
+            empresa.getId(),
+            null,
+            PageRequest.ofPage(1),
+            List.of()
+        );
+
+        assertEquals(1, resultado.content().size());
+        verify(servicio.choferRepositorio, never()).deEmpresa(any(), any());
+    }
+
+    @Test
+    void lasVigentesExcluyenFinalizadasYNoRealizadas() {
+        comoRol(Roles.CHOFER);
+        when(
+            servicio.guiaRepositorio.deChofer(
+                eq(USUARIO_ID),
+                isNull(),
+                eq(
+                    EnumSet.of(
+                        EstadoGuia.INCOMPLETA,
+                        EstadoGuia.PENDIENTE,
+                        EstadoGuia.EN_CURSO
+                    )
+                ),
+                any(),
+                any()
+            )
+        ).thenReturn(pagina());
+
+        Page<DetalleGuiaDto> resultado = servicio.listarMias(
+            null,
+            true,
+            PageRequest.ofPage(1),
+            List.of()
+        );
+
+        assertEquals(1, resultado.content().size());
+    }
+
+    @Test
+    void lasNoVigentesSonFinalizadasYNoRealizadas() {
+        comoRol(Roles.CHOFER);
+        when(
+            servicio.guiaRepositorio.deChofer(
+                eq(USUARIO_ID),
+                isNull(),
+                eq(EnumSet.of(EstadoGuia.FINALIZADA, EstadoGuia.NO_REALIZADA)),
+                any(),
+                any()
+            )
+        ).thenReturn(pagina());
+
+        Page<DetalleGuiaDto> resultado = servicio.listarMias(
+            null,
+            false,
+            PageRequest.ofPage(1),
+            List.of()
+        );
+
+        assertEquals(1, resultado.content().size());
     }
 
     @Test

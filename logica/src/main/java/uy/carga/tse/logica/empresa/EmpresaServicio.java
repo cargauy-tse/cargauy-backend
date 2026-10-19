@@ -32,6 +32,7 @@ import uy.carga.tse.logica.comun.excepciones.AccesoDenegadoException;
 import uy.carga.tse.logica.comun.excepciones.ConflictoException;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
+import uy.carga.tse.logica.usuario.ChoferRepositorio;
 import uy.carga.tse.logica.usuario.EncargadoEmpresaRepositorio;
 import uy.carga.tse.logica.usuario.UsuarioServicioLocal;
 
@@ -48,6 +49,9 @@ public class EmpresaServicio implements EmpresaServicioLocal {
 
     @Inject
     EncargadoEmpresaRepositorio encargadoRepositorio;
+
+    @Inject
+    ChoferRepositorio choferRepositorio;
 
     @Inject
     UsuarioServicioLocal usuarioServicio;
@@ -173,11 +177,14 @@ public class EmpresaServicio implements EmpresaServicioLocal {
     }
 
     @Override
-    public List<ResumenEmpresaDto> listarDelEncargado() {
-        return encargadoRepositorio
-            .empresasDe(
-                UUID.fromString(contexto.getCallerPrincipal().getName())
-            )
+    public List<ResumenEmpresaDto> listarMias() {
+        UUID usuarioId = UUID.fromString(
+            contexto.getCallerPrincipal().getName()
+        );
+        List<Empresa> empresas = contexto.isCallerInRole(Roles.CHOFER)
+            ? choferRepositorio.empresasDe(usuarioId)
+            : encargadoRepositorio.empresasDe(usuarioId);
+        return empresas
             .stream()
             .map(empresaMapper::aResumen)
             .toList();

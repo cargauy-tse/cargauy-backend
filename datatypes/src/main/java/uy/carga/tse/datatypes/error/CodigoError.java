@@ -91,4 +91,14 @@ public enum CodigoError {
     // Login movil con gub.uy
     GUBUY_TICKET_INVALIDO,
     CHALLENGE_INVALIDO,
+    // Eventos de viaje
+    GUIA_INCOMPLETA,
+    VIAJE_YA_INICIADO,
+    VIAJE_NO_INICIADO,
+    VIAJE_FINALIZADO,
+    FECHA_EVENTO_FUTURA,
+    ID_EVENTO_EN_USO,
+    ARCHIVOS_NO_PERMITIDOS,
+    DEMASIADOS_ARCHIVOS,
+    ARCHIVO_NO_IMAGEN,
 }

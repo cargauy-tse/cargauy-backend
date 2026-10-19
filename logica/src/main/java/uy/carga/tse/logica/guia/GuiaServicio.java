@@ -12,7 +12,9 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
@@ -49,6 +51,12 @@ public class GuiaServicio implements GuiaServicioLocal {
 
     // La fecha de la guia es local a Uruguay, no UTC
     static final ZoneId ZONA = ZoneId.of("America/Montevideo");
+
+    // Guias cuyo viaje ya termino o no se hizo; el resto son las vigentes
+    static final EnumSet<EstadoGuia> NO_VIGENTES = EnumSet.of(
+        EstadoGuia.FINALIZADA,
+        EstadoGuia.NO_REALIZADA
+    );
 
     @Inject
     GuiaRepositorio guiaRepositorio;
@@ -146,9 +154,10 @@ public class GuiaServicio implements GuiaServicioLocal {
             contexto.isCallerInRole(Roles.CHOFER) &&
             choferRepositorio.deEmpresa(caller(), empresaId).isPresent()
         ) {
-            pagina = guiaRepositorio.porEmpresaYChofer(
-                empresaId,
+            pagina = guiaRepositorio.deChofer(
                 caller(),
+                empresaId,
+                EnumSet.allOf(EstadoGuia.class),
                 pageRequest,
                 orden
             );
@@ -156,6 +165,31 @@ public class GuiaServicio implements GuiaServicioLocal {
             throw empresaNoEncontrada(empresaId);
         }
         return Persistencia.mapear(pagina, guiaMapper::aResumen);
+    }
+
+    @Override
+    public Page<DetalleGuiaDto> listarMias(
+        UUID empresaId,
+        Boolean vigentes,
+        PageRequest pageRequest,
+        List<Sort<Object>> sorts
+    ) {
+        Set<EstadoGuia> estados =
+            vigentes == null
+                ? EnumSet.allOf(EstadoGuia.class)
+                : vigentes
+                  ? EnumSet.complementOf(NO_VIGENTES)
+                  : NO_VIGENTES;
+        return Persistencia.mapear(
+            guiaRepositorio.deChofer(
+                caller(),
+                empresaId,
+                estados,
+                pageRequest,
+                Persistencia.orden(sorts)
+            ),
+            guiaMapper::aDetalle
+        );
     }
 
     @Override

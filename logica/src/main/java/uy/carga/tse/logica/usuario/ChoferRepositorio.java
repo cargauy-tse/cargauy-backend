@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import uy.carga.tse.entidades.Chofer;
+import uy.carga.tse.entidades.Empresa;
 import uy.carga.tse.entidades.Usuario;
 
 @Transactional
@@ -32,13 +33,25 @@ public interface ChoferRepositorio extends CrudRepository<Chofer, UUID> {
     Optional<Chofer> deEmpresa(UUID usuarioId, UUID empresaId);
 
     /**
+     * Empresas no dadas de baja para las que trabaja el usuario, ordenadas por
+     * nombre.
+     */
+    @Query(
+        "select emp from Chofer c join c.empresas emp" +
+            " left join fetch emp.permiso" +
+            " where c.usuario.id = :usuarioId and emp.fechaBaja is null" +
+            " order by emp.nombre"
+    )
+    List<Empresa> empresasDe(UUID usuarioId);
+
+    /**
      * Choferes de la empresa que no estan dados de baja, con el usuario
      * cargado.
      */
     @Query(
-            "select c from Chofer c join fetch c.usuario join c.empresas emp" +
-                " where emp.id = :empresaId and c.usuario.fechaBaja is null" +
-                " order by c.usuario.apellido, c.usuario.nombre"
-        )
-        List<Chofer> activosDeEmpresa(UUID empresaId);
+        "select c from Chofer c join fetch c.usuario join c.empresas emp" +
+            " where emp.id = :empresaId and c.usuario.fechaBaja is null" +
+            " order by c.usuario.apellido, c.usuario.nombre"
+    )
+    List<Chofer> activosDeEmpresa(UUID empresaId);
 }

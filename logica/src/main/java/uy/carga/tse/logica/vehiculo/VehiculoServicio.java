@@ -1,8 +1,10 @@
 package uy.carga.tse.logica.vehiculo;
 
+import jakarta.annotation.Resource;
 import jakarta.data.Sort;
 import jakarta.data.page.Page;
 import jakarta.data.page.PageRequest;
+import jakarta.ejb.SessionContext;
 import jakarta.ejb.Stateless;
 import jakarta.inject.Inject;
 import java.util.List;
@@ -22,6 +24,7 @@ import uy.carga.tse.entidades.EntidadBase;
 import uy.carga.tse.entidades.InspeccionTecnicaVehicular;
 import uy.carga.tse.entidades.PermisoNacionalDeCirculacion;
 import uy.carga.tse.entidades.Vehiculo;
+import uy.carga.tse.entidades.enums.Roles;
 import uy.carga.tse.logica.archivos.Adjuntos;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoSubido;
@@ -31,6 +34,7 @@ import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.empresa.AccesoEmpresa;
 import uy.carga.tse.logica.empresa.EmpresaRepositorio;
+import uy.carga.tse.logica.usuario.ChoferRepositorio;
 
 @Stateless
 public class VehiculoServicio implements VehiculoServicioLocal {
@@ -58,8 +62,25 @@ public class VehiculoServicio implements VehiculoServicioLocal {
     @Inject
     AccesoEmpresa accesoEmpresa;
 
+    @Inject
+    ChoferRepositorio choferRepositorio;
+
+    // El caller es el id del usuario y su unico rol el activo (ver
+    // IdentityStoreJwt)
+    @Resource
+    SessionContext contexto;
+
     @Override
     public DetalleVehiculoDto crearVehiculo(CrearVehiculoDto dto) {
+        // Al encargado de otra empresa se le responde como si no existiera
+        if (
+            !esAdministracion() && !accesoEmpresa.esEncargadoDe(dto.empresaId())
+        ) {
+            throw new RecursoNoEncontradoException(
+                CodigoError.EMPRESA_NO_ENCONTRADA,
+                "Empresa no encontrada: " + dto.empresaId()
+            );
+        }
         Empresa empresa = empresaRepositorio
             .findById(dto.empresaId())
             .orElseThrow(() ->
@@ -85,6 +106,7 @@ public class VehiculoServicio implements VehiculoServicioLocal {
         ModificarVehiculoDto dto
     ) {
         Vehiculo vehiculo = buscar(id);
+        exigirGestion(vehiculo);
         vehiculoMapper.actualizar(dto, vehiculo);
         vehiculo.setMatricula(normalizar(vehiculo.getMatricula()));
         return detalle(vehiculoRepositorio.update(vehiculo));
@@ -112,7 +134,11 @@ public class VehiculoServicio implements VehiculoServicioLocal {
     @Override
     public DetalleVehiculoDto obtener(UUID id)
         throws RecursoNoEncontradoException {
-        return detalle(buscar(id));
+        Vehiculo vehiculo = buscar(id);
+        if (!puedeVer(vehiculo)) {
+            throw noEncontrado(id);
+        }
+        return detalle(vehiculo);
     }
 
     /** Listado paginado. La pagina empieza en 1. */
@@ -273,6 +299,39 @@ public class VehiculoServicio implements VehiculoServicioLocal {
         if (!accesoEmpresa.esEncargadoDe(vehiculo.getEmpresa().getId())) {
             throw noEncontrado(vehiculo.getId());
         }
+    }
+
+    /** Administradores y autoridades, o los encargados de su empresa. */
+    private void exigirGestion(Vehiculo vehiculo) {
+        if (!esAdministracion()) {
+            exigirEncargado(vehiculo);
+        }
+    }
+
+    /**
+     * Administradores y autoridades ven cualquier vehiculo; encargados y
+     * choferes, los de las empresas que gestionan o para las que trabajan.
+     */
+    private boolean puedeVer(Vehiculo vehiculo) {
+        UUID empresaId = vehiculo.getEmpresa().getId();
+        if (esAdministracion()) {
+            return true;
+        }
+        if (contexto.isCallerInRole(Roles.CHOFER)) {
+            return choferRepositorio.deEmpresa(caller(), empresaId).isPresent();
+        }
+        return accesoEmpresa.esEncargadoDe(empresaId);
+    }
+
+    private boolean esAdministracion() {
+        return (
+            contexto.isCallerInRole(Roles.ADMINISTRADOR) ||
+            contexto.isCallerInRole(Roles.AUTORIDAD)
+        );
+    }
+
+    private UUID caller() {
+        return UUID.fromString(contexto.getCallerPrincipal().getName());
     }
 
     private static RecursoNoEncontradoException noEncontrado(UUID id) {
