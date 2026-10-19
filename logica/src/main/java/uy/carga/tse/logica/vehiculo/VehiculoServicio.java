@@ -68,6 +68,7 @@ public class VehiculoServicio implements VehiculoServicioLocal {
                     "Empresa no encontrada: " + dto.empresaId()
                 )
             );
+        AccesoEmpresa.exigirActiva(empresa);
         Vehiculo vehiculo = vehiculoMapper.aEntidad(dto);
         vehiculo.setMatricula(normalizar(vehiculo.getMatricula()));
         vehiculo.setEmpresa(empresa);

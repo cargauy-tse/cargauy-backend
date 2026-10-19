@@ -28,11 +28,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import uy.carga.tse.datatypes.error.CodigoError;
+import uy.carga.tse.datatypes.chofer.ResumenChoferDto;
 import uy.carga.tse.datatypes.guia.CoordenadaDto;
 import uy.carga.tse.datatypes.guia.CrearGuiaDto;
 import uy.carga.tse.datatypes.guia.DetalleGuiaDto;
 import uy.carga.tse.datatypes.guia.ModificarGuiaDto;
 import uy.carga.tse.datatypes.guia.ResumenGuiaDto;
+import uy.carga.tse.datatypes.vehiculo.ResumenVehiculoDto;
 import uy.carga.tse.entidades.Chofer;
 import uy.carga.tse.entidades.Empresa;
 import uy.carga.tse.entidades.Guia;
@@ -53,6 +55,7 @@ import uy.carga.tse.logica.empresa.AccesoEmpresa;
 import uy.carga.tse.logica.empresa.EmpresaRepositorio;
 import uy.carga.tse.logica.testsupport.MutableClock;
 import uy.carga.tse.logica.usuario.ChoferRepositorio;
+import uy.carga.tse.logica.vehiculo.VehiculoMapperImpl;
 import uy.carga.tse.logica.vehiculo.VehiculoRepositorio;
 
 class GuiaServicioTest {
@@ -97,6 +100,7 @@ class GuiaServicioTest {
         servicio.contexto = mock(SessionContext.class);
         servicio.reloj = reloj;
         servicio.guiaMapper = new GuiaMapperImpl();
+        servicio.vehiculoMapper = new VehiculoMapperImpl();
 
         vehiculo.setEmpresa(empresa);
         vehiculo.setCapacidad(new BigDecimal("20000"));
@@ -186,6 +190,18 @@ class GuiaServicioTest {
 
         assertEquals("INCOMPLETA", detalle.estado());
         assertEquals(vehiculo.getId(), detalle.vehiculoId());
+    }
+
+    @Test
+    void noCreaGuiasEnUnaEmpresaDadaDeBaja() {
+        empresa.setFechaBaja(Instant.parse("2026-10-01T12:00:00Z"));
+
+        rechaza(
+            ConflictoException.class,
+            CodigoError.EMPRESA_DADA_DE_BAJA,
+            () -> servicio.crearGuia(datos(null, null))
+        );
+        verify(servicio.guiaRepositorio, never()).insert(any());
     }
 
     @Test
@@ -422,6 +438,18 @@ class GuiaServicioTest {
         );
 
         assertEquals(HOY, detalle.fecha());
+    }
+
+    @Test
+    void noModificaGuiasDeUnaEmpresaDadaDeBaja() {
+        empresa.setFechaBaja(Instant.parse("2026-10-01T12:00:00Z"));
+
+        rechaza(
+            ConflictoException.class,
+            CodigoError.EMPRESA_DADA_DE_BAJA,
+            () -> servicio.modificarGuia(guia.getId(), modificacionValida())
+        );
+        verify(servicio.guiaRepositorio, never()).update(any());
     }
 
     @Test
@@ -743,6 +771,189 @@ class GuiaServicioTest {
                 )
         );
         assertEquals(CodigoError.EMPRESA_NO_ENCONTRADA, e.codigo());
+    }
+
+    @Test
+    void noControlaLosViajesDelDiaAlAsignarChoferYVehiculo() {
+        // Se permite asignarlos aunque ya tengan otro viaje ese dia: la
+        // pantalla avisa, pero decide el encargado
+        DetalleGuiaDto detalle = servicio.crearGuia(
+            datos(vehiculo.getId(), chofer.getUsuario().getId())
+        );
+
+        assertEquals("PENDIENTE", detalle.estado());
+        verify(servicio.guiaRepositorio, never()).choferesConGuia(any());
+        verify(servicio.guiaRepositorio, never()).vehiculosConGuia(any());
+    }
+
+    @Test
+    void listaLosVehiculosConLaCantidadDeViajesQueYaTienenEseDia() {
+        Vehiculo libre = habilitado("LIB1234", "20000");
+        when(
+            servicio.vehiculoRepositorio.todosDeEmpresa(empresa.getId())
+        ).thenReturn(List.of(vehiculo, libre));
+
+        List<ResumenVehiculoDto> disponibles =
+            servicio.vehiculosDisponibles(
+                empresa.getId(),
+                HOY.plusDays(1).toString(),
+                new BigDecimal("15000")
+            );
+
+        assertEquals(2, disponibles.size());
+        assertEquals(vehiculo.getId(), disponibles.get(0).id());
+        assertEquals(libre.getId(), disponibles.get(1).id());
+    }
+
+    @Test
+    void listaSoloLosVehiculosHabilitadosParaLaFechaYElPeso() {
+        Vehiculo chico = habilitado("CHI1234", "10000");
+        Vehiculo sinItv = habilitado("ITV1234", "20000");
+        sinItv.setInspeccionTecnicaVehicular(null);
+        Vehiculo pncVencido = habilitado("PNC1234", "20000");
+        PermisoNacionalDeCirculacion vencido = conId(
+            new PermisoNacionalDeCirculacion()
+        );
+        vencido.setFechaVencimiento(HOY);
+        pncVencido.setPermisoNacionalDeCirculacion(vencido);
+        vehiculo.setMatricula("SBA1234");
+        when(
+            servicio.vehiculoRepositorio.todosDeEmpresa(empresa.getId())
+        ).thenReturn(List.of(chico, sinItv, pncVencido, vehiculo));
+
+        List<ResumenVehiculoDto> disponibles =
+            servicio.vehiculosDisponibles(
+                empresa.getId(),
+                HOY.plusDays(1).toString(),
+                new BigDecimal("15000")
+            );
+
+        assertEquals(1, disponibles.size());
+        assertEquals(vehiculo.getId(), disponibles.get(0).id());
+        assertEquals("SBA1234", disponibles.get(0).matricula());
+        assertEquals(new BigDecimal("20000"), disponibles.get(0).capacidad());
+    }
+
+    @Test
+    void noListaVehiculosDeUnaEmpresaAjena() {
+        when(servicio.accesoEmpresa.esEncargadoDe(empresa.getId())).thenReturn(
+            false
+        );
+
+        ExcepcionNegocio e = assertThrows(RecursoNoEncontradoException.class, () ->
+            servicio.vehiculosDisponibles(
+                empresa.getId(),
+                HOY.toString(),
+                BigDecimal.ONE
+            )
+        );
+        assertEquals(CodigoError.EMPRESA_NO_ENCONTRADA, e.codigo());
+        verifyNoInteractions(servicio.vehiculoRepositorio);
+    }
+
+    @Test
+    void rechazaUnaFechaMalFormadaAlListarVehiculos() {
+        ExcepcionNegocio e = assertThrows(ValidacionNegocioException.class, () ->
+            servicio.vehiculosDisponibles(
+                empresa.getId(),
+                "13/10/2026",
+                BigDecimal.ONE
+            )
+        );
+        assertEquals(CodigoError.FECHA_INVALIDA, e.codigo());
+    }
+
+    @Test
+    void listaTodosLosChoferesConLaCantidadDeViajesQueYaTienenEseDia() {
+        Usuario usuarioLibre = conId(new Usuario());
+        usuarioLibre.setCi("12345678");
+        usuarioLibre.setNombre("Ana");
+        usuarioLibre.setApellido("Perez");
+        Chofer libre = conId(new Chofer());
+        libre.setUsuario(usuarioLibre);
+        Usuario usuarioOcupado = chofer.getUsuario();
+        usuarioOcupado.setCi("87654321");
+        usuarioOcupado.setNombre("Carlos");
+        usuarioOcupado.setApellido("Gomez");
+        when(
+            servicio.choferRepositorio.activosDeEmpresa(empresa.getId())
+        ).thenReturn(List.of(chofer, libre));
+        when(
+            servicio.guiaRepositorio.choferesConGuia(HOY.plusDays(1))
+        ).thenReturn(List.of(usuarioOcupado.getId()));
+
+        List<ResumenChoferDto> disponibles = servicio.choferesDisponibles(
+            empresa.getId(),
+            HOY.plusDays(1).toString()
+        );
+
+        assertEquals(
+            List.of(
+                new ResumenChoferDto(
+                    usuarioOcupado.getId(),
+                    "87654321",
+                    "Carlos",
+                    "Gomez",
+                    1
+                ),
+                new ResumenChoferDto(
+                    usuarioLibre.getId(),
+                    "12345678",
+                    "Ana",
+                    "Perez",
+                    0
+                )
+            ),
+            disponibles
+        );
+    }
+
+    @Test
+    void noOfreceVehiculosNiChoferesDeUnaEmpresaDadaDeBaja() {
+        empresa.setFechaBaja(Instant.parse("2026-10-01T12:00:00Z"));
+
+        rechaza(
+            ConflictoException.class,
+            CodigoError.EMPRESA_DADA_DE_BAJA,
+            () ->
+                servicio.vehiculosDisponibles(
+                    empresa.getId(),
+                    HOY.plusDays(1).toString(),
+                    new BigDecimal("15000")
+                )
+        );
+        rechaza(
+            ConflictoException.class,
+            CodigoError.EMPRESA_DADA_DE_BAJA,
+            () ->
+                servicio.choferesDisponibles(
+                    empresa.getId(),
+                    HOY.plusDays(1).toString()
+                )
+        );
+    }
+
+    @Test
+    void noListaChoferesDeUnaEmpresaAjena() {
+        when(servicio.accesoEmpresa.esEncargadoDe(empresa.getId())).thenReturn(
+            false
+        );
+
+        assertThrows(RecursoNoEncontradoException.class, () ->
+            servicio.choferesDisponibles(empresa.getId(), HOY.toString())
+        );
+        verifyNoInteractions(servicio.choferRepositorio);
+    }
+
+    /** Vehiculo de la empresa con ITV y PNC vigentes. */
+    private Vehiculo habilitado(String matricula, String capacidad) {
+        Vehiculo v = conId(new Vehiculo());
+        v.setMatricula(matricula);
+        v.setEmpresa(empresa);
+        v.setCapacidad(new BigDecimal(capacidad));
+        v.setInspeccionTecnicaVehicular(itv);
+        v.setPermisoNacionalDeCirculacion(pnc);
+        return v;
     }
 
     /** El caller pasa a tener solo ese rol. */

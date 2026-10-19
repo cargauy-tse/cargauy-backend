@@ -30,4 +30,15 @@ public interface ChoferRepositorio extends CrudRepository<Chofer, UUID> {
             " where c.usuario.id = :usuarioId and emp.id = :empresaId"
     )
     Optional<Chofer> deEmpresa(UUID usuarioId, UUID empresaId);
+
+    /**
+     * Choferes de la empresa que no estan dados de baja, con el usuario
+     * cargado.
+     */
+    @Query(
+            "select c from Chofer c join fetch c.usuario join c.empresas emp" +
+                " where emp.id = :empresaId and c.usuario.fechaBaja is null" +
+                " order by c.usuario.apellido, c.usuario.nombre"
+        )
+        List<Chofer> activosDeEmpresa(UUID empresaId);
 }

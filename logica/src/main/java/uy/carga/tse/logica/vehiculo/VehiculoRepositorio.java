@@ -50,4 +50,14 @@ public interface VehiculoRepositorio extends CrudRepository<Vehiculo, UUID> {
             " from Vehiculo v where v.matricula in :matriculas"
     )
     List<PesoVehiculo> pesosPorMatricula(Collection<String> matriculas);
+
+    /** Todos los vehiculos de la empresa, con su ITV y PNC. */
+    @Query(
+        "from Vehiculo v" +
+            " left join fetch v.inspeccionTecnicaVehicular" +
+            " left join fetch v.permisoNacionalDeCirculacion" +
+            " where v.empresa.id = :empresaId" +
+            " order by v.matricula"
+    )
+    List<Vehiculo> todosDeEmpresa(UUID empresaId);
 }

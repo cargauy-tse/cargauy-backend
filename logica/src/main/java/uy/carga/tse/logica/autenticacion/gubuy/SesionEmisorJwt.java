@@ -5,7 +5,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.Period;
 import java.util.EnumSet;
 import java.util.Set;
 import java.util.UUID;
@@ -27,7 +26,9 @@ import uy.carga.tse.logica.usuario.UsuarioServicioLocal.NuevoUsuario;
  * Caso de uso 3.4.7: convierte una identidad verificada por gub.uy en el JWT
  * de sesion. Busca al usuario por cedula; si es su primera autenticacion
  * obtiene sus datos de la PDI, verifica la mayoria de edad y lo registra;
- * elige el rol activo y emite el JWT con {@link ServicioJwt}.
+ * elige el rol activo y emite el JWT con {@link ServicioJwt}. Si el usuario
+ * ya existia sin correo (lo creo un funcionario al dar de alta una empresa,
+ * caso de uso 3.4.8), guarda el que informa gub.uy.
  * <p>
  * Es un bean CDI sin transaccion a proposito: cada llamada a un EJB corre y
  * hace commit en su propia transaccion. Asi el alta de un usuario nuevo queda
@@ -42,7 +43,7 @@ public class SesionEmisorJwt {
         SesionEmisorJwt.class
     );
 
-    static final int EDAD_MINIMA = 18;
+    static final int EDAD_MINIMA = PersonasPdi.EDAD_MINIMA;
 
     /**
      * Roles que pueden entrar con gub.uy. Administrador y Autoridad usan el
@@ -134,6 +135,7 @@ public class SesionEmisorJwt {
 
         Cuenta cuenta = autenticacion
             .cuentaPorCi(identidad.documento())
+            .map(existente -> completarEmail(existente, identidad))
             .orElseGet(() -> registrarNuevo(identidad));
 
         Set<Rol> habilitados = EnumSet.noneOf(Rol.class);
@@ -142,6 +144,14 @@ public class SesionEmisorJwt {
 
         Rol activo = RolesUsuario.elegir(habilitados, rolSolicitado);
         return new CuentaActiva(cuenta.id(), activo);
+    }
+
+    /** Guarda el correo de gub.uy si el usuario todavia no tiene uno. */
+    private Cuenta completarEmail(Cuenta cuenta, GubUyIdentity identidad) {
+        if (identidad.email() != null && !identidad.email().isBlank()) {
+            usuarios.completarEmail(cuenta.id(), identidad.email());
+        }
+        return cuenta;
     }
 
     private Cuenta registrarNuevo(GubUyIdentity identidad) {
@@ -160,11 +170,7 @@ public class SesionEmisorJwt {
                     "No se pudieron obtener los datos de la persona"
                 )
             );
-        int edad = Period.between(
-            persona.fechaNacimiento(),
-            LocalDate.now(reloj)
-        ).getYears();
-        if (edad < EDAD_MINIMA) {
+        if (!persona.esMayorDeEdad(LocalDate.now(reloj))) {
             log.info("Primera autenticacion rechazada: menor de edad");
             throw new AccesoDenegadoException(
                 CodigoError.MENOR_DE_EDAD,

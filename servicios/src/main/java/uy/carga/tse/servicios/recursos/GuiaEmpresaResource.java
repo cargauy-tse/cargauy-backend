@@ -4,16 +4,24 @@ import jakarta.annotation.security.RolesAllowed;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.ws.rs.BeanParam;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
+import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
+import uy.carga.tse.datatypes.chofer.ResumenChoferDto;
 import uy.carga.tse.datatypes.guia.ResumenGuiaDto;
 import uy.carga.tse.datatypes.paginacion.PaginaDto;
 import uy.carga.tse.datatypes.paginacion.PaginacionParams;
+import uy.carga.tse.datatypes.vehiculo.ResumenVehiculoDto;
 import uy.carga.tse.entidades.enums.Roles;
 import uy.carga.tse.logica.guia.GuiaServicioLocal;
 
@@ -42,5 +50,34 @@ public class GuiaEmpresaResource {
                 params.toSorts(GuiaResource.CAMPOS_ORDENABLES)
             )
         );
+    }
+
+    /**
+     * Vehiculos que se pueden asignar a una guia con esa fecha (yyyy-MM-dd)
+     * y peso de carga (kg). Solo para los encargados de la empresa.
+     */
+    @GET
+    @Path("/vehiculos-disponibles")
+    @RolesAllowed(Roles.ENCARGADO_EMPRESA)
+    public List<ResumenVehiculoDto> vehiculosDisponibles(
+        @PathParam("empresaId") UUID empresaId,
+        @QueryParam("fecha") @NotBlank String fecha,
+        @QueryParam("pesoCarga") @NotNull @Positive BigDecimal pesoCarga
+    ) {
+        return guiaServicio.vehiculosDisponibles(empresaId, fecha, pesoCarga);
+    }
+
+    /**
+     * Choferes sin otra guia en esa fecha (yyyy-MM-dd). Solo para los
+     * encargados de la empresa.
+     */
+    @GET
+    @Path("/choferes-disponibles")
+    @RolesAllowed(Roles.ENCARGADO_EMPRESA)
+    public List<ResumenChoferDto> choferesDisponibles(
+        @PathParam("empresaId") UUID empresaId,
+        @QueryParam("fecha") @NotBlank String fecha
+    ) {
+        return guiaServicio.choferesDisponibles(empresaId, fecha);
     }
 }

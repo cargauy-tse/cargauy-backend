@@ -7,6 +7,8 @@ import jakarta.data.repository.CrudRepository;
 import jakarta.data.repository.Query;
 import jakarta.data.repository.Repository;
 import jakarta.transaction.Transactional;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import uy.carga.tse.entidades.Guia;
@@ -43,4 +45,23 @@ public interface GuiaRepositorio extends CrudRepository<Guia, UUID> {
         PageRequest pageRequest,
         Order<Guia> orden
     );
+
+    /**
+     * Ids de usuario de los choferes que tienen alguna guia en la fecha, uno
+     * por guia (de cualquier empresa: un chofer puede trabajar para varias).
+     */
+    @Query(
+        "select c.usuario.id from Guia g join g.chofer c" +
+            " where g.fecha = :fecha"
+    )
+    List<UUID> choferesConGuia(LocalDate fecha);
+
+    /**
+     * Ids de los vehiculos que tienen alguna guia en la fecha, uno por guia
+     * (se repite si tiene varias).
+     */
+    @Query(
+        "select v.id from Guia g join g.vehiculo v where g.fecha = :fecha"
+    )
+    List<UUID> vehiculosConGuia(LocalDate fecha);
 }

@@ -14,4 +14,12 @@ public final class Cedula {
     public static String normalizar(String ci) {
         return ci == null ? null : ci.replaceAll("\\D", "");
     }
+
+    /**
+     * Si la cedula ya normalizada tiene una cantidad de digitos posible (entre
+     * 6 y 8, contando el verificador). No valida el digito verificador.
+     */
+    public static boolean tieneFormatoValido(String normalizada) {
+        return normalizada != null && normalizada.matches("\\d{6,8}");
+    }
 }

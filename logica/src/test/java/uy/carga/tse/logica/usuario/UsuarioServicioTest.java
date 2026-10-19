@@ -3,19 +3,23 @@ package uy.carga.tse.logica.usuario;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uy.carga.tse.logica.testsupport.Entidades.conId;
 
 import jakarta.ejb.SessionContext;
 import java.security.Principal;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
@@ -28,15 +32,20 @@ import uy.carga.tse.datatypes.usuario.CrearUsuarioDto;
 import uy.carga.tse.datatypes.usuario.DetalleUsuarioDto;
 import uy.carga.tse.datatypes.usuario.ModificarUsuarioDto;
 import uy.carga.tse.entidades.Administrador;
+import uy.carga.tse.entidades.EncargadoEmpresa;
 import uy.carga.tse.entidades.Usuario;
 import uy.carga.tse.entidades.enums.Rol;
 import uy.carga.tse.logica.autenticacion.HashContrasenia;
 import uy.carga.tse.logica.autenticacion.RolesUsuario;
+import uy.carga.tse.logica.autenticacion.gubuy.PersonasPdi;
+import uy.carga.tse.logica.autenticacion.gubuy.PersonasPdi.DatosPersona;
 import uy.carga.tse.logica.comun.excepciones.ConflictoException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.usuario.UsuarioServicioLocal.NuevoUsuario;
 
 class UsuarioServicioTest {
+
+    private static final LocalDate HOY = LocalDate.of(2026, 10, 18);
 
     private static final LocalDate NACIMIENTO = LocalDate.of(1990, 5, 1);
     private static final NuevoUsuario CIUDADANO = new NuevoUsuario(
@@ -65,6 +74,14 @@ class UsuarioServicioTest {
             AdministradorRepositorio.class
         );
         servicio.autoridadRepositorio = mock(AutoridadRepositorio.class);
+        servicio.encargadoEmpresaRepositorio = mock(
+            EncargadoEmpresaRepositorio.class
+        );
+        servicio.pdi = mock(PersonasPdi.class);
+        servicio.reloj = Clock.fixed(
+            HOY.atStartOfDay(ZoneOffset.UTC).toInstant(),
+            ZoneOffset.UTC
+        );
         servicio.hashContrasenia = mock(HashContrasenia.class);
         servicio.roles = mock(RolesUsuario.class);
         servicio.usuarioMapper = new UsuarioMapperImpl();
@@ -83,6 +100,160 @@ class UsuarioServicioTest {
             i -> conId(i.getArgument(0))
         );
         when(servicio.hashContrasenia.hashear(any())).thenReturn("hash");
+        when(servicio.encargadoEmpresaRepositorio.insert(any())).thenAnswer(i ->
+            conId(i.getArgument(0))
+        );
+    }
+
+    @Test
+    void asegurarEncargadoDevuelveElRolQueYaTiene() {
+        Usuario usuario = registrado("12345678");
+        EncargadoEmpresa encargado = conId(new EncargadoEmpresa());
+        when(
+            servicio.encargadoEmpresaRepositorio.porUsuario(usuario)
+        ).thenReturn(Optional.of(encargado));
+
+        assertEquals(encargado.getId(), servicio.asegurarEncargado("12345678"));
+
+        verify(servicio.encargadoEmpresaRepositorio, never()).insert(any());
+        verifyNoInteractions(servicio.pdi);
+    }
+
+    @Test
+    void asegurarEncargadoAgregaElRolAUnUsuarioQueNoLoTiene() {
+        Usuario usuario = registrado("12345678");
+
+        UUID id = servicio.asegurarEncargado("12345678");
+
+        EncargadoEmpresa nuevo = encargadoInsertado();
+        assertEquals(id, nuevo.getId());
+        assertSame(usuario, nuevo.getUsuario());
+        // sus otros roles no se tocan y no se vuelve a crear el usuario
+        verify(servicio.usuarioRepositorio, never()).insert(any(Usuario.class));
+        verify(servicio.usuarioRepositorio, never()).update(any(Usuario.class));
+        verifyNoInteractions(servicio.pdi);
+    }
+
+    @Test
+    void asegurarEncargadoRegistraALaPersonaConLosDatosDeLaPdi() {
+        when(servicio.pdi.obtener("12345678")).thenReturn(
+            Optional.of(new DatosPersona("Ana", "Perez", NACIMIENTO))
+        );
+
+        UUID id = servicio.asegurarEncargado("12345678");
+
+        Usuario creado = insertado();
+        assertEquals("12345678", creado.getCi());
+        assertEquals("Ana", creado.getNombre());
+        assertEquals("Perez", creado.getApellido());
+        assertEquals(NACIMIENTO, creado.getFechaNacimiento());
+        assertNull(creado.getEmail(), "el correo lo informa gub.uy despues");
+        assertNull(creado.getContrasenia());
+        EncargadoEmpresa encargado = encargadoInsertado();
+        assertEquals(id, encargado.getId());
+        assertSame(creado, encargado.getUsuario());
+        verify(servicio.usuarioRepositorio, never()).porEmail(any());
+    }
+
+    @Test
+    void asegurarEncargadoRechazaUnaCedulaQueLaPdiNoConoce() {
+        when(servicio.pdi.obtener("12345678")).thenReturn(Optional.empty());
+
+        ValidacionNegocioException e = assertThrows(
+            ValidacionNegocioException.class,
+            () -> servicio.asegurarEncargado("12345678")
+        );
+
+        assertEquals(CodigoError.PERSONA_NO_ENCONTRADA, e.codigo());
+        verify(servicio.usuarioRepositorio, never()).insert(any(Usuario.class));
+        verify(servicio.encargadoEmpresaRepositorio, never()).insert(any());
+    }
+
+    @Test
+    void asegurarEncargadoRechazaAUnMenorDeEdad() {
+        when(servicio.pdi.obtener("12345678")).thenReturn(
+            Optional.of(
+                new DatosPersona("Ana", "Perez", HOY.minusYears(18).plusDays(1))
+            )
+        );
+
+        ValidacionNegocioException e = assertThrows(
+            ValidacionNegocioException.class,
+            () -> servicio.asegurarEncargado("12345678")
+        );
+
+        assertEquals(CodigoError.MENOR_DE_EDAD, e.codigo());
+        verify(servicio.usuarioRepositorio, never()).insert(any(Usuario.class));
+    }
+
+    @Test
+    void conExactamenteDieciochoAniosPuedeSerEncargado() {
+        when(servicio.pdi.obtener("12345678")).thenReturn(
+            Optional.of(new DatosPersona("Ana", "Perez", HOY.minusYears(18)))
+        );
+
+        servicio.asegurarEncargado("12345678");
+
+        encargadoInsertado();
+    }
+
+    @Test
+    void asegurarEncargadoRechazaAUnUsuarioDadoDeBaja() {
+        Usuario usuario = registrado("12345678");
+        usuario.setFechaBaja(Instant.parse("2026-01-01T00:00:00Z"));
+
+        ConflictoException e = assertThrows(ConflictoException.class, () ->
+            servicio.asegurarEncargado("12345678")
+        );
+
+        assertEquals(CodigoError.USUARIO_DADO_DE_BAJA, e.codigo());
+        verify(servicio.encargadoEmpresaRepositorio, never()).insert(any());
+    }
+
+    @Test
+    void completarEmailGuardaElCorreoSiNoTenia() {
+        Usuario usuario = registrado("12345678");
+        when(servicio.usuarioRepositorio.findById(usuario.getId())).thenReturn(
+            Optional.of(usuario)
+        );
+
+        servicio.completarEmail(usuario.getId(), " ana@example.uy ");
+
+        assertEquals("ana@example.uy", usuario.getEmail());
+        verify(servicio.usuarioRepositorio).update(usuario);
+    }
+
+    @Test
+    void completarEmailNoPisaUnCorreoExistente() {
+        Usuario usuario = registrado("12345678");
+        usuario.setEmail("ana@example.uy");
+        when(servicio.usuarioRepositorio.findById(usuario.getId())).thenReturn(
+            Optional.of(usuario)
+        );
+
+        servicio.completarEmail(usuario.getId(), "otro@example.uy");
+
+        assertEquals("ana@example.uy", usuario.getEmail());
+        verify(servicio.usuarioRepositorio, never()).update(any(Usuario.class));
+    }
+
+    @Test
+    void completarEmailRechazaElCorreoDeOtroUsuario() {
+        Usuario usuario = registrado("12345678");
+        when(servicio.usuarioRepositorio.findById(usuario.getId())).thenReturn(
+            Optional.of(usuario)
+        );
+        when(servicio.usuarioRepositorio.porEmail("ana@example.uy")).thenReturn(
+            Optional.of(conId(new Usuario()))
+        );
+
+        ConflictoException e = assertThrows(ConflictoException.class, () ->
+            servicio.completarEmail(usuario.getId(), "ana@example.uy")
+        );
+
+        assertEquals(CodigoError.EMAIL_EN_USO, e.codigo());
+        assertNull(usuario.getEmail());
+        verify(servicio.usuarioRepositorio, never()).update(any(Usuario.class));
     }
 
     @Test
@@ -281,6 +452,24 @@ class UsuarioServicioTest {
             "juan@example.uy",
             NACIMIENTO
         );
+    }
+
+    /** Usuario ya registrado con esa cedula, sin correo. */
+    private Usuario registrado(String ci) {
+        Usuario usuario = conId(new Usuario());
+        usuario.setCi(ci);
+        when(servicio.usuarioRepositorio.porCi(ci)).thenReturn(
+            Optional.of(usuario)
+        );
+        return usuario;
+    }
+
+    private EncargadoEmpresa encargadoInsertado() {
+        ArgumentCaptor<EncargadoEmpresa> captor = ArgumentCaptor.forClass(
+            EncargadoEmpresa.class
+        );
+        verify(servicio.encargadoEmpresaRepositorio).insert(captor.capture());
+        return captor.getValue();
     }
 
     private Usuario insertado() {

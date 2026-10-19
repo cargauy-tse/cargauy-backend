@@ -9,6 +9,7 @@ import jakarta.ejb.Stateless;
 import jakarta.inject.Inject;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -28,6 +29,7 @@ import uy.carga.tse.entidades.Usuario;
 import uy.carga.tse.entidades.enums.Rol;
 import uy.carga.tse.logica.autenticacion.HashContrasenia;
 import uy.carga.tse.logica.autenticacion.RolesUsuario;
+import uy.carga.tse.logica.autenticacion.gubuy.PersonasPdi;
 import uy.carga.tse.logica.comun.Persistencia;
 import uy.carga.tse.logica.comun.excepciones.ConflictoException;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
@@ -62,6 +64,9 @@ public class UsuarioServicio implements UsuarioServicioLocal {
 
     @Inject
     UsuarioMapper usuarioMapper;
+
+    @Inject
+    PersonasPdi pdi;
 
     @Resource
     SessionContext contexto;
@@ -103,6 +108,68 @@ public class UsuarioServicio implements UsuarioServicioLocal {
     public UUID registrarCiudadano(NuevoUsuario datos) {
         // sin contrasenia: se autentica solo con gub.uy (migracion V3)
         return insertar(usuarioMapper.aEntidad(datos)).getId();
+    }
+
+    @Override
+    public UUID asegurarEncargado(String ci) {
+        Usuario usuario = usuarioRepositorio
+            .porCi(ci)
+            .orElseGet(() -> registrarDesdePdi(ci));
+        if (usuario.estaDeBaja()) {
+            throw new ConflictoException(
+                CodigoError.USUARIO_DADO_DE_BAJA,
+                "El usuario con esa cedula esta dado de baja"
+            );
+        }
+        return encargadoEmpresaRepositorio
+            .porUsuario(usuario)
+            .orElseGet(() -> nuevoEncargado(usuario))
+            .getId();
+    }
+
+    @Override
+    public void completarEmail(UUID usuarioId, String email) {
+        Usuario usuario = buscar(usuarioId);
+        if (usuario.getEmail() != null) {
+            return;
+        }
+        String normalizado = usuarioMapper.email(email);
+        verificarUnicos(usuario.getCi(), normalizado, usuarioId);
+        usuario.setEmail(normalizado);
+        usuarioRepositorio.update(usuario);
+    }
+
+    /**
+     * Paso 5.b: la persona no esta registrada. La PDI da los datos que exige
+     * Usuario y la fecha de nacimiento para verificar que es mayor de edad.
+     */
+    private Usuario registrarDesdePdi(String ci) {
+        PersonasPdi.DatosPersona persona = pdi
+            .obtener(ci)
+            .orElseThrow(() ->
+                new ValidacionNegocioException(
+                    CodigoError.PERSONA_NO_ENCONTRADA,
+                    "La PDI no tiene registrada la cedula"
+                )
+            );
+        if (!persona.esMayorDeEdad(LocalDate.now(reloj))) {
+            throw new ValidacionNegocioException(
+                CodigoError.MENOR_DE_EDAD,
+                "El encargado de una empresa tiene que ser mayor de edad"
+            );
+        }
+        // sin correo: lo informa gub.uy en su primer ingreso
+        return insertar(
+            usuarioMapper.aEntidad(
+                new NuevoUsuario(
+                    ci,
+                    persona.nombre(),
+                    persona.apellido(),
+                    null,
+                    persona.fechaNacimiento()
+                )
+            )
+        );
     }
 
     @Override
@@ -178,6 +245,7 @@ public class UsuarioServicio implements UsuarioServicioLocal {
      * Rechaza una cedula o un correo que ya usa otro usuario. La constraint
      * unique de la base sigue siendo la garantia ante escrituras concurrentes.
      *
+     * @param email   null si el usuario todavia no tiene correo
      * @param excluir usuario que se esta modificando; null en un alta
      */
     private void verificarUnicos(String ci, String email, UUID excluir) {
@@ -187,7 +255,10 @@ public class UsuarioServicio implements UsuarioServicioLocal {
                 "Ya existe un usuario con esa cedula"
             );
         }
-        if (usadoPorOtro(usuarioRepositorio.porEmail(email), excluir)) {
+        if (
+            email != null &&
+            usadoPorOtro(usuarioRepositorio.porEmail(email), excluir)
+        ) {
             throw new ConflictoException(
                 CodigoError.EMAIL_EN_USO,
                 "Ya existe un usuario con ese correo electronico"
@@ -219,17 +290,19 @@ public class UsuarioServicio implements UsuarioServicioLocal {
                 r.setUsuario(usuario);
                 choferRepositorio.insert(r);
             }
-            case ENCARGADO_EMPRESA -> {
-                EncargadoEmpresa r = new EncargadoEmpresa();
-                r.setUsuario(usuario);
-                encargadoEmpresaRepositorio.insert(r);
-            }
+            case ENCARGADO_EMPRESA -> nuevoEncargado(usuario);
             case FUNCIONARIO -> {
                 Funcionario r = new Funcionario();
                 r.setUsuario(usuario);
                 funcionarioRepositorio.insert(r);
             }
         }
+    }
+
+    private EncargadoEmpresa nuevoEncargado(Usuario usuario) {
+        EncargadoEmpresa encargado = new EncargadoEmpresa();
+        encargado.setUsuario(usuario);
+        return encargadoEmpresaRepositorio.insert(encargado);
     }
 
     private DetalleUsuarioDto detalle(Usuario usuario) {

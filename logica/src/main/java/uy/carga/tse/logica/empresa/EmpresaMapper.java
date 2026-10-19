@@ -29,6 +29,7 @@ public abstract class EmpresaMapper {
     @Mapping(target = "guias", ignore = true)
     @Mapping(target = "infracciones", ignore = true)
     @Mapping(target = "permiso", ignore = true)
+    @Mapping(target = "fechaBaja", ignore = true)
     public abstract Empresa aEntidad(CrearEmpresaDto dto);
 
     @Mapping(target = "rubro", qualifiedByName = "rubro")
@@ -38,6 +39,7 @@ public abstract class EmpresaMapper {
     @Mapping(target = "guias", ignore = true)
     @Mapping(target = "infracciones", ignore = true)
     @Mapping(target = "permiso", ignore = true)
+    @Mapping(target = "fechaBaja", ignore = true)
     public abstract void actualizar(
         ModificarEmpresaDto dto,
         @MappingTarget Empresa empresa

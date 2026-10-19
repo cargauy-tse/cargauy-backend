@@ -8,17 +8,23 @@ import jakarta.data.page.PageRequest;
 import jakarta.ejb.SessionContext;
 import jakarta.ejb.Stateless;
 import jakarta.inject.Inject;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import uy.carga.tse.datatypes.chofer.ResumenChoferDto;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.guia.CoordenadaDto;
 import uy.carga.tse.datatypes.guia.CrearGuiaDto;
 import uy.carga.tse.datatypes.guia.DetalleGuiaDto;
 import uy.carga.tse.datatypes.guia.ModificarGuiaDto;
 import uy.carga.tse.datatypes.guia.ResumenGuiaDto;
+import uy.carga.tse.datatypes.vehiculo.ResumenVehiculoDto;
 import uy.carga.tse.entidades.Chofer;
 import uy.carga.tse.entidades.Empresa;
 import uy.carga.tse.entidades.Guia;
@@ -27,6 +33,7 @@ import uy.carga.tse.entidades.PermisoNacionalDeCirculacion;
 import uy.carga.tse.entidades.Vehiculo;
 import uy.carga.tse.entidades.enums.EstadoGuia;
 import uy.carga.tse.entidades.enums.Roles;
+import uy.carga.tse.logica.comun.Fechas;
 import uy.carga.tse.logica.comun.Persistencia;
 import uy.carga.tse.logica.comun.excepciones.ConflictoException;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
@@ -34,6 +41,7 @@ import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.empresa.AccesoEmpresa;
 import uy.carga.tse.logica.empresa.EmpresaRepositorio;
 import uy.carga.tse.logica.usuario.ChoferRepositorio;
+import uy.carga.tse.logica.vehiculo.VehiculoMapper;
 import uy.carga.tse.logica.vehiculo.VehiculoRepositorio;
 
 @Stateless
@@ -59,6 +67,9 @@ public class GuiaServicio implements GuiaServicioLocal {
 
     @Inject
     GuiaMapper guiaMapper;
+
+    @Inject
+    VehiculoMapper vehiculoMapper;
 
     // El caller es el id del usuario y su unico rol el activo (ver
     // IdentityStoreJwt)
@@ -88,6 +99,7 @@ public class GuiaServicio implements GuiaServicioLocal {
             .conChofer(id)
             .filter(g -> accesoEmpresa.esEncargadoDe(g.getEmpresa().getId()))
             .orElseThrow(() -> guiaNoEncontrada(id));
+        empresaActiva(guia.getEmpresa().getId());
         if (!modificable(guia)) {
             throw new ConflictoException(
                 CodigoError.GUIA_NO_MODIFICABLE,
@@ -144,6 +156,56 @@ public class GuiaServicio implements GuiaServicioLocal {
             throw empresaNoEncontrada(empresaId);
         }
         return Persistencia.mapear(pagina, guiaMapper::aResumen);
+    }
+
+    @Override
+    public List<ResumenVehiculoDto> vehiculosDisponibles(
+        UUID empresaId,
+        String fecha,
+        BigDecimal pesoCarga
+    ) {
+        empresaDelEncargado(empresaId);
+        LocalDate dia = Fechas.parsear(fecha);
+        return vehiculoRepositorio
+            .todosDeEmpresa(empresaId)
+            .stream()
+            .filter(v -> impedimento(v, dia, pesoCarga) == null)
+            .map(vehiculoMapper::aResumen)
+            .toList();
+    }
+
+    @Override
+    public List<ResumenChoferDto> choferesDisponibles(
+        UUID empresaId,
+        String fecha
+    ) {
+        empresaDelEncargado(empresaId);
+        Map<UUID, Long> viajes = contar(
+            guiaRepositorio.choferesConGuia(Fechas.parsear(fecha))
+        );
+        return choferRepositorio
+            .activosDeEmpresa(empresaId)
+            .stream()
+            .map(c ->
+                guiaMapper.aResumenChofer(
+                    c,
+                    viajesDe(viajes, c.getUsuario().getId())
+                )
+            )
+            .toList();
+    }
+
+    /** Cuantas veces aparece cada id (una por guia). */
+    private static Map<UUID, Long> contar(List<UUID> ids) {
+        return ids
+            .stream()
+            .collect(
+                Collectors.groupingBy(Function.identity(), Collectors.counting())
+            );
+    }
+
+    private static int viajesDe(Map<UUID, Long> viajes, UUID id) {
+        return viajes.getOrDefault(id, 0L).intValue();
     }
 
     private void validarFechaYUbicaciones(
@@ -215,16 +277,29 @@ public class GuiaServicio implements GuiaServicioLocal {
     }
 
     /**
-     * Empresa del caller. Al que no es encargado de la empresa se le responde
-     * como si no existiera, para no revelar que existe.
+     * Empresa del caller, que tiene que estar activa. Al que no es encargado
+     * de la empresa se le responde como si no existiera, para no revelar que
+     * existe.
      */
     private Empresa empresaDelEncargado(UUID empresaId) {
         if (!accesoEmpresa.esEncargadoDe(empresaId)) {
             throw empresaNoEncontrada(empresaId);
         }
-        return empresaRepositorio
+        return empresaActiva(empresaId);
+    }
+
+    /**
+     * Una empresa dada de baja no registra guias nuevas, no modifica las que
+     * tiene ni ofrece vehiculos o choferes para asignar.
+     *
+     * @throws ConflictoException con EMPRESA_DADA_DE_BAJA
+     */
+    private Empresa empresaActiva(UUID empresaId) {
+        Empresa empresa = empresaRepositorio
             .findById(empresaId)
             .orElseThrow(() -> empresaNoEncontrada(empresaId));
+        AccesoEmpresa.exigirActiva(empresa);
+        return empresa;
     }
 
     private LocalDate hoy() {
@@ -252,34 +327,53 @@ public class GuiaServicio implements GuiaServicioLocal {
                     "Vehiculo no encontrado: " + vehiculoId
                 )
             );
-        if (guia.getPesoCarga().compareTo(vehiculo.getCapacidad()) > 0) {
-            throw new ValidacionNegocioException(
-                CodigoError.CAPACIDAD_EXCEDIDA,
-                "La carga excede la capacidad del vehiculo"
-            );
-        }
         LocalDate fecha = guia.getFecha();
-        InspeccionTecnicaVehicular itv =
-            vehiculo.getInspeccionTecnicaVehicular();
-        boolean itvVigente =
-            itv != null && !itv.getFechaVencimiento().isBefore(fecha);
-        if (!itvVigente) {
+        CodigoError impedimento = impedimento(
+            vehiculo,
+            fecha,
+            guia.getPesoCarga()
+        );
+        if (impedimento != null) {
             throw new ValidacionNegocioException(
-                CodigoError.ITV_NO_VIGENTE,
-                "El vehiculo no tiene ITV vigente para el " + fecha
-            );
-        }
-        PermisoNacionalDeCirculacion pnc =
-            vehiculo.getPermisoNacionalDeCirculacion();
-        boolean pncVigente =
-            pnc != null && !pnc.getFechaVencimiento().isBefore(fecha);
-        if (!pncVigente) {
-            throw new ValidacionNegocioException(
-                CodigoError.PNC_NO_VIGENTE,
-                "El vehiculo no tiene PNC vigente para el " + fecha
+                impedimento,
+                mensaje(impedimento, fecha)
             );
         }
         return vehiculo;
+    }
+
+    private static String mensaje(CodigoError impedimento, LocalDate fecha) {
+        return switch (impedimento) {
+            case CAPACIDAD_EXCEDIDA -> "La carga excede la capacidad";
+            case ITV_NO_VIGENTE -> "Sin ITV vigente para el " + fecha;
+            default -> "Sin PNC vigente para el " + fecha;
+        };
+    }
+
+    /**
+     * Por que el vehiculo no puede hacer un viaje con ese peso en esa fecha
+     * (capacidad, ITV o PNC; vigentes inclusive el dia del vencimiento), o
+     * null si puede.
+     */
+    static CodigoError impedimento(
+        Vehiculo vehiculo,
+        LocalDate fecha,
+        BigDecimal pesoCarga
+    ) {
+        if (pesoCarga.compareTo(vehiculo.getCapacidad()) > 0) {
+            return CodigoError.CAPACIDAD_EXCEDIDA;
+        }
+        InspeccionTecnicaVehicular itv =
+            vehiculo.getInspeccionTecnicaVehicular();
+        if (itv == null || itv.getFechaVencimiento().isBefore(fecha)) {
+            return CodigoError.ITV_NO_VIGENTE;
+        }
+        PermisoNacionalDeCirculacion pnc =
+            vehiculo.getPermisoNacionalDeCirculacion();
+        if (pnc == null || pnc.getFechaVencimiento().isBefore(fecha)) {
+            return CodigoError.PNC_NO_VIGENTE;
+        }
+        return null;
     }
 
     /** Si no trabaja para la empresa se responde como si no existiera. */
