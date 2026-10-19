@@ -7,7 +7,9 @@ import jakarta.data.page.PageRequest;
 import jakarta.ejb.SessionContext;
 import jakarta.ejb.Stateless;
 import jakarta.inject.Inject;
+import java.text.Normalizer;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.vehiculo.CrearVehiculoDto;
@@ -156,6 +158,7 @@ public class VehiculoServicio implements VehiculoServicioLocal {
     @Override
     public Page<ResumenVehiculoDto> listarPorEmpresa(
         UUID empresaId,
+        String search,
         PageRequest pageRequest,
         List<Sort<Object>> sorts
     ) {
@@ -163,11 +166,32 @@ public class VehiculoServicio implements VehiculoServicioLocal {
         return Persistencia.mapear(
             vehiculoRepositorio.porEmpresa(
                 empresaId,
+                patronBusqueda(search),
                 pageRequest,
                 Persistencia.orden(sorts)
             ),
             vehiculoMapper::aResumen
         );
+    }
+
+    /**
+     * Patron LIKE (en minusculas y sin tildes) para buscar search dentro de
+     * la matricula. Escapa los comodines del usuario con '\\'.
+     */
+    static String patronBusqueda(String search) {
+        if (search == null || search.isBlank()) {
+            return "%";
+        }
+        String normalizado = Normalizer.normalize(
+            search.strip(),
+            Normalizer.Form.NFD
+        )
+            .replaceAll("\\p{M}", "")
+            .toLowerCase(Locale.ROOT)
+            .replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_");
+        return "%" + normalizado + "%";
     }
 
     @Override

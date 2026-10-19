@@ -30,10 +30,12 @@ public interface VehiculoRepositorio extends CrudRepository<Vehiculo, UUID> {
         "from Vehiculo v" +
             " left join fetch v.inspeccionTecnicaVehicular" +
             " left join fetch v.permisoNacionalDeCirculacion" +
-            " where v.empresa.id = :empresaId"
+            " where v.empresa.id = :empresaId" +
+            " and lower(v.matricula) like :patron escape '\\'"
     )
     Page<Vehiculo> porEmpresa(
         UUID empresaId,
+        String patron,
         PageRequest pageRequest,
         Order<Vehiculo> orden
     );

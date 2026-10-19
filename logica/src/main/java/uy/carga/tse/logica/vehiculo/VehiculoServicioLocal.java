@@ -35,10 +35,12 @@ public interface VehiculoServicioLocal {
 
     /**
      * Listado paginado de los vehiculos de la empresa. Los encargados solo
-     * pueden ver los de sus empresas.
+     * pueden ver los de sus empresas. Si search no es vacio, se filtra por
+     * matricula ignorando mayusculas y tildes.
      */
     Page<ResumenVehiculoDto> listarPorEmpresa(
         UUID empresaId,
+        String search,
         PageRequest pageRequest,
         List<Sort<Object>> sorts
     );
