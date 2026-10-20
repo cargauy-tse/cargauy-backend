@@ -1,0 +1,55 @@
+# Compila, corre los tests y aplica las migraciones en una base limpia en cada
+# MR hacia main y en cada push a main
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+stages: [build, migraciones]
+
+build-y-tests:
+  stage: build
+  # Misma imagen que el stage build de infra/wildfly/*/Dockerfile
+  image: maven:3.9-eclipse-temurin-25
+  variables:
+    MAVEN_OPTS: -Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository
+  cache:
+    key:
+      files:
+        - pom.xml
+        - logica/pom.xml
+    paths:
+      - .m2/repository
+  script:
+    - mvn -B -ntp verify
+  artifacts:
+    when: always
+    reports:
+      junit: "*/target/surefire-reports/TEST-*.xml"
+
+migraciones:
+  stage: migraciones
+  # Corre en paralelo con el build
+  needs: []
+  image:
+    # Misma version que docker-compose.yml
+    name: flyway/flyway:11
+    entrypoint: [""]
+  services:
+    - name: postgis/postgis:17-3.5
+      alias: postgis
+  variables:
+    POSTGRES_DB: cargauy
+    POSTGRES_USER: cargauy_app
+    POSTGRES_PASSWORD: ci
+    FLYWAY_URL: jdbc:postgresql://postgis:5432/cargauy
+    FLYWAY_USER: cargauy_app
+    FLYWAY_PASSWORD: ci
+    FLYWAY_LOCATIONS: filesystem:infra/postgis/migrations
+    FLYWAY_CONNECT_RETRIES: 30
+    # Un archivo mal nombrado falla en vez de ignorarse
+    FLYWAY_VALIDATE_MIGRATION_NAMING: "true"
+  script:
+    - flyway migrate
+    - flyway validate
+    - flyway info
