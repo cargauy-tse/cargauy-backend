@@ -1,7 +1,11 @@
 package uy.carga.tse.logica.usuario;
 
+import jakarta.data.Order;
+import jakarta.data.page.Page;
+import jakarta.data.page.PageRequest;
 import jakarta.data.repository.CrudRepository;
 import jakarta.data.repository.Find;
+import jakarta.data.repository.Query;
 import jakarta.data.repository.Repository;
 import jakarta.transaction.Transactional;
 import java.util.Optional;
@@ -16,4 +20,32 @@ public interface UsuarioRepositorio extends CrudRepository<Usuario, UUID> {
 
     @Find
     Optional<Usuario> porEmail(String email);
+
+    @Query(
+        "from Usuario u where" +
+            " (cast(function('unaccent', lower(u.ci)) as String) like :patron escape '\\'" +
+            " or cast(function('unaccent', lower(u.nombre)) as String) like :patron escape '\\'" +
+            " or cast(function('unaccent', lower(u.apellido)) as String) like :patron escape '\\')" +
+            " and (:estado = 'TODOS'" +
+            " or (:estado = 'ACTIVO' and u.fechaBaja is null)" +
+            " or (:estado = 'BAJA' and u.fechaBaja is not null))" +
+            " and (:rol = 'TODOS'" +
+            " or (:rol = 'ADMINISTRADOR' and exists" +
+            " (select 1 from Administrador r where r.usuario = u))" +
+            " or (:rol = 'AUTORIDAD' and exists" +
+            " (select 1 from Autoridad r where r.usuario = u))" +
+            " or (:rol = 'CHOFER' and exists" +
+            " (select 1 from Chofer r where r.usuario = u))" +
+            " or (:rol = 'ENCARGADO_EMPRESA' and exists" +
+            " (select 1 from EncargadoEmpresa r where r.usuario = u))" +
+            " or (:rol = 'FUNCIONARIO' and exists" +
+            " (select 1 from Funcionario r where r.usuario = u)))"
+    )
+    Page<Usuario> filtrar(
+        String patron,
+        String estado,
+        String rol,
+        PageRequest pageRequest,
+        Order<Usuario> orden
+    );
 }
