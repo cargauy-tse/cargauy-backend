@@ -9,8 +9,10 @@ import java.util.List;
 import java.util.UUID;
 import uy.carga.tse.datatypes.usuario.CrearUsuarioDto;
 import uy.carga.tse.datatypes.usuario.DetalleUsuarioDto;
+import uy.carga.tse.datatypes.usuario.EstadoUsuario;
 import uy.carga.tse.datatypes.usuario.ModificarUsuarioDto;
 import uy.carga.tse.datatypes.usuario.ResumenUsuarioDto;
+import uy.carga.tse.entidades.enums.Rol;
 import uy.carga.tse.logica.comun.excepciones.ConflictoException;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.comun.excepciones.ServicioNoDisponibleException;
@@ -89,8 +91,17 @@ public interface UsuarioServicioLocal {
 
     DetalleUsuarioDto obtener(UUID id) throws RecursoNoEncontradoException;
 
-    /** Listado paginado. La pagina empieza en 1. */
+    /**
+     * Listado paginado. La pagina empieza en 1. Si search no es vacio, se
+     * filtra por cedula, nombre y apellido ignorando mayusculas y tildes.
+     *
+     * @param estado null para no filtrar por estado
+     * @param rol    null para no filtrar por rol
+     */
     Page<ResumenUsuarioDto> listar(
+        String search,
+        EstadoUsuario estado,
+        Rol rol,
         PageRequest pageRequest,
         List<Sort<Object>> sorts
     );

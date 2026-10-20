@@ -53,10 +53,10 @@
           target/ se monta como carpeta deployments de WildFly en docker-compose.yml:
           si no, el jar/war sueltos que deja ahi se despliegan por segunda vez
           junto al ear y chocan los context-root -->
-          <workDirectory>${project.build.directory}/../ear-work</workDirectory>
+          <workDirectory>${project.basedir}/ear-work</workDirectory>
           <!-- Por lo mismo, el application.xml generado tampoco va en target/:
           WildFly despliega los .xml sueltos como un deployment aparte -->
-          <generatedDescriptorLocation>${project.build.directory}/../ear-work/META-INF</generatedDescriptorLocation>
+          <generatedDescriptorLocation>${project.basedir}/ear-work/META-INF</generatedDescriptorLocation>
           <outputFileNameMapping>@{artifactId}@@{dashClassifier?}@.@{extension}@</outputFileNameMapping>
           <modules>
             <webModule>

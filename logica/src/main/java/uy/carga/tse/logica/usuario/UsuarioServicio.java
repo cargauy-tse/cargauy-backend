@@ -7,10 +7,12 @@ import jakarta.data.page.PageRequest;
 import jakarta.ejb.SessionContext;
 import jakarta.ejb.Stateless;
 import jakarta.inject.Inject;
+import java.text.Normalizer;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -18,6 +20,7 @@ import java.util.UUID;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.usuario.CrearUsuarioDto;
 import uy.carga.tse.datatypes.usuario.DetalleUsuarioDto;
+import uy.carga.tse.datatypes.usuario.EstadoUsuario;
 import uy.carga.tse.datatypes.usuario.ModificarUsuarioDto;
 import uy.carga.tse.datatypes.usuario.ResumenUsuarioDto;
 import uy.carga.tse.entidades.Administrador;
@@ -37,6 +40,9 @@ import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 
 @Stateless
 public class UsuarioServicio implements UsuarioServicioLocal {
+
+    /** Valor de los filtros de estado y rol que no restringe. */
+    private static final String TODOS = "TODOS";
 
     @Inject
     UsuarioRepositorio usuarioRepositorio;
@@ -220,10 +226,16 @@ public class UsuarioServicio implements UsuarioServicioLocal {
     /** Listado paginado. La pagina empieza en 1. */
     @Override
     public Page<ResumenUsuarioDto> listar(
+        String search,
+        EstadoUsuario estado,
+        Rol rol,
         PageRequest pageRequest,
         List<Sort<Object>> sorts
     ) {
-        Page<Usuario> pagina = usuarioRepositorio.findAll(
+        Page<Usuario> pagina = usuarioRepositorio.filtrar(
+            patronBusqueda(search),
+            estado == null ? TODOS : estado.name(),
+            rol == null ? TODOS : rol.name(),
             pageRequest,
             Persistencia.orden(sorts)
         );
@@ -234,6 +246,27 @@ public class UsuarioServicio implements UsuarioServicioLocal {
         return Persistencia.mapear(pagina, u ->
             usuarioMapper.aResumen(u, rolesPorUsuario.get(u.getId()))
         );
+    }
+
+    /**
+     * Patron LIKE (en minusculas y sin tildes) para buscar search dentro de
+     * la cedula, el nombre y el apellido. Escapa los comodines del usuario
+     * con '\\'.
+     */
+    static String patronBusqueda(String search) {
+        if (search == null || search.isBlank()) {
+            return "%";
+        }
+        String normalizado = Normalizer.normalize(
+            search.strip(),
+            Normalizer.Form.NFD
+        )
+            .replaceAll("\\p{M}", "")
+            .toLowerCase(Locale.ROOT)
+            .replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_");
+        return "%" + normalizado + "%";
     }
 
     private Usuario insertar(Usuario usuario) {

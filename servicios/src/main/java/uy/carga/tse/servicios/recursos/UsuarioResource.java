@@ -22,9 +22,11 @@ import uy.carga.tse.datatypes.paginacion.PaginaDto;
 import uy.carga.tse.datatypes.paginacion.PaginacionParams;
 import uy.carga.tse.datatypes.usuario.CrearUsuarioDto;
 import uy.carga.tse.datatypes.usuario.DetalleUsuarioDto;
+import uy.carga.tse.datatypes.usuario.FiltroUsuarioParams;
 import uy.carga.tse.datatypes.usuario.ModificarUsuarioDto;
 import uy.carga.tse.datatypes.usuario.ResumenUsuarioDto;
 import uy.carga.tse.entidades.enums.Roles;
+import uy.carga.tse.logica.autenticacion.RolesUsuario;
 import uy.carga.tse.logica.usuario.UsuarioServicioLocal;
 
 @RolesAllowed(Roles.ADMINISTRADOR)
@@ -49,10 +51,14 @@ public class UsuarioResource {
 
     @GET
     public PaginaDto<ResumenUsuarioDto> listar(
-        @BeanParam @Valid PaginacionParams params
+        @BeanParam @Valid PaginacionParams params,
+        @BeanParam FiltroUsuarioParams filtro
     ) {
         return PaginaDto.de(
             usuarioServicio.listar(
+                filtro.getSearch(),
+                filtro.getEstado(),
+                RolesUsuario.parsear(filtro.getRol()),
                 params.toPageRequest(),
                 params.toSorts(CAMPOS_ORDENABLES)
             )
