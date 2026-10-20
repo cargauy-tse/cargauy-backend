@@ -1,6 +1,5 @@
 package uy.carga.tse.datatypes.configuracion;
 
-import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotNull;
@@ -12,8 +11,7 @@ import java.math.BigDecimal;
 public record ModificarConfiguracionFiscalizacionDto(
     @NotNull
     @PositiveOrZero
-    @DecimalMax("100")
-    @Digits(integer = 3, fraction = 3)
+    @Digits(integer = 4, fraction = 3)
     BigDecimal toleranciaExcesoCarga,
     @NotNull
     @PositiveOrZero
@@ -21,8 +19,7 @@ public record ModificarConfiguracionFiscalizacionDto(
     BigDecimal toleranciaDesvioRutaMetros,
     @NotNull
     @PositiveOrZero
-    @DecimalMax("100")
-    @Digits(integer = 3, fraction = 3)
+    @Digits(integer = 4, fraction = 3)
     BigDecimal toleranciaDiferenciaPesoBalanzas,
     @NotNull @Positive @Max(8760) Long periodoDescargoHoras,
     @NotNull @Positive @Max(8760) Long periodoMaximoViajeHoras,
