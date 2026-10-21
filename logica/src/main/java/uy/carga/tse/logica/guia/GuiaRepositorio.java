@@ -29,17 +29,14 @@ public interface GuiaRepositorio extends CrudRepository<Guia, UUID> {
     Optional<Guia> conChofer(UUID id);
 
     /**
-     * Guias de la empresa en alguno de esos estados cuyo origen, destino o
-     * matricula contiene el patron (ver Busqueda#patron; "%" no filtra).
-     * Origen y destino se comparan sin tildes.
+     * Guias de la empresa en alguno de esos estados cuya matricula contiene el
+     * patron (ver Busqueda#patron; "%" no filtra).
      */
     @Query(
         "select g from Guia g left join fetch g.chofer left join g.vehiculo v" +
             " where g.empresa.id = :empresaId" +
             " and g.estado in :estados" +
-            " and (cast(function('unaccent', lower(g.origen)) as String) like :patron escape '\\'" +
-            " or cast(function('unaccent', lower(g.destino)) as String) like :patron escape '\\'" +
-            " or lower(v.matricula) like :patron escape '\\')"
+            " and coalesce(lower(v.matricula), '') like :patron escape '\\'"
     )
     Page<Guia> porEmpresa(
         UUID empresaId,
@@ -112,16 +109,33 @@ public interface GuiaRepositorio extends CrudRepository<Guia, UUID> {
     List<AsignacionGuia> asignaciones(Collection<UUID> ids);
 
     /**
-     * Guias de la empresa asignadas al chofer con ese id de usuario, de la
-     * mas reciente a la mas vieja.
+     * Guias de la empresa asignadas al chofer con ese id de usuario, en
+     * alguno de esos estados, de la mas reciente a la mas vieja.
      */
     @Query(
         "from Guia g join fetch g.chofer" +
             " where g.chofer.usuario.id = :usuarioId" +
             " and g.empresa.id = :empresaId" +
+            " and g.estado in :estados" +
             " order by g.fecha desc"
     )
-    List<Guia> deChoferEnEmpresa(UUID usuarioId, UUID empresaId);
+    List<Guia> deChoferEnEmpresa(
+        UUID usuarioId,
+        UUID empresaId,
+        Collection<EstadoGuia> estados
+    );
+
+    /**
+     * Guias asignadas al vehiculo en alguno de esos estados, de la mas
+     * reciente a la mas vieja.
+     */
+    @Query(
+        "from Guia g left join fetch g.chofer" +
+            " where g.vehiculo.id = :vehiculoId" +
+            " and g.estado in :estados" +
+            " order by g.fecha desc"
+    )
+    List<Guia> deVehiculo(UUID vehiculoId, Collection<EstadoGuia> estados);
 
     /**
      * Ids de usuario de los choferes que tienen alguna guia en la fecha, uno

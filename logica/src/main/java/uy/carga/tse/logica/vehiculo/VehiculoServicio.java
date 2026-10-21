@@ -8,8 +8,12 @@ import jakarta.ejb.SessionContext;
 import jakarta.ejb.Stateless;
 import jakarta.inject.Inject;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import uy.carga.tse.datatypes.error.CodigoError;
+import uy.carga.tse.datatypes.guia.ResumenGuiaDto;
 import uy.carga.tse.datatypes.vehiculo.CrearVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.DetalleItvDto;
 import uy.carga.tse.datatypes.vehiculo.DetallePncDto;
@@ -21,6 +25,8 @@ import uy.carga.tse.datatypes.vehiculo.ResumenVehiculoDto;
 import uy.carga.tse.entidades.Archivo;
 import uy.carga.tse.entidades.Empresa;
 import uy.carga.tse.entidades.EntidadBase;
+import uy.carga.tse.entidades.Guia;
+import uy.carga.tse.entidades.enums.EstadoGuia;
 import uy.carga.tse.entidades.InspeccionTecnicaVehicular;
 import uy.carga.tse.entidades.PermisoNacionalDeCirculacion;
 import uy.carga.tse.entidades.Vehiculo;
@@ -35,6 +41,9 @@ import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.empresa.AccesoEmpresa;
 import uy.carga.tse.logica.empresa.EmpresaRepositorio;
+import uy.carga.tse.logica.guia.AsignacionGuia;
+import uy.carga.tse.logica.guia.GuiaMapper;
+import uy.carga.tse.logica.guia.GuiaRepositorio;
 import uy.carga.tse.logica.usuario.ChoferRepositorio;
 
 @Stateless
@@ -65,6 +74,12 @@ public class VehiculoServicio implements VehiculoServicioLocal {
 
     @Inject
     ChoferRepositorio choferRepositorio;
+
+    @Inject
+    GuiaRepositorio guiaRepositorio;
+
+    @Inject
+    GuiaMapper guiaMapper;
 
     // El caller es el id del usuario y su unico rol el activo (ver
     // IdentityStoreJwt)
@@ -97,6 +112,7 @@ public class VehiculoServicio implements VehiculoServicioLocal {
         // Recien creado no puede tener ITV ni PNC
         return vehiculoMapper.aDetalle(
             vehiculoRepositorio.insert(vehiculo),
+            List.of(),
             Adjuntos.vacio()
         );
     }
@@ -276,7 +292,39 @@ public class VehiculoServicio implements VehiculoServicioLocal {
             vehiculo.getInspeccionTecnicaVehicular(),
             vehiculo.getPermisoNacionalDeCirculacion()
         );
-        return vehiculoMapper.aDetalle(vehiculo, adjuntos);
+        return vehiculoMapper.aDetalle(vehiculo, guias(vehiculo), adjuntos);
+    }
+
+    /**
+     * Guias pendientes o en curso del vehiculo, de la mas reciente a la mas
+     * vieja. Los choferes no
+     * las ven: solo pueden ver las guias que tienen asignadas.
+     */
+    private List<ResumenGuiaDto> guias(Vehiculo vehiculo) {
+        if (contexto.isCallerInRole(Roles.CHOFER)) {
+            return List.of();
+        }
+        List<Guia> guias = guiaRepositorio.deVehiculo(
+            vehiculo.getId(),
+            EstadoGuia.ACTIVAS
+        );
+        if (guias.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, AsignacionGuia> porGuia = guiaRepositorio
+            .asignaciones(guias.stream().map(Guia::getId).toList())
+            .stream()
+            .collect(
+                Collectors.toMap(
+                    AsignacionGuia::guiaId,
+                    Function.identity(),
+                    (a, b) -> a
+                )
+            );
+        return guias
+            .stream()
+            .map(g -> guiaMapper.aResumen(g, porGuia.get(g.getId())))
+            .toList();
     }
 
     /** El archivo recien subido, con su URL firmada. */

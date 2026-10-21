@@ -37,10 +37,14 @@ import uy.carga.tse.entidades.Archivo;
 import uy.carga.tse.entidades.Chofer;
 import uy.carga.tse.entidades.Empresa;
 import uy.carga.tse.entidades.EntidadBase;
+import uy.carga.tse.entidades.Guia;
 import uy.carga.tse.entidades.InspeccionTecnicaVehicular;
 import uy.carga.tse.entidades.PermisoNacionalDeCirculacion;
 import uy.carga.tse.entidades.Vehiculo;
+import uy.carga.tse.entidades.enums.EstadoGuia;
 import uy.carga.tse.entidades.enums.Roles;
+import uy.carga.tse.entidades.enums.Rubro;
+import uy.carga.tse.entidades.enums.TipoCarga;
 import uy.carga.tse.logica.archivos.Adjuntos;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoSubido;
@@ -49,6 +53,8 @@ import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.empresa.AccesoEmpresa;
 import uy.carga.tse.logica.empresa.EmpresaRepositorio;
+import uy.carga.tse.logica.guia.GuiaMapperImpl;
+import uy.carga.tse.logica.guia.GuiaRepositorio;
 import uy.carga.tse.logica.usuario.ChoferRepositorio;
 
 class VehiculoServicioTest {
@@ -84,6 +90,8 @@ class VehiculoServicioTest {
         servicio.servicioArchivos = mock(ArchivoServicioLocal.class);
         servicio.accesoEmpresa = mock(AccesoEmpresa.class);
         servicio.choferRepositorio = mock(ChoferRepositorio.class);
+        servicio.guiaRepositorio = mock(GuiaRepositorio.class);
+        servicio.guiaMapper = new GuiaMapperImpl();
         servicio.contexto = mock(SessionContext.class);
         servicio.vehiculoMapper = new VehiculoMapperImpl();
 
@@ -303,6 +311,49 @@ class VehiculoServicioTest {
         assertEquals("PNC-123", detalle.pnc().numero());
         assertEquals("pnc.pdf", detalle.pnc().nombreArchivo());
         assertEquals(URL_ARCHIVO + "/pnc.pdf", detalle.pnc().urlArchivo());
+    }
+
+    @Test
+    void obtenerIncluyeLasGuiasDelVehiculo() {
+        Guia guia = conId(new Guia());
+        guia.setEmpresa(empresa);
+        guia.setVehiculo(vehiculo);
+        guia.setFecha(LocalDate.of(2026, 10, 21));
+        guia.setEstado(EstadoGuia.PENDIENTE);
+        guia.setRubroCliente(Rubro.values()[0]);
+        guia.setTipoCarga(TipoCarga.values()[0]);
+        when(servicio.guiaRepositorio.deVehiculo(
+                vehiculo.getId(),
+                EstadoGuia.ACTIVAS
+            )
+        ).thenReturn(
+            List.of(guia)
+        );
+
+        DetalleVehiculoDto detalle = servicio.obtener(vehiculo.getId());
+
+        assertEquals(1, detalle.guias().size());
+        assertEquals(guia.getId(), detalle.guias().get(0).id());
+    }
+
+    @Test
+    void obtenerSinGuiasDevuelveListaVacia() {
+        DetalleVehiculoDto detalle = servicio.obtener(vehiculo.getId());
+
+        assertEquals(List.of(), detalle.guias());
+    }
+
+    @Test
+    void elChoferNoVeLasGuiasDelVehiculo() {
+        comoRol(Roles.CHOFER);
+        when(
+            servicio.choferRepositorio.deEmpresa(USUARIO_ID, empresa.getId())
+        ).thenReturn(Optional.of(new Chofer()));
+
+        DetalleVehiculoDto detalle = servicio.obtener(vehiculo.getId());
+
+        assertEquals(List.of(), detalle.guias());
+        verify(servicio.guiaRepositorio, never()).deVehiculo(any(), any());
     }
 
     @Test

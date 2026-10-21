@@ -36,6 +36,7 @@ import uy.carga.tse.entidades.EncargadoEmpresa;
 import uy.carga.tse.entidades.Funcionario;
 import uy.carga.tse.entidades.Guia;
 import uy.carga.tse.entidades.Usuario;
+import uy.carga.tse.entidades.enums.EstadoGuia;
 import uy.carga.tse.entidades.enums.Rol;
 import uy.carga.tse.entidades.enums.Roles;
 import uy.carga.tse.logica.autenticacion.HashContrasenia;
@@ -389,7 +390,8 @@ public class UsuarioServicio implements UsuarioServicioLocal {
             .map(usuario -> {
                 List<Guia> guias = guiaRepositorio.deChoferEnEmpresa(
                     choferId,
-                    empresaId
+                    empresaId,
+                    EstadoGuia.ACTIVAS
                 );
                 Map<UUID, AsignacionGuia> porGuia = asignaciones(guias);
                 return usuarioMapper.aDetalleChofer(

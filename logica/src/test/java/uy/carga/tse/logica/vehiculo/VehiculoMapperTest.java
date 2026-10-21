@@ -7,6 +7,7 @@ import static uy.carga.tse.logica.testsupport.Entidades.conId;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import uy.carga.tse.datatypes.vehiculo.DetalleVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.ModificarVehiculoDto;
@@ -49,7 +50,7 @@ class VehiculoMapperTest {
             "http://url/itv"
         );
 
-        DetalleVehiculoDto detalle = mapper.aDetalle(vehiculo, adjuntos);
+        DetalleVehiculoDto detalle = mapper.aDetalle(vehiculo, List.of(), adjuntos);
 
         assertEquals(empresa.getId(), detalle.empresaId());
         assertEquals(itv.getId(), detalle.itv().id());
@@ -70,6 +71,7 @@ class VehiculoMapperTest {
     void dejaItvYPncEnNullSiNoTiene() {
         DetalleVehiculoDto detalle = mapper.aDetalle(
             vehiculo,
+            List.of(),
             Adjuntos.vacio()
         );
 

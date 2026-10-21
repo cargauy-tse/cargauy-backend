@@ -41,7 +41,7 @@ public interface GuiaServicioLocal {
      * encargados las de sus empresas y los choferes solo las que tienen
      * asignadas, de una empresa para la que trabajan.
      *
-     * @param search texto a buscar en el origen, el destino o la matricula
+     * @param search texto a buscar en la matricula del vehiculo
      *     (no aplica a los choferes); vacio o null no filtra
      * @param estados nombres de EstadoGuia; vacio o null no filtra
      * @throws ValidacionNegocioException con ESTADO_GUIA_INVALIDO si algun

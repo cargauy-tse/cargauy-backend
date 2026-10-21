@@ -1,7 +1,9 @@
 package uy.carga.tse.datatypes.vehiculo;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
+import uy.carga.tse.datatypes.guia.ResumenGuiaDto;
 
 public record DetalleVehiculoDto(
     UUID id,
@@ -14,5 +16,7 @@ public record DetalleVehiculoDto(
     // null si el vehiculo todavia no cargo su ITV
     DetalleItvDto itv,
     // null si el vehiculo todavia no cargo su PNC
-    DetallePncDto pnc
+    DetallePncDto pnc,
+    // Guias pendientes o en curso del vehiculo, de la mas reciente a la mas vieja
+    List<ResumenGuiaDto> guias
 ) {}
