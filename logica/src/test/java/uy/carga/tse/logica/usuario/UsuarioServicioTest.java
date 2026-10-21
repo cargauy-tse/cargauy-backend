@@ -30,6 +30,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import jakarta.data.page.PageRequest;
 import org.mockito.ArgumentCaptor;
+import uy.carga.tse.datatypes.chofer.DetalleChoferDto;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.usuario.CrearUsuarioDto;
 import uy.carga.tse.datatypes.usuario.DetalleUsuarioDto;
@@ -39,9 +40,13 @@ import uy.carga.tse.entidades.Chofer;
 import uy.carga.tse.entidades.Empresa;
 import uy.carga.tse.entidades.EncargadoEmpresa;
 import uy.carga.tse.entidades.Funcionario;
+import uy.carga.tse.entidades.Guia;
 import uy.carga.tse.entidades.Usuario;
+import uy.carga.tse.entidades.enums.EstadoGuia;
 import uy.carga.tse.entidades.enums.Rol;
 import uy.carga.tse.entidades.enums.Roles;
+import uy.carga.tse.entidades.enums.Rubro;
+import uy.carga.tse.entidades.enums.TipoCarga;
 import uy.carga.tse.logica.autenticacion.HashContrasenia;
 import uy.carga.tse.logica.autenticacion.RolesUsuario;
 import uy.carga.tse.logica.autenticacion.gubuy.PersonasPdi;
@@ -51,6 +56,8 @@ import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.empresa.AccesoEmpresa;
 import uy.carga.tse.logica.empresa.EmpresaRepositorio;
+import uy.carga.tse.logica.guia.GuiaMapperImpl;
+import uy.carga.tse.logica.guia.GuiaRepositorio;
 import uy.carga.tse.logica.usuario.UsuarioServicioLocal.NuevoUsuario;
 
 class UsuarioServicioTest {
@@ -92,6 +99,8 @@ class UsuarioServicioTest {
         servicio.choferRepositorio = mock(ChoferRepositorio.class);
         servicio.funcionarioRepositorio = mock(FuncionarioRepositorio.class);
         servicio.empresaRepositorio = mock(EmpresaRepositorio.class);
+        servicio.guiaRepositorio = mock(GuiaRepositorio.class);
+        servicio.guiaMapper = new GuiaMapperImpl();
         servicio.pdi = mock(PersonasPdi.class);
         servicio.accesoEmpresa = mock(AccesoEmpresa.class);
         servicio.reloj = Clock.fixed(
@@ -148,6 +157,82 @@ class UsuarioServicioTest {
             )
         );
         verifyNoInteractions(servicio.usuarioRepositorio);
+    }
+
+    @Test
+    void obtenerChoferDeEmpresaExigeAcceso() {
+        UUID empresaId = UUID.randomUUID();
+        doThrow(
+            new RecursoNoEncontradoException(
+                CodigoError.EMPRESA_NO_ENCONTRADA,
+                "Empresa no encontrada"
+            )
+        )
+            .when(servicio.accesoEmpresa)
+            .exigirAcceso(empresaId);
+
+        assertThrows(RecursoNoEncontradoException.class, () ->
+            servicio.obtenerChoferDeEmpresa(empresaId, UUID.randomUUID())
+        );
+        verifyNoInteractions(servicio.usuarioRepositorio);
+    }
+
+    @Test
+    void obtenerChoferDeEmpresaDevuelveElDetalle() {
+        Usuario usuario = conId(new Usuario());
+        usuario.setCi("12345678");
+        usuario.setNombre("Ana");
+        usuario.setApellido("Perez");
+        usuario.setEmail("ana@example.uy");
+        usuario.setFechaNacimiento(NACIMIENTO);
+        when(
+            servicio.usuarioRepositorio.choferDeEmpresa(
+                EMPRESA_ID,
+                usuario.getId()
+            )
+        ).thenReturn(Optional.of(usuario));
+        Chofer chofer = conId(new Chofer());
+        chofer.setUsuario(usuario);
+        Guia guia = conId(new Guia());
+        guia.setEmpresa(empresa);
+        guia.setChofer(chofer);
+        guia.setFecha(NACIMIENTO);
+        guia.setEstado(EstadoGuia.PENDIENTE);
+        guia.setRubroCliente(Rubro.values()[0]);
+        guia.setTipoCarga(TipoCarga.values()[0]);
+        when(
+            servicio.guiaRepositorio.deChoferEnEmpresa(
+                usuario.getId(),
+                EMPRESA_ID
+            )
+        ).thenReturn(List.of(guia));
+
+        DetalleChoferDto detalle = servicio.obtenerChoferDeEmpresa(
+            EMPRESA_ID,
+            usuario.getId()
+        );
+
+        assertEquals(usuario.getId(), detalle.id());
+        assertEquals("12345678", detalle.ci());
+        assertEquals("ana@example.uy", detalle.email());
+        assertEquals(NACIMIENTO, detalle.fechaNacimiento());
+        assertEquals(1, detalle.guias().size());
+        assertEquals(guia.getId(), detalle.guias().get(0).id());
+        assertEquals(usuario.getId(), detalle.guias().get(0).choferId());
+    }
+
+    @Test
+    void obtenerChoferDeEmpresaFallaSiNoEsChoferDeLaEmpresa() {
+        UUID choferId = UUID.randomUUID();
+        when(
+            servicio.usuarioRepositorio.choferDeEmpresa(EMPRESA_ID, choferId)
+        ).thenReturn(Optional.empty());
+
+        RecursoNoEncontradoException e = assertThrows(
+            RecursoNoEncontradoException.class,
+            () -> servicio.obtenerChoferDeEmpresa(EMPRESA_ID, choferId)
+        );
+        assertEquals(CodigoError.CHOFER_NO_ENCONTRADO, e.codigo());
     }
 
     @Test

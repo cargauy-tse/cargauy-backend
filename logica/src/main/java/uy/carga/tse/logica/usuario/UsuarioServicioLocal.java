@@ -7,6 +7,7 @@ import jakarta.ejb.Local;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import uy.carga.tse.datatypes.chofer.DetalleChoferDto;
 import uy.carga.tse.datatypes.chofer.ResumenChoferDto;
 import uy.carga.tse.datatypes.usuario.CrearUsuarioDto;
 import uy.carga.tse.datatypes.usuario.DetalleUsuarioDto;
@@ -142,4 +143,15 @@ public interface UsuarioServicioLocal {
         PageRequest pageRequest,
         List<Sort<Object>> sorts
     );
+
+    /**
+     * Detalle de un chofer activo de la empresa. Los encargados solo pueden
+     * verlo en sus empresas.
+     *
+     * @throws RecursoNoEncontradoException con EMPRESA_NO_ENCONTRADA si la
+     *         empresa no existe o el caller es un encargado que no la gestiona,
+     *         o con CHOFER_NO_ENCONTRADO si no es chofer activo de la empresa
+     */
+    DetalleChoferDto obtenerChoferDeEmpresa(UUID empresaId, UUID choferId)
+        throws RecursoNoEncontradoException;
 }

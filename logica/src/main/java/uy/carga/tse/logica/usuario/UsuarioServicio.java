@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import uy.carga.tse.datatypes.chofer.DetalleChoferDto;
 import uy.carga.tse.datatypes.chofer.ResumenChoferDto;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.usuario.CrearUsuarioDto;
@@ -44,6 +45,8 @@ import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.empresa.AccesoEmpresa;
 import uy.carga.tse.logica.empresa.EmpresaRepositorio;
+import uy.carga.tse.logica.guia.GuiaMapper;
+import uy.carga.tse.logica.guia.GuiaRepositorio;
 
 @Stateless
 public class UsuarioServicio implements UsuarioServicioLocal {
@@ -77,6 +80,12 @@ public class UsuarioServicio implements UsuarioServicioLocal {
 
     @Inject
     EmpresaRepositorio empresaRepositorio;
+
+    @Inject
+    GuiaRepositorio guiaRepositorio;
+
+    @Inject
+    GuiaMapper guiaMapper;
 
     @Inject
     HashContrasenia hashContrasenia;
@@ -363,6 +372,32 @@ public class UsuarioServicio implements UsuarioServicioLocal {
             ),
             usuarioMapper::aResumenChofer
         );
+    }
+
+    @Override
+    public DetalleChoferDto obtenerChoferDeEmpresa(
+        UUID empresaId,
+        UUID choferId
+    ) {
+        accesoEmpresa.exigirAcceso(empresaId);
+        return usuarioRepositorio
+            .choferDeEmpresa(empresaId, choferId)
+            .map(usuario ->
+                usuarioMapper.aDetalleChofer(
+                    usuario,
+                    guiaRepositorio
+                        .deChoferEnEmpresa(choferId, empresaId)
+                        .stream()
+                        .map(guiaMapper::aResumen)
+                        .toList()
+                )
+            )
+            .orElseThrow(() ->
+                new RecursoNoEncontradoException(
+                    CodigoError.CHOFER_NO_ENCONTRADO,
+                    "Chofer no encontrado en la empresa: " + choferId
+                )
+            );
     }
 
     /**
