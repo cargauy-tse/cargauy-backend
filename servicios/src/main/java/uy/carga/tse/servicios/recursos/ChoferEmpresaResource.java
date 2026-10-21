@@ -12,6 +12,7 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import java.util.Set;
 import java.util.UUID;
+import uy.carga.tse.datatypes.chofer.DetalleChoferDto;
 import uy.carga.tse.datatypes.chofer.FiltroChoferParams;
 import uy.carga.tse.datatypes.chofer.ResumenChoferDto;
 import uy.carga.tse.datatypes.paginacion.PaginaDto;
@@ -52,5 +53,14 @@ public class ChoferEmpresaResource {
                 params.toSorts(CAMPOS_ORDENABLES)
             )
         );
+    }
+
+    @GET
+    @Path("/{choferId}")
+    public DetalleChoferDto obtener(
+        @PathParam("empresaId") UUID empresaId,
+        @PathParam("choferId") UUID choferId
+    ) {
+        return usuarioServicio.obtenerChoferDeEmpresa(empresaId, choferId);
     }
 }
