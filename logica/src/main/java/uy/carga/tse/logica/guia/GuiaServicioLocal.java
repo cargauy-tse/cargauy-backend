@@ -7,7 +7,7 @@ import jakarta.ejb.Local;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
-import uy.carga.tse.datatypes.chofer.ResumenChoferDto;
+import uy.carga.tse.datatypes.chofer.ChoferDisponibleDto;
 import uy.carga.tse.datatypes.guia.CrearGuiaDto;
 import uy.carga.tse.datatypes.guia.DetalleGuiaDto;
 import uy.carga.tse.datatypes.guia.ModificarGuiaDto;
@@ -94,7 +94,7 @@ public interface GuiaServicioLocal {
      * @param guiaExcluida guia que se esta modificando, que no se cuenta en
      *     los viajes del dia; null al crear
      */
-    List<ResumenChoferDto> choferesDisponibles(
+    List<ChoferDisponibleDto> choferesDisponibles(
         UUID empresaId,
         String fecha,
         UUID guiaExcluida

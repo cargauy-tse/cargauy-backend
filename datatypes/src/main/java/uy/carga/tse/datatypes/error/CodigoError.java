@@ -38,6 +38,9 @@ public enum CodigoError {
 
     // Conflictos y permisos sobre los datos
     CI_EN_USO,
+    YA_ES_FUNCIONARIO,
+    YA_ES_ENCARGADO,
+    YA_ES_CHOFER,
     EMAIL_EN_USO,
     EMPRESA_AJENA,
     ENLACE_ARCHIVO_VENCIDO,

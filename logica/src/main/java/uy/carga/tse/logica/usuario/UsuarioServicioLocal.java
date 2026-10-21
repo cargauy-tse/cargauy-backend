@@ -7,6 +7,8 @@ import jakarta.ejb.Local;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import uy.carga.tse.datatypes.chofer.DetalleChoferDto;
+import uy.carga.tse.datatypes.chofer.ResumenChoferDto;
 import uy.carga.tse.datatypes.usuario.CrearUsuarioDto;
 import uy.carga.tse.datatypes.usuario.DetalleUsuarioDto;
 import uy.carga.tse.datatypes.usuario.EstadoUsuario;
@@ -34,7 +36,12 @@ public interface UsuarioServicioLocal {
     ) {}
 
     /**
+     * Alta de un usuario interno (administrador o autoridad) con todos sus
+     * datos: no se consulta la PDI. Cualquier otro rol se rechaza.
+     *
      * @throws ConflictoException si la cedula o el correo ya estan registrados
+     * @throws ValidacionNegocioException con ROL_INVALIDO si pide un rol que no
+     *         es de usuario interno
      */
     DetalleUsuarioDto crearUsuarioInterno(CrearUsuarioDto dto);
 
@@ -49,20 +56,39 @@ public interface UsuarioServicioLocal {
     UUID registrarCiudadano(NuevoUsuario datos);
 
     /**
-     * Caso de uso 3.4.8, pasos 5, 5.a y 5.b: el rol de encargado de empresa
-     * del ciudadano con esa cedula. Si el usuario existe y no tiene el rol se
-     * lo agrega sin tocar sus otros roles; si no existe lo registra con los
-     * datos de la PDI, sin correo ni contrasenia, y con ese unico rol.
+     * Agrega el rol de funcionario a la persona de la cedula. Si todavia no
+     * tiene usuario, lo registra con los datos de la PDI, sin correo ni
+     * contrasenia (el correo lo informa gub.uy en su primer ingreso).
      *
-     * @param ci cedula ya normalizada (solo digitos)
-     * @return id del {@code EncargadoEmpresa}
-     * @throws ConflictoException con USUARIO_DADO_DE_BAJA si el usuario existe
-     *         pero esta dado de baja
-     * @throws ValidacionNegocioException con PERSONA_NO_ENCONTRADA si la PDI no
-     *         conoce la cedula, o MENOR_DE_EDAD
+     * @throws ConflictoException con YA_ES_FUNCIONARIO si ya tenia el rol
+     * @throws ValidacionNegocioException con CI_INVALIDA, PERSONA_NO_ENCONTRADA
+     *         o MENOR_DE_EDAD (estas dos ultimas solo si hay que registrarla)
      * @throws ServicioNoDisponibleException con PDI_NO_DISPONIBLE
      */
-    UUID asegurarEncargado(String ci);
+    DetalleUsuarioDto agregarFuncionario(String ci);
+
+    /**
+     * Caso de uso 3.4.8, paso 5.b: agrega a la persona como encargado de la
+     * empresa. Si todavia no tiene usuario, lo registra con los datos de la
+     * PDI, sin correo ni contrasenia.
+     * <p>
+     * Un encargado solo puede hacerlo en sus propias empresas.
+     *
+     * @throws RecursoNoEncontradoException con EMPRESA_NO_ENCONTRADA si la
+     *         empresa no existe o el caller es un encargado que no la gestiona
+     * @throws ConflictoException con YA_ES_ENCARGADO si ya es encargado de esa
+     *         empresa, o EMPRESA_DADA_DE_BAJA
+     * @throws ValidacionNegocioException con CI_INVALIDA, PERSONA_NO_ENCONTRADA
+     *         o MENOR_DE_EDAD
+     * @throws ServicioNoDisponibleException con PDI_NO_DISPONIBLE
+     */
+    DetalleUsuarioDto agregarEncargado(String ci, UUID empresaId);
+
+    /**
+     * Igual que {@link #agregarEncargado}, con el rol de chofer
+     * (YA_ES_CHOFER si ya trabaja para esa empresa).
+     */
+    DetalleUsuarioDto agregarChofer(String ci, UUID empresaId);
 
     /**
      * Guarda el correo del usuario si todavia no tiene uno (el que se creo a
@@ -105,4 +131,27 @@ public interface UsuarioServicioLocal {
         PageRequest pageRequest,
         List<Sort<Object>> sorts
     );
+
+    /**
+     * Listado paginado de los choferes activos de la empresa. Los encargados
+     * solo pueden ver los de sus empresas. Si search no es vacio, se filtra
+     * por cedula, nombre y apellido ignorando mayusculas y tildes.
+     */
+    Page<ResumenChoferDto> listarChoferesDeEmpresa(
+        UUID empresaId,
+        String search,
+        PageRequest pageRequest,
+        List<Sort<Object>> sorts
+    );
+
+    /**
+     * Detalle de un chofer activo de la empresa. Los encargados solo pueden
+     * verlo en sus empresas.
+     *
+     * @throws RecursoNoEncontradoException con EMPRESA_NO_ENCONTRADA si la
+     *         empresa no existe o el caller es un encargado que no la gestiona,
+     *         o con CHOFER_NO_ENCONTRADO si no es chofer activo de la empresa
+     */
+    DetalleChoferDto obtenerChoferDeEmpresa(UUID empresaId, UUID choferId)
+        throws RecursoNoEncontradoException;
 }

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -196,6 +197,21 @@ class EmpresaServicioTest {
         assertEquals(1, empresas.size());
         assertEquals(empresa.getId(), empresas.get(0).id());
         verifyNoInteractions(servicio.encargadoRepositorio);
+    }
+
+    @Test
+    void listarTodasDevuelveLasEmpresasQueDaElRepositorio() {
+        empresa.setNombre("Transportes SA");
+        when(servicio.empresaRepositorio.sinPaginar(true)).thenReturn(
+            List.of(empresa)
+        );
+
+        List<ResumenEmpresaDto> empresas = servicio.listarTodas(true);
+
+        assertEquals(1, empresas.size());
+        assertEquals(empresa.getId(), empresas.get(0).id());
+        assertEquals("Transportes SA", empresas.get(0).nombre());
+        verify(servicio.empresaRepositorio, never()).sinPaginar(false);
     }
 
     @Test
@@ -436,17 +452,13 @@ class EmpresaServicioTest {
     @Test
     void crearEmpresaAsociaAlEncargadoDeLaCedulaNormalizada() {
         insertarEmpresas();
-        UUID encargadoId = UUID.randomUUID();
-        when(servicio.usuarioServicio.asegurarEncargado("12345678")).thenReturn(
-            encargadoId
-        );
 
         DetalleEmpresaDto detalle = servicio.crearEmpresa(alta("123", CI));
 
         assertEquals("Nueva", detalle.nombre());
         assertEquals("OTRO", detalle.rubro());
-        verify(servicio.encargadoRepositorio).asociar(
-            encargadoId,
+        verify(servicio.usuarioServicio).agregarEncargado(
+            "12345678",
             detalle.id()
         );
     }
@@ -487,22 +499,23 @@ class EmpresaServicioTest {
     }
 
     @Test
-    void siNoSePuedeObtenerElEncargadoNoCreaLaEmpresa() {
-        when(servicio.usuarioServicio.asegurarEncargado("12345678")).thenThrow(
-            new ValidacionNegocioException(
-                CodigoError.PERSONA_NO_ENCONTRADA,
-                "La PDI no tiene registrada la cedula"
-            )
-        );
+    void siFallaElAltaDelEncargadoLaExcepcionRevierteLaEmpresa() {
+        insertarEmpresas();
+        when(servicio.usuarioServicio.agregarEncargado(eq("12345678"), any()))
+            .thenThrow(
+                new ValidacionNegocioException(
+                    CodigoError.PERSONA_NO_ENCONTRADA,
+                    "La PDI no tiene registrada la cedula"
+                )
+            );
 
         ValidacionNegocioException e = assertThrows(
             ValidacionNegocioException.class,
             () -> servicio.crearEmpresa(alta("123", CI))
         );
 
+        // la transaccion del EJB se revierte al propagarse la excepcion
         assertEquals(CodigoError.PERSONA_NO_ENCONTRADA, e.codigo());
-        verify(servicio.empresaRepositorio, never()).insert(any());
-        verify(servicio.encargadoRepositorio, never()).asociar(any(), any());
     }
 
     private static ModificarEmpresaDto modificacion(

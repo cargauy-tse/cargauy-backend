@@ -18,15 +18,20 @@ import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
 import java.util.Set;
 import java.util.UUID;
+import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.paginacion.PaginaDto;
 import uy.carga.tse.datatypes.paginacion.PaginacionParams;
+import uy.carga.tse.datatypes.usuario.AgregarCiudadanoDto;
+import uy.carga.tse.datatypes.usuario.AgregarFuncionarioDto;
 import uy.carga.tse.datatypes.usuario.CrearUsuarioDto;
 import uy.carga.tse.datatypes.usuario.DetalleUsuarioDto;
 import uy.carga.tse.datatypes.usuario.FiltroUsuarioParams;
 import uy.carga.tse.datatypes.usuario.ModificarUsuarioDto;
 import uy.carga.tse.datatypes.usuario.ResumenUsuarioDto;
+import uy.carga.tse.entidades.enums.Rol;
 import uy.carga.tse.entidades.enums.Roles;
 import uy.carga.tse.logica.autenticacion.RolesUsuario;
+import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.usuario.UsuarioServicioLocal;
 
 @RolesAllowed(Roles.ADMINISTRADOR)
@@ -72,16 +77,30 @@ public class UsuarioResource {
     }
 
     @POST
-    public Response crear(@Valid CrearUsuarioDto dto) {
-        DetalleUsuarioDto creado = usuarioServicio.crearUsuarioInterno(dto);
-        return Response.created(
-            uriInfo
-                .getAbsolutePathBuilder()
-                .path(creado.id().toString())
-                .build()
-        )
-            .entity(creado)
-            .build();
+    public Response crearUsuarioInterno(@Valid CrearUsuarioDto dto) {
+        return creado(usuarioServicio.crearUsuarioInterno(dto));
+    }
+
+    @POST
+    @Path("/funcionarios")
+    public Response agregarFuncionario(@Valid AgregarFuncionarioDto dto) {
+        return creado(usuarioServicio.agregarFuncionario(dto.ci()));
+    }
+
+    @POST
+    @Path("/ciudadanos")
+    @RolesAllowed({
+        Roles.ADMINISTRADOR,
+        Roles.FUNCIONARIO,
+        Roles.ENCARGADO_EMPRESA,
+    })
+    public Response agregarCiudadano(@Valid AgregarCiudadanoDto dto) {
+        Rol rol = rolCiudadano(dto.rol());
+        return creado(
+            rol == Rol.CHOFER
+                ? usuarioServicio.agregarChofer(dto.ci(), dto.empresaId())
+                : usuarioServicio.agregarEncargado(dto.ci(), dto.empresaId())
+        );
     }
 
     @PUT
@@ -103,5 +122,34 @@ public class UsuarioResource {
     @Path("/{id}/alta")
     public DetalleUsuarioDto darDeAlta(@PathParam("id") UUID id) {
         return usuarioServicio.darDeAlta(id);
+    }
+
+    private Response creado(DetalleUsuarioDto usuario) {
+        return Response.created(
+            uriInfo
+                .getBaseUriBuilder()
+                .path(UsuarioResource.class)
+                .path(usuario.id().toString())
+                .build()
+        )
+            .entity(usuario)
+            .build();
+    }
+
+    private static Rol rolCiudadano(String valor) {
+        try {
+            Rol rol = Rol.valueOf(valor.trim().toUpperCase());
+            if (rol == Rol.CHOFER || rol == Rol.ENCARGADO_EMPRESA) {
+                return rol;
+            }
+        } catch (IllegalArgumentException e) {
+            // se informa abajo, igual que un rol de otro tipo
+        }
+        throw new ValidacionNegocioException(
+            CodigoError.ROL_INVALIDO,
+            "Rol invalido: " +
+                valor +
+                ". Valores posibles: CHOFER, ENCARGADO_EMPRESA"
+        );
     }
 }

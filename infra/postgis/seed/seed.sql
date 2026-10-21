@@ -52,7 +52,7 @@ on conflict do nothing;
 
 -- Configuracion del sistema (los Duration se guardan en nanosegundos: descargo 5 dias, viaje maximo 48 h, recurrencia 365 dias)
 insert into configuraciones_sistema (id, periodo_descargo, periodo_maximo_viaje, tolerancia_desvio_ruta, tolerancia_diferencia_peso_balanzas, tolerancia_exceso_carga, cantidad_infracciones_recurrentes, periodo_infraccion_recurrente)
-select '50000000-0000-0000-0000-000000000001', 432000000000000, 172800000000000, 5.00, 2.000, 5.000, 5, 31536000000000000
+select '50000000-0000-0000-0000-000000000001', 432000000000000, 172800000000000, 5.00, 100.000, 1000.000, 5, 31536000000000000
 where not exists (select 1 from configuraciones_sistema);
 
 commit;

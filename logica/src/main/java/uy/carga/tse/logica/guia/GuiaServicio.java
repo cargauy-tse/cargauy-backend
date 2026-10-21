@@ -22,7 +22,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import uy.carga.tse.datatypes.chofer.ResumenChoferDto;
+import uy.carga.tse.datatypes.chofer.ChoferDisponibleDto;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.guia.CoordenadaDto;
 import uy.carga.tse.datatypes.guia.CrearGuiaDto;
@@ -234,7 +234,7 @@ public class GuiaServicio implements GuiaServicioLocal {
     }
 
     @Override
-    public List<ResumenChoferDto> choferesDisponibles(
+    public List<ChoferDisponibleDto> choferesDisponibles(
         UUID empresaId,
         String fecha,
         UUID guiaExcluida
@@ -247,7 +247,7 @@ public class GuiaServicio implements GuiaServicioLocal {
             .activosDeEmpresa(empresaId)
             .stream()
             .map(c ->
-                guiaMapper.aResumenChofer(
+                guiaMapper.aChoferDisponible(
                     c,
                     viajesDe(viajes, c.getUsuario().getId())
                 )

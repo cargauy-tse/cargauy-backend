@@ -81,6 +81,18 @@ public interface GuiaRepositorio extends CrudRepository<Guia, UUID> {
     List<AsignacionGuia> asignaciones(Collection<UUID> ids);
 
     /**
+     * Guias de la empresa asignadas al chofer con ese id de usuario, de la
+     * mas reciente a la mas vieja.
+     */
+    @Query(
+        "from Guia g join fetch g.chofer" +
+            " where g.chofer.usuario.id = :usuarioId" +
+            " and g.empresa.id = :empresaId" +
+            " order by g.fecha desc"
+    )
+    List<Guia> deChoferEnEmpresa(UUID usuarioId, UUID empresaId);
+
+    /**
      * Ids de usuario de los choferes que tienen alguna guia en la fecha, uno
      * por guia (de cualquier empresa: un chofer puede trabajar para varias).
      * Si guiaExcluida no es null no se cuenta esa guia (la que se esta

@@ -73,9 +73,9 @@ public class EmpresaServicio implements EmpresaServicioLocal {
     Clock reloj = Clock.systemUTC();
 
     /**
-     * Caso de uso 3.4.8. Todo corre en una transaccion: si falla la
-     * resolucion del encargado (PDI, menor de edad, etc.) no queda ni el
-     * usuario ni la empresa.
+     * Caso de uso 3.4.8. Todo corre en una transaccion: si falla el alta del
+     * encargado (PDI, menor de edad, etc.) no queda ni el usuario ni la
+     * empresa.
      */
     @Override
     public DetalleEmpresaDto crearEmpresa(CrearEmpresaDto dto) {
@@ -93,9 +93,8 @@ public class EmpresaServicio implements EmpresaServicioLocal {
             throw numeroEnUso(empresa.getNumero());
         }
 
-        UUID encargadoId = usuarioServicio.asegurarEncargado(ci);
         Empresa creada = empresaRepositorio.insert(empresa);
-        encargadoRepositorio.asociar(encargadoId, creada.getId());
+        usuarioServicio.agregarEncargado(ci, creada.getId());
 
         // Recien creada no puede tener permiso
         return empresaMapper.aDetalle(creada, Adjuntos.vacio());
@@ -174,6 +173,15 @@ public class EmpresaServicio implements EmpresaServicioLocal {
             empresaRepositorio.todas(pageRequest, Persistencia.orden(sorts)),
             empresaMapper::aResumen
         );
+    }
+
+    @Override
+    public List<ResumenEmpresaDto> listarTodas(boolean soloActivas) {
+        return empresaRepositorio
+            .sinPaginar(soloActivas)
+            .stream()
+            .map(empresaMapper::aResumen)
+            .toList();
     }
 
     @Override

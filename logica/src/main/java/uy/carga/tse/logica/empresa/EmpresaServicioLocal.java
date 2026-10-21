@@ -23,12 +23,11 @@ public interface EmpresaServicioLocal {
     /**
      * Caso de uso 3.4.8: registra la empresa y le asocia como encargado al
      * ciudadano de la cedula indicada (ver
-     * {@code UsuarioServicioLocal.asegurarEncargado}).
+     * {@code UsuarioServicioLocal.agregarEncargado}).
      *
      * @throws ValidacionNegocioException con CI_INVALIDA, RUBRO_INVALIDO,
      *         PERSONA_NO_ENCONTRADA o MENOR_DE_EDAD
-     * @throws ConflictoException con NUMERO_EMPRESA_EN_USO o
-     *         USUARIO_DADO_DE_BAJA
+     * @throws ConflictoException con NUMERO_EMPRESA_EN_USO
      * @throws ServicioNoDisponibleException con PDI_NO_DISPONIBLE
      */
     DetalleEmpresaDto crearEmpresa(CrearEmpresaDto dto);
@@ -45,6 +44,13 @@ public interface EmpresaServicioLocal {
         PageRequest pageRequest,
         List<Sort<Object>> sorts
     );
+
+    /**
+     * Todas las empresas por nombre, sin paginar.
+     *
+     * @param soloActivas true para excluir las dadas de baja
+     */
+    List<ResumenEmpresaDto> listarTodas(boolean soloActivas);
 
     /**
      * Empresas del que llama, por nombre: las que gestiona si es encargado,

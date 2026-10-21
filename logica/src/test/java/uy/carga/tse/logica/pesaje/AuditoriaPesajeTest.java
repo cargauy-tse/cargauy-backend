@@ -50,7 +50,7 @@ class AuditoriaPesajeTest {
     private final AuditoriaPesaje auditoria = new AuditoriaPesaje();
     private final MutableClock reloj = new MutableClock(AHORA);
     private final EjecucionTarea marca = new EjecucionTarea();
-    // Tara 9000 + capacidad 28000 con 5 % de tolerancia: maximo 38400 kg
+    // Tara 9000 + capacidad 28000 con 1400 kg de tolerancia: maximo 38400 kg
     private final PesoVehiculo sab = new PesoVehiculo(
         UUID.randomUUID(),
         UUID.randomUUID(),
@@ -81,7 +81,7 @@ class AuditoriaPesajeTest {
             Optional.of(marca)
         );
         ConfiguracionSistema configuracion = new ConfiguracionSistema();
-        configuracion.setToleranciaExcesoCarga(new BigDecimal("5.000"));
+        configuracion.setToleranciaExcesoCarga(new BigDecimal("1400.000"));
         when(auditoria.configuracionRepositorio.actual()).thenReturn(
             Optional.of(configuracion)
         );
@@ -139,8 +139,8 @@ class AuditoriaPesajeTest {
         assertEquals(new BigDecimal("9000.000"), evidencia.get("pesoVehiculo"));
         assertEquals(new BigDecimal("28000.000"), evidencia.get("capacidad"));
         assertEquals(
-            new BigDecimal("5.000"),
-            evidencia.get("toleranciaPorcentaje")
+            new BigDecimal("1400.000"),
+            evidencia.get("toleranciaKg")
         );
         assertEquals(
             new BigDecimal("38400.000"),
@@ -380,7 +380,7 @@ class AuditoriaPesajeTest {
     void elMaximoPermitidoAplicaLaToleranciaSobreLaCapacidad() {
         assertEquals(
             new BigDecimal("38400.000"),
-            AuditoriaPesaje.pesoMaximoPermitido(sab, new BigDecimal("5"))
+            AuditoriaPesaje.pesoMaximoPermitido(sab, new BigDecimal("1400"))
         );
         assertEquals(
             new BigDecimal("37000.000"),
