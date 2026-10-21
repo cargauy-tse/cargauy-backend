@@ -48,4 +48,20 @@ public interface UsuarioRepositorio extends CrudRepository<Usuario, UUID> {
         PageRequest pageRequest,
         Order<Usuario> orden
     );
+
+    /** Usuarios con rol de chofer en la empresa que no estan dados de baja. */
+    @Query(
+        "from Usuario u where u.fechaBaja is null" +
+            " and exists (select 1 from Chofer c join c.empresas emp" +
+            " where c.usuario = u and emp.id = :empresaId)" +
+            " and (cast(function('unaccent', lower(u.ci)) as String) like :patron escape '\\'" +
+            " or cast(function('unaccent', lower(u.nombre)) as String) like :patron escape '\\'" +
+            " or cast(function('unaccent', lower(u.apellido)) as String) like :patron escape '\\')"
+    )
+    Page<Usuario> choferesDeEmpresa(
+        UUID empresaId,
+        String patron,
+        PageRequest pageRequest,
+        Order<Usuario> orden
+    );
 }

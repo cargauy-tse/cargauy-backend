@@ -8,6 +8,7 @@ import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
 import org.mapstruct.Named;
+import uy.carga.tse.datatypes.chofer.ResumenChoferDto;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.usuario.CrearUsuarioDto;
 import uy.carga.tse.datatypes.usuario.DetalleSesionDto;
@@ -53,6 +54,8 @@ public abstract class UsuarioMapper {
 
     @Mapping(target = "roles", qualifiedByName = "roles")
     public abstract DetalleUsuarioDto aDetalle(Usuario usuario, Set<Rol> roles);
+
+    public abstract ResumenChoferDto aResumenChofer(Usuario usuario);
 
     @Mapping(target = "tipo", constant = "Bearer")
     public abstract DetalleSesionDto aDetalle(Sesion sesion, Usuario usuario);
