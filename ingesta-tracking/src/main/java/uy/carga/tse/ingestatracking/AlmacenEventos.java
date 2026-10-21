@@ -78,6 +78,7 @@ class AlmacenEventos {
         return new Document("_id", evento.id())
             .append("matricula", evento.matricula())
             .append("timestamp", Date.from(evento.timestamp()))
-            .append("geom", geom);
+            .append("geom", geom)
+            .append("recibidoEn", new Date());
     }
 }

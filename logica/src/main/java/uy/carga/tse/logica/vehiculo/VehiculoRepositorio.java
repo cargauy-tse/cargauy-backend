@@ -7,6 +7,7 @@ import jakarta.data.repository.CrudRepository;
 import jakarta.data.repository.Query;
 import jakarta.data.repository.Repository;
 import jakarta.transaction.Transactional;
+import java.util.Optional;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -52,6 +53,15 @@ public interface VehiculoRepositorio extends CrudRepository<Vehiculo, UUID> {
             " from Vehiculo v where v.matricula in :matriculas"
     )
     List<PesoVehiculo> pesosPorMatricula(Collection<String> matriculas);
+
+    /** Todos los vehiculos de la empresa, con su ITV y PNC. */
+    @Query(
+        "from Vehiculo v" +
+            " left join fetch v.inspeccionTecnicaVehicular" +
+            " left join fetch v.permisoNacionalDeCirculacion" +
+            " where v.matricula = :matricula"
+    )
+    Optional<Vehiculo> porMatricula(String matricula);
 
     /** Todos los vehiculos de la empresa, con su ITV y PNC. */
     @Query(
