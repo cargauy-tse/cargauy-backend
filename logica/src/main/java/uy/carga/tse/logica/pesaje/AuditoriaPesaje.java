@@ -90,7 +90,6 @@ public class AuditoriaPesaje {
     // Matriculas por consulta a la base (parametros del "in")
     static final int LOTE_MATRICULAS = 500;
 
-    private static final BigDecimal CIEN = BigDecimal.valueOf(100);
 
     private static final Logger log = LoggerFactory.getLogger(
         AuditoriaPesaje.class
@@ -304,17 +303,15 @@ public class AuditoriaPesaje {
         );
     }
 
-    /** Tara + capacidad * (1 + tolerancia / 100), en kg. */
+    /** Tara + capacidad + tolerancia, en kg. */
     static BigDecimal pesoMaximoPermitido(
         PesoVehiculo vehiculo,
-        BigDecimal toleranciaPorcentaje
+        BigDecimal toleranciaKg
     ) {
-        BigDecimal factor = BigDecimal.ONE.add(
-            toleranciaPorcentaje.divide(CIEN, 6, RoundingMode.HALF_UP)
-        );
         return vehiculo
             .peso()
-            .add(vehiculo.capacidad().multiply(factor))
+            .add(vehiculo.capacidad())
+            .add(toleranciaKg)
             .setScale(3, RoundingMode.HALF_UP);
     }
 
@@ -332,7 +329,7 @@ public class AuditoriaPesaje {
         evidencia.put("pesoRegistrado", pesaje.peso());
         evidencia.put("pesoVehiculo", vehiculo.peso());
         evidencia.put("capacidad", vehiculo.capacidad());
-        evidencia.put("toleranciaPorcentaje", tolerancia);
+        evidencia.put("toleranciaKg", tolerancia);
         evidencia.put("pesoMaximoPermitido", maximo);
         evidencia.put("exceso", pesaje.peso().subtract(maximo));
         return new NuevaInfraccion(

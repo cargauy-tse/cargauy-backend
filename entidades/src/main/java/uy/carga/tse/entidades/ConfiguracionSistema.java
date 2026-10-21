@@ -20,7 +20,7 @@ import lombok.Setter;
 @NoArgsConstructor
 public class ConfiguracionSistema extends EntidadBase {
 
-    // Porcentaje de tolerancia sobre la capacidad del vehiculo
+    // Tolerancia sobre la capacidad del vehiculo, en kg
     @Column(
         name = "tolerancia_exceso_carga",
         nullable = false,
@@ -44,7 +44,7 @@ public class ConfiguracionSistema extends EntidadBase {
     @Column(name = "periodo_maximo_viaje", nullable = false)
     private Duration periodoMaximoViaje;
 
-    // Porcentaje de diferencia aceptado entre los pesos de las balanzas
+    // Diferencia maxima aceptada entre los pesos de las balanzas, en kg
     @Column(
         name = "tolerancia_diferencia_peso_balanzas",
         nullable = false,
