@@ -8,6 +8,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.BeanParam;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.FormParam;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
@@ -15,6 +16,7 @@ import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.EntityPart;
 import jakarta.ws.rs.core.MediaType;
@@ -71,6 +73,20 @@ public class EmpresaResource {
                 params.toSorts(CAMPOS_ORDENABLES)
             )
         );
+    }
+
+    /**
+     * Todas las empresas por nombre, sin paginar, para el administrador (por
+     * ejemplo para elegir una al dar de alta choferes o encargados).
+     * {@code soloActivas=true} excluye las dadas de baja.
+     */
+    @GET
+    @Path("/todas")
+    @RolesAllowed(Roles.ADMINISTRADOR)
+    public List<ResumenEmpresaDto> listarTodas(
+        @QueryParam("soloActivas") @DefaultValue("false") boolean soloActivas
+    ) {
+        return empresaServicio.listarTodas(soloActivas);
     }
 
     /**

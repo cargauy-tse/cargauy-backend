@@ -11,12 +11,14 @@ import java.text.Normalizer;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import uy.carga.tse.datatypes.chofer.ResumenChoferDto;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.usuario.CrearUsuarioDto;
 import uy.carga.tse.datatypes.usuario.DetalleUsuarioDto;
@@ -26,23 +28,34 @@ import uy.carga.tse.datatypes.usuario.ResumenUsuarioDto;
 import uy.carga.tse.entidades.Administrador;
 import uy.carga.tse.entidades.Autoridad;
 import uy.carga.tse.entidades.Chofer;
+import uy.carga.tse.entidades.Empresa;
 import uy.carga.tse.entidades.EncargadoEmpresa;
 import uy.carga.tse.entidades.Funcionario;
 import uy.carga.tse.entidades.Usuario;
 import uy.carga.tse.entidades.enums.Rol;
+import uy.carga.tse.entidades.enums.Roles;
 import uy.carga.tse.logica.autenticacion.HashContrasenia;
 import uy.carga.tse.logica.autenticacion.RolesUsuario;
 import uy.carga.tse.logica.autenticacion.gubuy.PersonasPdi;
+import uy.carga.tse.logica.comun.Cedula;
 import uy.carga.tse.logica.comun.Persistencia;
 import uy.carga.tse.logica.comun.excepciones.ConflictoException;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
+import uy.carga.tse.logica.empresa.AccesoEmpresa;
+import uy.carga.tse.logica.empresa.EmpresaRepositorio;
 
 @Stateless
 public class UsuarioServicio implements UsuarioServicioLocal {
 
     /** Valor de los filtros de estado y rol que no restringe. */
     private static final String TODOS = "TODOS";
+
+    /** Roles de los usuarios internos: los unicos que lleva su alta manual. */
+    private static final Set<Rol> ROLES_INTERNOS = EnumSet.of(
+        Rol.ADMINISTRADOR,
+        Rol.AUTORIDAD
+    );
 
     @Inject
     UsuarioRepositorio usuarioRepositorio;
@@ -63,6 +76,9 @@ public class UsuarioServicio implements UsuarioServicioLocal {
     FuncionarioRepositorio funcionarioRepositorio;
 
     @Inject
+    EmpresaRepositorio empresaRepositorio;
+
+    @Inject
     HashContrasenia hashContrasenia;
 
     @Inject
@@ -74,6 +90,9 @@ public class UsuarioServicio implements UsuarioServicioLocal {
     @Inject
     PersonasPdi pdi;
 
+    @Inject
+    AccesoEmpresa accesoEmpresa;
+
     @Resource
     SessionContext contexto;
 
@@ -82,6 +101,13 @@ public class UsuarioServicio implements UsuarioServicioLocal {
     @Override
     public DetalleUsuarioDto crearUsuarioInterno(CrearUsuarioDto dto) {
         Set<Rol> rolesPedidos = usuarioMapper.aRoles(dto);
+        if (!ROLES_INTERNOS.containsAll(rolesPedidos)) {
+            throw new ValidacionNegocioException(
+                CodigoError.ROL_INVALIDO,
+                "Solo se pueden crear usuarios internos con los roles " +
+                    ROLES_INTERNOS
+            );
+        }
         boolean requiereContrasenia =
             rolesPedidos.contains(Rol.ADMINISTRADOR) ||
             rolesPedidos.contains(Rol.AUTORIDAD);
@@ -117,20 +143,91 @@ public class UsuarioServicio implements UsuarioServicioLocal {
     }
 
     @Override
-    public UUID asegurarEncargado(String ci) {
-        Usuario usuario = usuarioRepositorio
-            .porCi(ci)
-            .orElseGet(() -> registrarDesdePdi(ci));
-        if (usuario.estaDeBaja()) {
+    public DetalleUsuarioDto agregarFuncionario(String ci) {
+        Usuario usuario = usuarioGubUy(ci);
+        if (roles.tiene(usuario, Rol.FUNCIONARIO)) {
             throw new ConflictoException(
-                CodigoError.USUARIO_DADO_DE_BAJA,
-                "El usuario con esa cedula esta dado de baja"
+                CodigoError.YA_ES_FUNCIONARIO,
+                "El usuario ya es funcionario"
             );
         }
-        return encargadoEmpresaRepositorio
+        asignarRol(usuario, Rol.FUNCIONARIO);
+        return detalle(usuario);
+    }
+
+    @Override
+    public DetalleUsuarioDto agregarEncargado(String ci, UUID empresaId) {
+        exigirEmpresaAsignable(empresaId);
+        Usuario usuario = usuarioGubUy(ci);
+        EncargadoEmpresa encargado = encargadoEmpresaRepositorio
             .porUsuario(usuario)
-            .orElseGet(() -> nuevoEncargado(usuario))
-            .getId();
+            .orElse(null);
+        if (
+            encargado != null &&
+            encargadoEmpresaRepositorio.gestiona(usuario.getId(), empresaId)
+        ) {
+            throw new ConflictoException(
+                CodigoError.YA_ES_ENCARGADO,
+                "El usuario ya es encargado de la empresa"
+            );
+        }
+        if (encargado == null) {
+            encargado = nuevoEncargado(usuario);
+        }
+        encargadoEmpresaRepositorio.asociar(encargado.getId(), empresaId);
+        return detalle(usuario);
+    }
+
+    @Override
+    public DetalleUsuarioDto agregarChofer(String ci, UUID empresaId) {
+        exigirEmpresaAsignable(empresaId);
+        Usuario usuario = usuarioGubUy(ci);
+        Chofer chofer = choferRepositorio.porUsuario(usuario).orElse(null);
+        if (
+            chofer != null &&
+            choferRepositorio.deEmpresa(usuario.getId(), empresaId).isPresent()
+        ) {
+            throw new ConflictoException(
+                CodigoError.YA_ES_CHOFER,
+                "El usuario ya es chofer de la empresa"
+            );
+        }
+        if (chofer == null) {
+            chofer = nuevoChofer(usuario);
+        }
+        choferRepositorio.asociar(chofer.getId(), empresaId);
+        return detalle(usuario);
+    }
+
+    /** El usuario de la cedula; si no existe, lo registra con los datos de la PDI. */
+    private Usuario usuarioGubUy(String ci) {
+        String cedula = Cedula.normalizar(ci);
+        if (!Cedula.tieneFormatoValido(cedula)) {
+            throw new ValidacionNegocioException(
+                CodigoError.CI_INVALIDA,
+                "La cedula tiene que tener entre 6 y 8 digitos"
+            );
+        }
+        return usuarioRepositorio
+            .porCi(cedula)
+            .orElseGet(() -> registrarDesdePdi(cedula));
+    }
+
+    private void exigirEmpresaAsignable(UUID empresaId) {
+        Empresa empresa = empresaRepositorio
+            .findById(empresaId)
+            .filter(
+                e ->
+                    !contexto.isCallerInRole(Roles.ENCARGADO_EMPRESA) ||
+                    accesoEmpresa.esEncargadoDe(empresaId)
+            )
+            .orElseThrow(() ->
+                new RecursoNoEncontradoException(
+                    CodigoError.EMPRESA_NO_ENCONTRADA,
+                    "Empresa no encontrada: " + empresaId
+                )
+            );
+        AccesoEmpresa.exigirActiva(empresa);
     }
 
     @Override
@@ -148,6 +245,7 @@ public class UsuarioServicio implements UsuarioServicioLocal {
     /**
      * Paso 5.b: la persona no esta registrada. La PDI da los datos que exige
      * Usuario y la fecha de nacimiento para verificar que es mayor de edad.
+     * Se llama con la cedula ya normalizada.
      */
     private Usuario registrarDesdePdi(String ci) {
         PersonasPdi.DatosPersona persona = pdi
@@ -161,7 +259,7 @@ public class UsuarioServicio implements UsuarioServicioLocal {
         if (!persona.esMayorDeEdad(LocalDate.now(reloj))) {
             throw new ValidacionNegocioException(
                 CodigoError.MENOR_DE_EDAD,
-                "El encargado de una empresa tiene que ser mayor de edad"
+                "La persona tiene que ser mayor de edad"
             );
         }
         // sin correo: lo informa gub.uy en su primer ingreso
@@ -248,6 +346,25 @@ public class UsuarioServicio implements UsuarioServicioLocal {
         );
     }
 
+    @Override
+    public Page<ResumenChoferDto> listarChoferesDeEmpresa(
+        UUID empresaId,
+        String search,
+        PageRequest pageRequest,
+        List<Sort<Object>> sorts
+    ) {
+        accesoEmpresa.exigirAcceso(empresaId);
+        return Persistencia.mapear(
+            usuarioRepositorio.choferesDeEmpresa(
+                empresaId,
+                patronBusqueda(search),
+                pageRequest,
+                Persistencia.orden(sorts)
+            ),
+            usuarioMapper::aResumenChofer
+        );
+    }
+
     /**
      * Patron LIKE (en minusculas y sin tildes) para buscar search dentro de
      * la cedula, el nombre y el apellido. Escapa los comodines del usuario
@@ -318,11 +435,7 @@ public class UsuarioServicio implements UsuarioServicioLocal {
                 r.setUsuario(usuario);
                 autoridadRepositorio.insert(r);
             }
-            case CHOFER -> {
-                Chofer r = new Chofer();
-                r.setUsuario(usuario);
-                choferRepositorio.insert(r);
-            }
+            case CHOFER -> nuevoChofer(usuario);
             case ENCARGADO_EMPRESA -> nuevoEncargado(usuario);
             case FUNCIONARIO -> {
                 Funcionario r = new Funcionario();
@@ -330,6 +443,12 @@ public class UsuarioServicio implements UsuarioServicioLocal {
                 funcionarioRepositorio.insert(r);
             }
         }
+    }
+
+    private Chofer nuevoChofer(Usuario usuario) {
+        Chofer chofer = new Chofer();
+        chofer.setUsuario(usuario);
+        return choferRepositorio.insert(chofer);
     }
 
     private EncargadoEmpresa nuevoEncargado(Usuario usuario) {

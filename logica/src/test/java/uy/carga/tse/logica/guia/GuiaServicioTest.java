@@ -30,7 +30,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import uy.carga.tse.datatypes.error.CodigoError;
-import uy.carga.tse.datatypes.chofer.ResumenChoferDto;
+import uy.carga.tse.datatypes.chofer.ChoferDisponibleDto;
 import uy.carga.tse.datatypes.guia.CoordenadaDto;
 import uy.carga.tse.datatypes.guia.CrearGuiaDto;
 import uy.carga.tse.datatypes.guia.DetalleGuiaDto;
@@ -987,21 +987,21 @@ class GuiaServicioTest {
             servicio.guiaRepositorio.choferesConGuia(HOY.plusDays(1))
         ).thenReturn(List.of(usuarioOcupado.getId()));
 
-        List<ResumenChoferDto> disponibles = servicio.choferesDisponibles(
+        List<ChoferDisponibleDto> disponibles = servicio.choferesDisponibles(
             empresa.getId(),
             HOY.plusDays(1).toString()
         );
 
         assertEquals(
             List.of(
-                new ResumenChoferDto(
+                new ChoferDisponibleDto(
                     usuarioOcupado.getId(),
                     "87654321",
                     "Carlos",
                     "Gomez",
                     1
                 ),
-                new ResumenChoferDto(
+                new ChoferDisponibleDto(
                     usuarioLibre.getId(),
                     "12345678",
                     "Ana",

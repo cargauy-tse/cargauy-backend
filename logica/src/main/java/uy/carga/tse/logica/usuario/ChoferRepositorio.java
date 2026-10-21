@@ -10,6 +10,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.hibernate.annotations.processing.SQL;
 import uy.carga.tse.entidades.Chofer;
 import uy.carga.tse.entidades.Empresa;
 import uy.carga.tse.entidades.Usuario;
@@ -54,4 +55,15 @@ public interface ChoferRepositorio extends CrudRepository<Chofer, UUID> {
             " order by c.usuario.apellido, c.usuario.nombre"
     )
     List<Chofer> activosDeEmpresa(UUID empresaId);
+
+    /**
+     * Asocia el chofer a la empresa. Va por SQL por la misma razon que
+     * {@code EncargadoEmpresaRepositorio.asociar}: la coleccion {@code empresas}
+     * es lazy y el repositorio usa una StatelessSession.
+     */
+    @SQL(
+        "insert into choferes_empresas (chofer_id, empresa_id)" +
+            " values (:choferId, :empresaId)"
+    )
+    void asociar(UUID choferId, UUID empresaId);
 }

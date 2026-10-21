@@ -7,6 +7,7 @@ import jakarta.data.repository.CrudRepository;
 import jakarta.data.repository.Query;
 import jakarta.data.repository.Repository;
 import jakarta.transaction.Transactional;
+import java.util.List;
 import java.util.UUID;
 import uy.carga.tse.entidades.Empresa;
 
@@ -20,6 +21,17 @@ import uy.carga.tse.entidades.Empresa;
 public interface EmpresaRepositorio extends CrudRepository<Empresa, UUID> {
     @Query("from Empresa e left join fetch e.permiso")
     Page<Empresa> todas(PageRequest pageRequest, Order<Empresa> orden);
+
+    /**
+     * Todas las empresas por nombre, sin paginar. Con soloActivas se excluyen
+     * las dadas de baja.
+     */
+    @Query(
+        "from Empresa e left join fetch e.permiso" +
+            " where :soloActivas = false or e.fechaBaja is null" +
+            " order by e.nombre"
+    )
+    List<Empresa> sinPaginar(boolean soloActivas);
 
     /** Si ya hay una empresa con ese numero. */
     @Query("select count(e) > 0 from Empresa e where e.numero = :numero")

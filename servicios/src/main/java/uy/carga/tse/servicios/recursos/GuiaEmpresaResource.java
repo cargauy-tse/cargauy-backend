@@ -17,7 +17,7 @@ import jakarta.ws.rs.core.MediaType;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
-import uy.carga.tse.datatypes.chofer.ResumenChoferDto;
+import uy.carga.tse.datatypes.chofer.ChoferDisponibleDto;
 import uy.carga.tse.datatypes.guia.ResumenGuiaDto;
 import uy.carga.tse.datatypes.paginacion.PaginaDto;
 import uy.carga.tse.datatypes.paginacion.PaginacionParams;
@@ -74,7 +74,7 @@ public class GuiaEmpresaResource {
     @GET
     @Path("/choferes-disponibles")
     @RolesAllowed(Roles.ENCARGADO_EMPRESA)
-    public List<ResumenChoferDto> choferesDisponibles(
+    public List<ChoferDisponibleDto> choferesDisponibles(
         @PathParam("empresaId") UUID empresaId,
         @QueryParam("fecha") @NotBlank String fecha
     ) {

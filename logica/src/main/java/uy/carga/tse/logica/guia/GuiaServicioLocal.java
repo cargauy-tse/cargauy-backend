@@ -7,7 +7,7 @@ import jakarta.ejb.Local;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
-import uy.carga.tse.datatypes.chofer.ResumenChoferDto;
+import uy.carga.tse.datatypes.chofer.ChoferDisponibleDto;
 import uy.carga.tse.datatypes.guia.CrearGuiaDto;
 import uy.carga.tse.datatypes.guia.DetalleGuiaDto;
 import uy.carga.tse.datatypes.guia.ModificarGuiaDto;
@@ -81,5 +81,5 @@ public interface GuiaServicioLocal {
      *
      * @param fecha en formato ISO (yyyy-MM-dd)
      */
-    List<ResumenChoferDto> choferesDisponibles(UUID empresaId, String fecha);
+    List<ChoferDisponibleDto> choferesDisponibles(UUID empresaId, String fecha);
 }
