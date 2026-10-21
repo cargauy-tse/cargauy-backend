@@ -40,9 +40,17 @@ public interface GuiaServicioLocal {
      * Guias de la empresa. Los funcionarios ven las de cualquier empresa, los
      * encargados las de sus empresas y los choferes solo las que tienen
      * asignadas, de una empresa para la que trabajan.
+     *
+     * @param search texto a buscar en el origen, el destino o la matricula
+     *     (no aplica a los choferes); vacio o null no filtra
+     * @param estados nombres de EstadoGuia; vacio o null no filtra
+     * @throws ValidacionNegocioException con ESTADO_GUIA_INVALIDO si algun
+     *     estado no existe
      */
     Page<ResumenGuiaDto> listarPorEmpresa(
         UUID empresaId,
+        String search,
+        List<String> estados,
         PageRequest pageRequest,
         List<Sort<Object>> sorts
     );
@@ -68,11 +76,14 @@ public interface GuiaServicioLocal {
      * la empresa.
      *
      * @param fecha en formato ISO (yyyy-MM-dd)
+     * @param guiaExcluida guia que se esta modificando, que no se cuenta en
+     *     los viajes del dia; null al crear
      */
     List<ResumenVehiculoDto> vehiculosDisponibles(
         UUID empresaId,
         String fecha,
-        BigDecimal pesoCarga
+        BigDecimal pesoCarga,
+        UUID guiaExcluida
     );
 
     /**
@@ -80,6 +91,12 @@ public interface GuiaServicioLocal {
      * en la fecha. Solo para los encargados de la empresa.
      *
      * @param fecha en formato ISO (yyyy-MM-dd)
+     * @param guiaExcluida guia que se esta modificando, que no se cuenta en
+     *     los viajes del dia; null al crear
      */
-    List<ChoferDisponibleDto> choferesDisponibles(UUID empresaId, String fecha);
+    List<ChoferDisponibleDto> choferesDisponibles(
+        UUID empresaId,
+        String fecha,
+        UUID guiaExcluida
+    );
 }

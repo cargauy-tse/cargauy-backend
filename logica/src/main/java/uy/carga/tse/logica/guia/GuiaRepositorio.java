@@ -18,7 +18,8 @@ import uy.carga.tse.entidades.enums.EstadoGuia;
 /**
  * El detalle y el resumen leen el usuario del chofer (choferId es el id del
  * usuario): las consultas traen el chofer con join fetch. findById no lo trae
- * (es LAZY), por eso se usa conChofer.
+ * (es LAZY), por eso se usa conChofer. La matricula y el nombre del chofer
+ * salen de {@link #asignaciones}.
  */
 @Transactional
 @Repository
@@ -26,12 +27,23 @@ public interface GuiaRepositorio extends CrudRepository<Guia, UUID> {
     @Query("from Guia g left join fetch g.chofer where g.id = :id")
     Optional<Guia> conChofer(UUID id);
 
+    /**
+     * Guias de la empresa en alguno de esos estados cuyo origen, destino o
+     * matricula contiene el patron (ver Busqueda#patron; "%" no filtra).
+     * Origen y destino se comparan sin tildes.
+     */
     @Query(
-        "from Guia g left join fetch g.chofer" +
-            " where g.empresa.id = :empresaId"
+        "select g from Guia g left join fetch g.chofer left join g.vehiculo v" +
+            " where g.empresa.id = :empresaId" +
+            " and g.estado in :estados" +
+            " and (cast(function('unaccent', lower(g.origen)) as String) like :patron escape '\\'" +
+            " or cast(function('unaccent', lower(g.destino)) as String) like :patron escape '\\'" +
+            " or lower(v.matricula) like :patron escape '\\')"
     )
     Page<Guia> porEmpresa(
         UUID empresaId,
+        Collection<EstadoGuia> estados,
+        String patron,
         PageRequest pageRequest,
         Order<Guia> orden
     );
@@ -56,6 +68,19 @@ public interface GuiaRepositorio extends CrudRepository<Guia, UUID> {
     );
 
     /**
+     * Matricula y nombre del chofer de esas guias, una fila por guia. No
+     * llamar con la coleccion vacia.
+     */
+    @Query(
+        "select new uy.carga.tse.logica.guia.AsignacionGuia(" +
+            " g.id, v.matricula, u.nombre, u.apellido)" +
+            " from Guia g left join g.vehiculo v left join g.chofer c" +
+            " left join c.usuario u" +
+            " where g.id in :ids"
+    )
+    List<AsignacionGuia> asignaciones(Collection<UUID> ids);
+
+    /**
      * Guias de la empresa asignadas al chofer con ese id de usuario, de la
      * mas reciente a la mas vieja.
      */
@@ -70,19 +95,24 @@ public interface GuiaRepositorio extends CrudRepository<Guia, UUID> {
     /**
      * Ids de usuario de los choferes que tienen alguna guia en la fecha, uno
      * por guia (de cualquier empresa: un chofer puede trabajar para varias).
+     * Si guiaExcluida no es null no se cuenta esa guia (la que se esta
+     * modificando).
      */
     @Query(
         "select c.usuario.id from Guia g join g.chofer c" +
-            " where g.fecha = :fecha"
+            " where g.fecha = :fecha" +
+            " and (:guiaExcluida is null or g.id <> :guiaExcluida)"
     )
-    List<UUID> choferesConGuia(LocalDate fecha);
+    List<UUID> choferesConGuia(LocalDate fecha, UUID guiaExcluida);
 
     /**
      * Ids de los vehiculos que tienen alguna guia en la fecha, uno por guia
-     * (se repite si tiene varias).
+     * (se repite si tiene varias). Si guiaExcluida no es null no se cuenta
+     * esa guia.
      */
     @Query(
-        "select v.id from Guia g join g.vehiculo v where g.fecha = :fecha"
+        "select v.id from Guia g join g.vehiculo v where g.fecha = :fecha" +
+            " and (:guiaExcluida is null or g.id <> :guiaExcluida)"
     )
-    List<UUID> vehiculosConGuia(LocalDate fecha);
+    List<UUID> vehiculosConGuia(LocalDate fecha, UUID guiaExcluida);
 }

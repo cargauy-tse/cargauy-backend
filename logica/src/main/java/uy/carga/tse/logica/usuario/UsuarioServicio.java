@@ -18,6 +18,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import uy.carga.tse.datatypes.chofer.DetalleChoferDto;
 import uy.carga.tse.datatypes.chofer.ResumenChoferDto;
 import uy.carga.tse.datatypes.error.CodigoError;
@@ -32,6 +34,7 @@ import uy.carga.tse.entidades.Chofer;
 import uy.carga.tse.entidades.Empresa;
 import uy.carga.tse.entidades.EncargadoEmpresa;
 import uy.carga.tse.entidades.Funcionario;
+import uy.carga.tse.entidades.Guia;
 import uy.carga.tse.entidades.Usuario;
 import uy.carga.tse.entidades.enums.Rol;
 import uy.carga.tse.entidades.enums.Roles;
@@ -45,6 +48,7 @@ import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.empresa.AccesoEmpresa;
 import uy.carga.tse.logica.empresa.EmpresaRepositorio;
+import uy.carga.tse.logica.guia.AsignacionGuia;
 import uy.carga.tse.logica.guia.GuiaMapper;
 import uy.carga.tse.logica.guia.GuiaRepositorio;
 
@@ -382,16 +386,20 @@ public class UsuarioServicio implements UsuarioServicioLocal {
         accesoEmpresa.exigirAcceso(empresaId);
         return usuarioRepositorio
             .choferDeEmpresa(empresaId, choferId)
-            .map(usuario ->
-                usuarioMapper.aDetalleChofer(
+            .map(usuario -> {
+                List<Guia> guias = guiaRepositorio.deChoferEnEmpresa(
+                    choferId,
+                    empresaId
+                );
+                Map<UUID, AsignacionGuia> porGuia = asignaciones(guias);
+                return usuarioMapper.aDetalleChofer(
                     usuario,
-                    guiaRepositorio
-                        .deChoferEnEmpresa(choferId, empresaId)
+                    guias
                         .stream()
-                        .map(guiaMapper::aResumen)
+                        .map(g -> guiaMapper.aResumen(g, porGuia.get(g.getId())))
                         .toList()
-                )
-            )
+                );
+            })
             .orElseThrow(() ->
                 new RecursoNoEncontradoException(
                     CodigoError.CHOFER_NO_ENCONTRADO,
@@ -503,6 +511,23 @@ public class UsuarioServicio implements UsuarioServicioLocal {
                 new RecursoNoEncontradoException(
                     CodigoError.USUARIO_NO_ENCONTRADO,
                     "Usuario no encontrado: " + id
+                )
+            );
+    }
+
+    /** Matricula y nombre del chofer de cada guia, por id de guia. */
+    private Map<UUID, AsignacionGuia> asignaciones(List<Guia> guias) {
+        if (guias.isEmpty()) {
+            return Map.of();
+        }
+        return guiaRepositorio
+            .asignaciones(guias.stream().map(Guia::getId).toList())
+            .stream()
+            .collect(
+                Collectors.toMap(
+                    AsignacionGuia::guiaId,
+                    Function.identity(),
+                    (a, b) -> a
                 )
             );
     }

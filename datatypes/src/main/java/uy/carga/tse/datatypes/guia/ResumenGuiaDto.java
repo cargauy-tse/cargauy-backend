@@ -17,5 +17,10 @@ public record ResumenGuiaDto(
     // null si la guia no tiene vehiculo asignado
     UUID vehiculoId,
     // Id del usuario chofer; null si la guia no tiene chofer asignado
-    UUID choferId
+    UUID choferId,
+    // null si la guia no tiene vehiculo asignado
+    String vehiculoMatricula,
+    // null si la guia no tiene chofer asignado
+    String choferNombre,
+    String choferApellido
 ) {}

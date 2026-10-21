@@ -9,5 +9,8 @@ public record ResumenVehiculoDto(
     String marca,
     String modelo,
     BigDecimal capacidad,
-    UUID empresaId
+    UUID empresaId,
+    // Solo en los vehiculos disponibles para una guia: guias que ya tiene
+    // asignadas en la fecha consultada. null en los listados de vehiculos
+    Integer viajesEseDia
 ) {}

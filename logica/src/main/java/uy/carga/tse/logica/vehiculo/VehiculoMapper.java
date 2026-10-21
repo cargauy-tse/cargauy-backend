@@ -30,6 +30,7 @@ public interface VehiculoMapper {
     void actualizar(ModificarVehiculoDto dto, @MappingTarget Vehiculo vehiculo);
 
     @Mapping(target = "empresaId", source = "empresa.id")
+    @Mapping(target = "viajesEseDia", ignore = true)
     ResumenVehiculoDto aResumen(Vehiculo vehiculo);
 
     /** ITV y PNC vienen con el vehiculo (@OneToOne inversos, siempre cargados). */
