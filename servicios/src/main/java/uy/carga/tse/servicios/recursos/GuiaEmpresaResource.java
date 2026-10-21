@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 import uy.carga.tse.datatypes.chofer.ResumenChoferDto;
+import uy.carga.tse.datatypes.guia.FiltroGuiaParams;
 import uy.carga.tse.datatypes.guia.ResumenGuiaDto;
 import uy.carga.tse.datatypes.paginacion.PaginaDto;
 import uy.carga.tse.datatypes.paginacion.PaginacionParams;
@@ -38,14 +39,21 @@ public class GuiaEmpresaResource {
     @Inject
     GuiaServicioLocal guiaServicio;
 
+    /**
+     * Filtros opcionales: search (origen, destino o matricula) y estado (se
+     * repite para pedir varios). Los choferes solo filtran por estado.
+     */
     @GET
     public PaginaDto<ResumenGuiaDto> listar(
         @PathParam("empresaId") UUID empresaId,
-        @BeanParam @Valid PaginacionParams params
+        @BeanParam @Valid PaginacionParams params,
+        @BeanParam FiltroGuiaParams filtro
     ) {
         return PaginaDto.de(
             guiaServicio.listarPorEmpresa(
                 empresaId,
+                filtro.getSearch(),
+                filtro.getEstado(),
                 params.toPageRequest(),
                 params.toSorts(GuiaResource.CAMPOS_ORDENABLES)
             )
@@ -54,7 +62,9 @@ public class GuiaEmpresaResource {
 
     /**
      * Vehiculos que se pueden asignar a una guia con esa fecha (yyyy-MM-dd)
-     * y peso de carga (kg). Solo para los encargados de la empresa.
+     * y peso de carga (kg), con los viajes que ya tienen ese dia. Al
+     * modificar una guia se pasa su id en guiaId para no contarla. Solo para
+     * los encargados de la empresa.
      */
     @GET
     @Path("/vehiculos-disponibles")
@@ -62,22 +72,30 @@ public class GuiaEmpresaResource {
     public List<ResumenVehiculoDto> vehiculosDisponibles(
         @PathParam("empresaId") UUID empresaId,
         @QueryParam("fecha") @NotBlank String fecha,
-        @QueryParam("pesoCarga") @NotNull @Positive BigDecimal pesoCarga
+        @QueryParam("pesoCarga") @NotNull @Positive BigDecimal pesoCarga,
+        @QueryParam("guiaId") UUID guiaId
     ) {
-        return guiaServicio.vehiculosDisponibles(empresaId, fecha, pesoCarga);
+        return guiaServicio.vehiculosDisponibles(
+            empresaId,
+            fecha,
+            pesoCarga,
+            guiaId
+        );
     }
 
     /**
-     * Choferes sin otra guia en esa fecha (yyyy-MM-dd). Solo para los
-     * encargados de la empresa.
+     * Choferes activos de la empresa, con los viajes que ya tienen en esa
+     * fecha (yyyy-MM-dd). Al modificar una guia se pasa su id en guiaId para
+     * no contarla. Solo para los encargados de la empresa.
      */
     @GET
     @Path("/choferes-disponibles")
     @RolesAllowed(Roles.ENCARGADO_EMPRESA)
     public List<ResumenChoferDto> choferesDisponibles(
         @PathParam("empresaId") UUID empresaId,
-        @QueryParam("fecha") @NotBlank String fecha
+        @QueryParam("fecha") @NotBlank String fecha,
+        @QueryParam("guiaId") UUID guiaId
     ) {
-        return guiaServicio.choferesDisponibles(empresaId, fecha);
+        return guiaServicio.choferesDisponibles(empresaId, fecha, guiaId);
     }
 }

@@ -7,9 +7,7 @@ import jakarta.data.page.PageRequest;
 import jakarta.ejb.SessionContext;
 import jakarta.ejb.Stateless;
 import jakarta.inject.Inject;
-import java.text.Normalizer;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.vehiculo.CrearVehiculoDto;
@@ -30,6 +28,7 @@ import uy.carga.tse.entidades.enums.Roles;
 import uy.carga.tse.logica.archivos.Adjuntos;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoSubido;
+import uy.carga.tse.logica.comun.Busqueda;
 import uy.carga.tse.logica.comun.Fechas;
 import uy.carga.tse.logica.comun.Persistencia;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
@@ -175,24 +174,9 @@ public class VehiculoServicio implements VehiculoServicioLocal {
         );
     }
 
-    /**
-     * Patron LIKE (en minusculas y sin tildes) para buscar search dentro de
-     * la matricula. Escapa los comodines del usuario con '\\'.
-     */
+    /** Patron LIKE para buscar search dentro de la matricula. */
     static String patronBusqueda(String search) {
-        if (search == null || search.isBlank()) {
-            return "%";
-        }
-        String normalizado = Normalizer.normalize(
-            search.strip(),
-            Normalizer.Form.NFD
-        )
-            .replaceAll("\\p{M}", "")
-            .toLowerCase(Locale.ROOT)
-            .replace("\\", "\\\\")
-            .replace("%", "\\%")
-            .replace("_", "\\_");
-        return "%" + normalizado + "%";
+        return Busqueda.patron(search);
     }
 
     @Override

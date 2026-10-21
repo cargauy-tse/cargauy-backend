@@ -38,7 +38,9 @@ class ConfiguracionJsonTest {
                 "\"ubicacionOrigen\":{\"latitud\":-34.9,\"longitud\":-56.2}," +
                 "\"ubicacionDestino\":{\"latitud\":-31.4,\"longitud\":-58.0}," +
                 "\"estado\":\"INCOMPLETA\",\"vehiculoId\":null," +
-                "\"choferId\":null,\"creado\":\"2026-10-15T12:00:00Z\"}",
+                "\"choferId\":null,\"creado\":\"2026-10-15T12:00:00Z\"," +
+                "\"vehiculoMatricula\":null,\"choferNombre\":null," +
+                "\"choferApellido\":null}",
             jsonb.toJson(detalle())
         );
     }
@@ -92,7 +94,10 @@ class ConfiguracionJsonTest {
             "INCOMPLETA",
             null,
             null,
-            Instant.parse("2026-10-15T12:00:00Z")
+            Instant.parse("2026-10-15T12:00:00Z"),
+            null,
+            null,
+            null
         );
     }
 }

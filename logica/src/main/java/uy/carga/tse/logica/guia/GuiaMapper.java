@@ -13,8 +13,10 @@ import uy.carga.tse.datatypes.guia.CrearGuiaDto;
 import uy.carga.tse.datatypes.guia.DetalleGuiaDto;
 import uy.carga.tse.datatypes.guia.ModificarGuiaDto;
 import uy.carga.tse.datatypes.guia.ResumenGuiaDto;
+import uy.carga.tse.datatypes.vehiculo.ResumenVehiculoDto;
 import uy.carga.tse.entidades.Chofer;
 import uy.carga.tse.entidades.Guia;
+import uy.carga.tse.entidades.Vehiculo;
 import uy.carga.tse.entidades.enums.Rubro;
 import uy.carga.tse.entidades.enums.TipoCarga;
 import uy.carga.tse.logica.comun.ConfiguracionMappers;
@@ -49,16 +51,42 @@ public interface GuiaMapper {
     void actualizar(ModificarGuiaDto dto, @MappingTarget Guia guia);
 
     // Ids de las asociaciones. El del usuario del chofer necesita el chofer
-    // cargado (ver GuiaRepositorio)
-    @Mapping(target = "empresaId", source = "empresa.id")
-    @Mapping(target = "vehiculoId", source = "vehiculo.id")
-    @Mapping(target = "choferId", source = "chofer.usuario.id")
-    DetalleGuiaDto aDetalle(Guia guia);
+    // cargado (ver GuiaRepositorio). La matricula y el nombre del chofer
+    // vienen de la asignacion (null si no se consulto)
+    @Mapping(target = "empresaId", source = "guia.empresa.id")
+    @Mapping(target = "vehiculoId", source = "guia.vehiculo.id")
+    @Mapping(target = "choferId", source = "guia.chofer.usuario.id")
+    @Mapping(
+        target = "vehiculoMatricula",
+        source = "asignacion.vehiculoMatricula"
+    )
+    @Mapping(target = "choferNombre", source = "asignacion.choferNombre")
+    @Mapping(target = "choferApellido", source = "asignacion.choferApellido")
+    DetalleGuiaDto aDetalle(Guia guia, AsignacionGuia asignacion);
 
-    @Mapping(target = "empresaId", source = "empresa.id")
-    @Mapping(target = "vehiculoId", source = "vehiculo.id")
-    @Mapping(target = "choferId", source = "chofer.usuario.id")
-    ResumenGuiaDto aResumen(Guia guia);
+    @Mapping(target = "empresaId", source = "guia.empresa.id")
+    @Mapping(target = "vehiculoId", source = "guia.vehiculo.id")
+    @Mapping(target = "choferId", source = "guia.chofer.usuario.id")
+    @Mapping(
+        target = "vehiculoMatricula",
+        source = "asignacion.vehiculoMatricula"
+    )
+    @Mapping(target = "choferNombre", source = "asignacion.choferNombre")
+    @Mapping(target = "choferApellido", source = "asignacion.choferApellido")
+    ResumenGuiaDto aResumen(Guia guia, AsignacionGuia asignacion);
+
+    // ITV y PNC vienen con el vehiculo (ver VehiculoRepositorio)
+    @Mapping(target = "id", source = "vehiculo.id")
+    @Mapping(target = "matricula", source = "vehiculo.matricula")
+    @Mapping(target = "marca", source = "vehiculo.marca")
+    @Mapping(target = "modelo", source = "vehiculo.modelo")
+    @Mapping(target = "capacidad", source = "vehiculo.capacidad")
+    @Mapping(target = "empresaId", source = "vehiculo.empresa.id")
+    @Mapping(target = "viajesEseDia", source = "viajesEseDia")
+    ResumenVehiculoDto aResumenVehiculo(
+        Vehiculo vehiculo,
+        int viajesEseDia
+    );
 
     // El usuario tiene que venir cargado (ver ChoferRepositorio)
     @Mapping(target = "id", source = "chofer.usuario.id")

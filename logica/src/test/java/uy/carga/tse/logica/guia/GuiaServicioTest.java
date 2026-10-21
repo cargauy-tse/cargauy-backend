@@ -57,7 +57,6 @@ import uy.carga.tse.logica.empresa.AccesoEmpresa;
 import uy.carga.tse.logica.empresa.EmpresaRepositorio;
 import uy.carga.tse.logica.testsupport.MutableClock;
 import uy.carga.tse.logica.usuario.ChoferRepositorio;
-import uy.carga.tse.logica.vehiculo.VehiculoMapperImpl;
 import uy.carga.tse.logica.vehiculo.VehiculoRepositorio;
 
 class GuiaServicioTest {
@@ -102,7 +101,6 @@ class GuiaServicioTest {
         servicio.contexto = mock(SessionContext.class);
         servicio.reloj = reloj;
         servicio.guiaMapper = new GuiaMapperImpl();
-        servicio.vehiculoMapper = new VehiculoMapperImpl();
 
         vehiculo.setEmpresa(empresa);
         vehiculo.setCapacidad(new BigDecimal("20000"));
@@ -654,12 +652,16 @@ class GuiaServicioTest {
             servicio.guiaRepositorio.porEmpresa(
                 eq(empresa.getId()),
                 any(),
+                any(),
+                any(),
                 any()
             )
         ).thenReturn(pagina());
 
         Page<ResumenGuiaDto> resultado = servicio.listarPorEmpresa(
             empresa.getId(),
+            null,
+            null,
             PageRequest.ofPage(1),
             List.of()
         );
@@ -678,7 +680,13 @@ class GuiaServicioTest {
         ExcepcionNegocio e = assertThrows(
             RecursoNoEncontradoException.class,
             () ->
-                servicio.listarPorEmpresa(id, PageRequest.ofPage(1), List.of())
+                servicio.listarPorEmpresa(
+                    id,
+                    null,
+                    null,
+                    PageRequest.ofPage(1),
+                    List.of()
+                )
         );
         assertEquals(CodigoError.EMPRESA_NO_ENCONTRADA, e.codigo());
     }
@@ -689,12 +697,16 @@ class GuiaServicioTest {
             servicio.guiaRepositorio.porEmpresa(
                 eq(empresa.getId()),
                 any(),
+                any(),
+                any(),
                 any()
             )
         ).thenReturn(pagina());
 
         Page<ResumenGuiaDto> resultado = servicio.listarPorEmpresa(
             empresa.getId(),
+            null,
+            null,
             PageRequest.ofPage(1),
             List.of()
         );
@@ -714,6 +726,8 @@ class GuiaServicioTest {
             () ->
                 servicio.listarPorEmpresa(
                     empresa.getId(),
+                    null,
+                    null,
                     PageRequest.ofPage(1),
                     List.of()
                 )
@@ -742,12 +756,16 @@ class GuiaServicioTest {
 
         Page<ResumenGuiaDto> resultado = servicio.listarPorEmpresa(
             empresa.getId(),
+            null,
+            null,
             PageRequest.ofPage(1),
             List.of()
         );
 
         assertEquals(1, resultado.content().size());
         verify(servicio.guiaRepositorio, never()).porEmpresa(
+            any(),
+            any(),
             any(),
             any(),
             any()
@@ -769,6 +787,8 @@ class GuiaServicioTest {
             () ->
                 servicio.listarPorEmpresa(
                     empresa.getId(),
+                    null,
+                    null,
                     PageRequest.ofPage(1),
                     List.of()
                 )
@@ -887,8 +907,14 @@ class GuiaServicioTest {
         );
 
         assertEquals("PENDIENTE", detalle.estado());
-        verify(servicio.guiaRepositorio, never()).choferesConGuia(any());
-        verify(servicio.guiaRepositorio, never()).vehiculosConGuia(any());
+        verify(servicio.guiaRepositorio, never()).choferesConGuia(
+            any(),
+            any()
+        );
+        verify(servicio.guiaRepositorio, never()).vehiculosConGuia(
+            any(),
+            any()
+        );
     }
 
     @Test
@@ -897,17 +923,23 @@ class GuiaServicioTest {
         when(
             servicio.vehiculoRepositorio.todosDeEmpresa(empresa.getId())
         ).thenReturn(List.of(vehiculo, libre));
+        when(
+            servicio.guiaRepositorio.vehiculosConGuia(HOY.plusDays(1), null)
+        ).thenReturn(List.of(vehiculo.getId(), vehiculo.getId()));
 
         List<ResumenVehiculoDto> disponibles =
             servicio.vehiculosDisponibles(
                 empresa.getId(),
                 HOY.plusDays(1).toString(),
-                new BigDecimal("15000")
+                new BigDecimal("15000"),
+                null
             );
 
         assertEquals(2, disponibles.size());
         assertEquals(vehiculo.getId(), disponibles.get(0).id());
+        assertEquals(2, disponibles.get(0).viajesEseDia());
         assertEquals(libre.getId(), disponibles.get(1).id());
+        assertEquals(0, disponibles.get(1).viajesEseDia());
     }
 
     @Test
@@ -930,7 +962,8 @@ class GuiaServicioTest {
             servicio.vehiculosDisponibles(
                 empresa.getId(),
                 HOY.plusDays(1).toString(),
-                new BigDecimal("15000")
+                new BigDecimal("15000"),
+                null
             );
 
         assertEquals(1, disponibles.size());
@@ -949,7 +982,8 @@ class GuiaServicioTest {
             servicio.vehiculosDisponibles(
                 empresa.getId(),
                 HOY.toString(),
-                BigDecimal.ONE
+                BigDecimal.ONE,
+                null
             )
         );
         assertEquals(CodigoError.EMPRESA_NO_ENCONTRADA, e.codigo());
@@ -962,7 +996,8 @@ class GuiaServicioTest {
             servicio.vehiculosDisponibles(
                 empresa.getId(),
                 "13/10/2026",
-                BigDecimal.ONE
+                BigDecimal.ONE,
+                null
             )
         );
         assertEquals(CodigoError.FECHA_INVALIDA, e.codigo());
@@ -984,12 +1019,13 @@ class GuiaServicioTest {
             servicio.choferRepositorio.activosDeEmpresa(empresa.getId())
         ).thenReturn(List.of(chofer, libre));
         when(
-            servicio.guiaRepositorio.choferesConGuia(HOY.plusDays(1))
+            servicio.guiaRepositorio.choferesConGuia(HOY.plusDays(1), null)
         ).thenReturn(List.of(usuarioOcupado.getId()));
 
         List<ResumenChoferDto> disponibles = servicio.choferesDisponibles(
             empresa.getId(),
-            HOY.plusDays(1).toString()
+            HOY.plusDays(1).toString(),
+            null
         );
 
         assertEquals(
@@ -1024,7 +1060,8 @@ class GuiaServicioTest {
                 servicio.vehiculosDisponibles(
                     empresa.getId(),
                     HOY.plusDays(1).toString(),
-                    new BigDecimal("15000")
+                    new BigDecimal("15000"),
+                    null
                 )
         );
         rechaza(
@@ -1033,7 +1070,8 @@ class GuiaServicioTest {
             () ->
                 servicio.choferesDisponibles(
                     empresa.getId(),
-                    HOY.plusDays(1).toString()
+                    HOY.plusDays(1).toString(),
+                    null
                 )
         );
     }
@@ -1045,9 +1083,239 @@ class GuiaServicioTest {
         );
 
         assertThrows(RecursoNoEncontradoException.class, () ->
-            servicio.choferesDisponibles(empresa.getId(), HOY.toString())
+            servicio.choferesDisponibles(empresa.getId(), HOY.toString(), null)
         );
         verifyNoInteractions(servicio.choferRepositorio);
+    }
+
+    // Filtros del listado y datos de la asignacion
+
+    @Test
+    void elListadoSinFiltrosPideTodosLosEstadosYNoFiltraPorTexto() {
+        when(
+            servicio.guiaRepositorio.porEmpresa(
+                eq(empresa.getId()),
+                eq(EnumSet.allOf(EstadoGuia.class)),
+                eq("%"),
+                any(),
+                any()
+            )
+        ).thenReturn(pagina());
+
+        Page<ResumenGuiaDto> resultado = servicio.listarPorEmpresa(
+            empresa.getId(),
+            "  ",
+            List.of(),
+            PageRequest.ofPage(1),
+            List.of()
+        );
+
+        assertEquals(1, resultado.content().size());
+    }
+
+    @Test
+    void elListadoFiltraPorEstadosYTextoSinTildes() {
+        when(
+            servicio.guiaRepositorio.porEmpresa(
+                eq(empresa.getId()),
+                eq(EnumSet.of(EstadoGuia.PENDIENTE, EstadoGuia.EN_CURSO)),
+                eq("%paysandu%"),
+                any(),
+                any()
+            )
+        ).thenReturn(pagina());
+
+        Page<ResumenGuiaDto> resultado = servicio.listarPorEmpresa(
+            empresa.getId(),
+            " Paysandú ",
+            List.of("pendiente", "EN_CURSO"),
+            PageRequest.ofPage(1),
+            List.of()
+        );
+
+        assertEquals(1, resultado.content().size());
+    }
+
+    @Test
+    void elListadoRechazaUnEstadoInexistente() {
+        ExcepcionNegocio e = assertThrows(ValidacionNegocioException.class, () ->
+            servicio.listarPorEmpresa(
+                empresa.getId(),
+                null,
+                List.of("PENDIENTE", "PERDIDA"),
+                PageRequest.ofPage(1),
+                List.of()
+            )
+        );
+        assertEquals(CodigoError.ESTADO_GUIA_INVALIDO, e.codigo());
+        verifyNoInteractions(servicio.guiaRepositorio);
+    }
+
+    @Test
+    void elChoferTambienFiltraPorEstado() {
+        comoRol(Roles.CHOFER);
+        when(servicio.accesoEmpresa.esEncargadoDe(empresa.getId())).thenReturn(
+            false
+        );
+        when(
+            servicio.choferRepositorio.deEmpresa(USUARIO_ID, empresa.getId())
+        ).thenReturn(Optional.of(chofer));
+        when(
+            servicio.guiaRepositorio.deChofer(
+                eq(USUARIO_ID),
+                eq(empresa.getId()),
+                eq(EnumSet.of(EstadoGuia.PENDIENTE)),
+                any(),
+                any()
+            )
+        ).thenReturn(pagina());
+
+        Page<ResumenGuiaDto> resultado = servicio.listarPorEmpresa(
+            empresa.getId(),
+            "ignorado",
+            List.of("PENDIENTE"),
+            PageRequest.ofPage(1),
+            List.of()
+        );
+
+        assertEquals(1, resultado.content().size());
+    }
+
+    @Test
+    void elListadoTraeLaMatriculaYElNombreDelChoferEnUnaSolaConsulta() {
+        when(
+            servicio.guiaRepositorio.porEmpresa(
+                eq(empresa.getId()),
+                any(),
+                any(),
+                any(),
+                any()
+            )
+        ).thenReturn(pagina());
+        when(
+            servicio.guiaRepositorio.asignaciones(List.of(guia.getId()))
+        ).thenReturn(
+            List.of(
+                new AsignacionGuia(guia.getId(), "SBA1234", "Carlos", "Gomez")
+            )
+        );
+
+        ResumenGuiaDto resumen = servicio
+            .listarPorEmpresa(
+                empresa.getId(),
+                null,
+                null,
+                PageRequest.ofPage(1),
+                List.of()
+            )
+            .content()
+            .getFirst();
+
+        assertEquals("SBA1234", resumen.vehiculoMatricula());
+        assertEquals("Carlos", resumen.choferNombre());
+        assertEquals("Gomez", resumen.choferApellido());
+    }
+
+    @Test
+    void unaPaginaVaciaNoConsultaLasAsignaciones() {
+        when(
+            servicio.guiaRepositorio.porEmpresa(
+                eq(empresa.getId()),
+                any(),
+                any(),
+                any(),
+                any()
+            )
+        ).thenReturn(new PageRecord<>(PageRequest.ofPage(1), List.of(), 0));
+
+        Page<ResumenGuiaDto> resultado = servicio.listarPorEmpresa(
+            empresa.getId(),
+            null,
+            null,
+            PageRequest.ofPage(1),
+            List.of()
+        );
+
+        assertEquals(0, resultado.content().size());
+        verify(servicio.guiaRepositorio, never()).asignaciones(any());
+    }
+
+    @Test
+    void elDetalleTraeLaMatriculaYElNombreDelChofer() {
+        when(
+            servicio.guiaRepositorio.asignaciones(List.of(guia.getId()))
+        ).thenReturn(
+            List.of(
+                new AsignacionGuia(guia.getId(), "SBA1234", "Carlos", "Gomez")
+            )
+        );
+
+        DetalleGuiaDto detalle = servicio.obtener(guia.getId());
+
+        assertEquals("SBA1234", detalle.vehiculoMatricula());
+        assertEquals("Carlos", detalle.choferNombre());
+        assertEquals("Gomez", detalle.choferApellido());
+    }
+
+    @Test
+    void elDetalleDeUnaGuiaSinAsignarNoTieneMatriculaNiChofer() {
+        when(
+            servicio.guiaRepositorio.asignaciones(List.of(guia.getId()))
+        ).thenReturn(
+            List.of(new AsignacionGuia(guia.getId(), null, null, null))
+        );
+
+        DetalleGuiaDto detalle = servicio.obtener(guia.getId());
+
+        assertNull(detalle.vehiculoMatricula());
+        assertNull(detalle.choferNombre());
+    }
+
+    @Test
+    void alModificarNoCuentaLaPropiaGuiaEnLosViajesDelDia() {
+        Usuario usuario = chofer.getUsuario();
+        when(
+            servicio.choferRepositorio.activosDeEmpresa(empresa.getId())
+        ).thenReturn(List.of(chofer));
+        when(
+            servicio.vehiculoRepositorio.todosDeEmpresa(empresa.getId())
+        ).thenReturn(List.of(vehiculo));
+        when(
+            servicio.guiaRepositorio.choferesConGuia(
+                HOY.plusDays(1),
+                guia.getId()
+            )
+        ).thenReturn(List.of());
+        when(
+            servicio.guiaRepositorio.vehiculosConGuia(
+                HOY.plusDays(1),
+                guia.getId()
+            )
+        ).thenReturn(List.of());
+
+        List<ResumenChoferDto> choferes = servicio.choferesDisponibles(
+            empresa.getId(),
+            HOY.plusDays(1).toString(),
+            guia.getId()
+        );
+        List<ResumenVehiculoDto> vehiculos = servicio.vehiculosDisponibles(
+            empresa.getId(),
+            HOY.plusDays(1).toString(),
+            new BigDecimal("15000"),
+            guia.getId()
+        );
+
+        assertEquals(usuario.getId(), choferes.getFirst().id());
+        assertEquals(0, choferes.getFirst().viajesEseDia());
+        assertEquals(0, vehiculos.getFirst().viajesEseDia());
+        verify(servicio.guiaRepositorio, never()).choferesConGuia(
+            any(),
+            isNull()
+        );
+        verify(servicio.guiaRepositorio, never()).vehiculosConGuia(
+            any(),
+            isNull()
+        );
     }
 
     /** Vehiculo de la empresa con ITV y PNC vigentes. */

@@ -62,6 +62,7 @@ public enum CodigoError {
     CAPACIDAD_EXCEDIDA,
     ITV_NO_VIGENTE,
     PNC_NO_VIGENTE,
+    ESTADO_GUIA_INVALIDO,
 
     // Login con gub.uy
     GUBUY_CANCELADO,
