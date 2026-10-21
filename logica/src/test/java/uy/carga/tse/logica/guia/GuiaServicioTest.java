@@ -429,15 +429,15 @@ class GuiaServicioTest {
     }
 
     @Test
-    void permiteModificarLaGuiaDeHoy() {
-        guia.setFecha(HOY);
+    void permiteModificarLaGuiaDeUnDiaFuturo() {
+        guia.setFecha(HOY.plusDays(1));
 
         DetalleGuiaDto detalle = servicio.modificarGuia(
             guia.getId(),
-            modificacion(HOY, null, null)
+            modificacion(HOY.plusDays(2), null, null)
         );
 
-        assertEquals(HOY, detalle.fecha());
+        assertEquals(HOY.plusDays(2), detalle.fecha());
     }
 
     @Test
@@ -482,6 +482,15 @@ class GuiaServicioTest {
     @Test
     void rechazaModificarLaGuiaCuyaFechaYaPaso() {
         guia.setFecha(HOY.minusDays(1));
+
+        rechaza(ConflictoException.class, CodigoError.GUIA_NO_MODIFICABLE, () ->
+            servicio.modificarGuia(guia.getId(), modificacionValida())
+        );
+    }
+
+    @Test
+    void rechazaModificarLaGuiaCuyaFechaEsHoy() {
+        guia.setFecha(HOY);
 
         rechaza(ConflictoException.class, CodigoError.GUIA_NO_MODIFICABLE, () ->
             servicio.modificarGuia(guia.getId(), modificacionValida())

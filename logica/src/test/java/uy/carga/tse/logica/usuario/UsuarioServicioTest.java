@@ -203,7 +203,8 @@ class UsuarioServicioTest {
         when(
             servicio.guiaRepositorio.deChoferEnEmpresa(
                 usuario.getId(),
-                EMPRESA_ID
+                EMPRESA_ID,
+                EstadoGuia.ACTIVAS
             )
         ).thenReturn(List.of(guia));
 

@@ -1,9 +1,11 @@
 package uy.carga.tse.logica.vehiculo;
 
+import java.util.List;
 import org.mapstruct.Context;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
+import uy.carga.tse.datatypes.guia.ResumenGuiaDto;
 import uy.carga.tse.datatypes.vehiculo.CrearVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.DetalleItvDto;
 import uy.carga.tse.datatypes.vehiculo.DetallePncDto;
@@ -34,10 +36,14 @@ public interface VehiculoMapper {
     ResumenVehiculoDto aResumen(Vehiculo vehiculo);
 
     /** ITV y PNC vienen con el vehiculo (@OneToOne inversos, siempre cargados). */
-    @Mapping(target = "empresaId", source = "empresa.id")
-    @Mapping(target = "itv", source = "inspeccionTecnicaVehicular")
-    @Mapping(target = "pnc", source = "permisoNacionalDeCirculacion")
-    DetalleVehiculoDto aDetalle(Vehiculo vehiculo, @Context Adjuntos adjuntos);
+    @Mapping(target = "empresaId", source = "vehiculo.empresa.id")
+    @Mapping(target = "itv", source = "vehiculo.inspeccionTecnicaVehicular")
+    @Mapping(target = "pnc", source = "vehiculo.permisoNacionalDeCirculacion")
+    DetalleVehiculoDto aDetalle(
+        Vehiculo vehiculo,
+        List<ResumenGuiaDto> guias,
+        @Context Adjuntos adjuntos
+    );
 
     @Mapping(
         target = "nombreArchivo",

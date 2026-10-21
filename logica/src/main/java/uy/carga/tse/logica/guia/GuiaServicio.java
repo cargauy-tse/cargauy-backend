@@ -17,8 +17,8 @@ import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -111,8 +111,7 @@ public class GuiaServicio implements GuiaServicioLocal {
         if (!modificable(guia)) {
             throw new ConflictoException(
                 CodigoError.GUIA_NO_MODIFICABLE,
-                "La guia ya no se puede modificar: su fecha ya paso o el" +
-                    " viaje ya empezo"
+                "La guia ya no se puede modificar: su fecha ya llego o paso"
             );
         }
         validarFechaYUbicaciones(
@@ -260,7 +259,10 @@ public class GuiaServicio implements GuiaServicioLocal {
         return ids
             .stream()
             .collect(
-                Collectors.groupingBy(Function.identity(), Collectors.counting())
+                Collectors.groupingBy(
+                    Function.identity(),
+                    Collectors.counting()
+                )
             );
     }
 
@@ -368,12 +370,13 @@ public class GuiaServicio implements GuiaServicioLocal {
     }
 
     /**
-     * Solo antes del viaje: la fecha no paso y no se registro el inicio (ni
-     * se marco como no realizada).
+     * Solo antes del dia del viaje: si la fecha llego o paso ya no se puede.
+     * Ademas no puede estar iniciada ni
+     * marcada como no realizada.
      */
     private boolean modificable(Guia guia) {
         return (
-            !guia.getFecha().isBefore(hoy()) &&
+            guia.getFecha().isAfter(hoy()) &&
             (guia.getEstado() == EstadoGuia.INCOMPLETA ||
                 guia.getEstado() == EstadoGuia.PENDIENTE)
         );

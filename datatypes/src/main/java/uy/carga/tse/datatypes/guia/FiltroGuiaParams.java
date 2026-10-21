@@ -14,8 +14,8 @@ import lombok.Setter;
 public class FiltroGuiaParams {
 
     /**
-     * Texto de la barra de busqueda. Matchea con el origen, el destino o la
-     * matricula del vehiculo, sin distinguir mayusculas ni tildes.
+     * Texto de la barra de busqueda. Matchea con la matricula del vehiculo,
+     * sin distinguir mayusculas.
      */
     @QueryParam("search")
     private String search;
