@@ -48,3 +48,6 @@ Thumbs.db
 
 # Archivos subidos en desarrollo (montados en wildfly-logica, ver docker-compose.yml)
 /archivos/
+
+# Script personal de redeploy manual (workaround Windows/WSL2, ver CLAUDE.md)
+/redeploy.ps1

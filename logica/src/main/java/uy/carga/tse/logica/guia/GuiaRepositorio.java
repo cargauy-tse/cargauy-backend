@@ -7,8 +7,9 @@ import jakarta.data.repository.CrudRepository;
 import jakarta.data.repository.Query;
 import jakarta.data.repository.Repository;
 import jakarta.transaction.Transactional;
-import java.util.Collection;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -65,6 +66,36 @@ public interface GuiaRepositorio extends CrudRepository<Guia, UUID> {
         Collection<EstadoGuia> estados,
         PageRequest pageRequest,
         Order<Guia> orden
+    );
+
+    /**
+     * Guias del vehiculo cuyo viaje real pudo haber cubierto ese dia, para la
+     * auditoria de tracking.
+     */
+    @Query(
+        "from Guia g" +
+            " where g.vehiculo.id = :vehiculoId and g.estado in :estados" +
+            " and exists (" +
+            "   select 1 from EventoInicio i where i.guia = g" +
+            "     and i.timestamp < :finDia" +
+            "     and (" +
+            "       exists (" +
+            "         select 1 from EventoFin f" +
+            "           where f.guia = g and f.timestamp > :inicioDia" +
+            "       )" +
+            "       or (" +
+            "         not exists (select 1 from EventoFin f where f.guia = g)" +
+            "         and i.timestamp > :cotaMinimaSiEnCurso" +
+            "       )" +
+            "     )" +
+            " )"
+    )
+    List<Guia> conViajeQueCubre(
+        UUID vehiculoId,
+        Collection<EstadoGuia> estados,
+        Instant inicioDia,
+        Instant finDia,
+        Instant cotaMinimaSiEnCurso
     );
 
     /**

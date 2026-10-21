@@ -20,9 +20,10 @@ public interface InfraccionServicioLocal {
      * Es idempotente por {@link NuevaInfraccion#claveHecho()}: si el hecho ya
      * genero un caso no se crea otro ni se vuelve a notificar.
      *
-     * @return id del caso (el nuevo o el que ya existia)
+     * @return id del caso (el nuevo o el que ya existia) y si se registro
+     *     ahora o ya existia
      */
-    UUID registrar(NuevaInfraccion nueva);
+    ResultadoInfraccion registrar(NuevaInfraccion nueva);
 
     /**
      * Bandeja de trabajo de los funcionarios, de la mas reciente a la mas

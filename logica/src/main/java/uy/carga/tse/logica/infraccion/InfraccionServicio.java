@@ -99,7 +99,7 @@ public class InfraccionServicio implements InfraccionServicioLocal {
     Clock reloj = Clock.systemUTC();
 
     @Override
-    public UUID registrar(NuevaInfraccion nueva) {
+    public ResultadoInfraccion registrar(NuevaInfraccion nueva) {
         validar(nueva);
         Optional<UUID> existente = infraccionRepositorio.idPorClaveHecho(
             nueva.claveHecho()
@@ -109,7 +109,7 @@ public class InfraccionServicio implements InfraccionServicioLocal {
                 "Hecho ya registrado, no se genera otro caso: {}",
                 nueva.claveHecho()
             );
-            return existente.get();
+            return new ResultadoInfraccion(existente.get(), false);
         }
 
         Vehiculo vehiculo =
@@ -169,7 +169,7 @@ public class InfraccionServicio implements InfraccionServicioLocal {
             nueva.tipo(),
             empresa.getId()
         );
-        return infraccion.getId();
+        return new ResultadoInfraccion(infraccion.getId(), true);
     }
 
     @Override

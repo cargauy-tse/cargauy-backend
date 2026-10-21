@@ -2,7 +2,7 @@ db.createCollection("eventos_tracking", {
   validator: {
     $jsonSchema: {
       bsonType: "object",
-      required: ["matricula", "timestamp", "geom"],
+      required: ["matricula", "timestamp", "geom", "recibidoEn"],
       properties: {
         matricula: { bsonType: "string" },
         timestamp: { bsonType: "date" },
@@ -19,10 +19,14 @@ db.createCollection("eventos_tracking", {
               items: { bsonType: "double" }
             }
           }
-        }
+        },
+        // Momento en que el evento se guardo en Mongo (no su timestamp propio):
+        // lo usa AuditoriaTrackingJob para delimitar la ventana de cada corrida
+        recibidoEn: { bsonType: "date" }
       }
     }
   }
 });
 
 db.eventos_tracking.createIndex({ matricula: 1, timestamp: 1 });
+db.eventos_tracking.createIndex({ recibidoEn: 1 });

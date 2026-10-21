@@ -1,6 +1,7 @@
 package uy.carga.tse.ingestatracking;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -63,7 +64,9 @@ class AlmacenEventosTest {
 
     @Test
     void armaElDocumentoConElIdDeDeduplicacion() {
+        Instant antes = Instant.now();
         Document documento = AlmacenEventos.documento(EVENTO);
+        Instant despues = Instant.now();
 
         assertEquals("SBA1234_2026-10-14T15:30:00Z", documento.get("_id"));
         assertEquals("SBA1234", documento.get("matricula"));
@@ -78,6 +81,11 @@ class AlmacenEventosTest {
             ),
             documento.get("geom")
         );
+        Instant recibidoEn = documento
+            .get("recibidoEn", Date.class)
+            .toInstant();
+        assertFalse(recibidoEn.isBefore(antes));
+        assertFalse(recibidoEn.isAfter(despues));
     }
 
     @Test

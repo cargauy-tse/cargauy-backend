@@ -12,7 +12,10 @@ import uy.carga.tse.logica.comun.ConfiguracionMappers;
 
 @Mapper(config = ConfiguracionMappers.class)
 public interface ConfiguracionMapper {
-    @Mapping(target = "toleranciaDesvioRutaMetros", source = "toleranciaDesvioRuta")
+    @Mapping(
+        target = "toleranciaDesvioRutaMetros",
+        source = "toleranciaDesvioRuta"
+    )
     @Mapping(
         target = "periodoDescargoHoras",
         source = "periodoDescargo",
@@ -31,7 +34,10 @@ public interface ConfiguracionMapper {
     DetalleConfiguracionFiscalizacionDto aDetalle(ConfiguracionSistema c);
 
     /** Reemplaza todos los parametros de la configuracion. */
-    @Mapping(target = "toleranciaDesvioRuta", source = "toleranciaDesvioRutaMetros")
+    @Mapping(
+        target = "toleranciaDesvioRuta",
+        source = "toleranciaDesvioRutaMetros"
+    )
     @Mapping(
         target = "periodoDescargo",
         source = "periodoDescargoHoras",

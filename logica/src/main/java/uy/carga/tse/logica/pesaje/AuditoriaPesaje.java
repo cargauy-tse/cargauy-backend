@@ -193,7 +193,7 @@ public class AuditoriaPesaje {
         if (ejecucionRepositorio.tomar(TAREA, inicio, arriendo) == 0) {
             if (ejecucionRepositorio.porNombre(TAREA).isEmpty()) {
                 log.error(
-                    "Falta la fila {} en ejecuciones_tareas (migracion V13)",
+                    "Falta la fila {} en ejecuciones_tareas (migracion V17)",
                     TAREA
                 );
             } else {

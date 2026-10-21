@@ -148,7 +148,7 @@ class InfraccionServicioTest {
             28000
         );
 
-        UUID id = servicio.registrar(
+        ResultadoInfraccion resultado = servicio.registrar(
             new NuevaInfraccion(
                 TipoInfraccion.EXCESO_DE_CARGA_EXPLICITO,
                 empresa.getId(),
@@ -157,8 +157,10 @@ class InfraccionServicioTest {
                 evidencia
             )
         );
+        UUID id = resultado.id();
 
         assertNotNull(id);
+        assertTrue(resultado.nueva());
         verify(servicio.infraccionRepositorio).insert(
             argThat(
                 (Infraccion i) ->
@@ -233,7 +235,7 @@ class InfraccionServicioTest {
             Optional.of(infraccion.getId())
         );
 
-        UUID id = servicio.registrar(
+        ResultadoInfraccion resultado = servicio.registrar(
             new NuevaInfraccion(
                 TipoInfraccion.EXCESO_DE_CARGA_EXPLICITO,
                 empresa.getId(),
@@ -243,11 +245,10 @@ class InfraccionServicioTest {
             )
         );
 
-        assertEquals(infraccion.getId(), id);
+        assertEquals(infraccion.getId(), resultado.id());
+        assertFalse(resultado.nueva());
         verify(servicio.infraccionRepositorio, never()).insert(any());
-        verify(servicio.notificacionServicio, never()).notificarNueva(
-            any()
-        );
+        verify(servicio.notificacionServicio, never()).notificarNueva(any());
     }
 
     @Test

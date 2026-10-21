@@ -34,6 +34,7 @@ import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.configuracion.ConfiguracionRepositorio;
 import uy.carga.tse.logica.infraccion.InfraccionServicioLocal;
 import uy.carga.tse.logica.infraccion.NuevaInfraccion;
+import uy.carga.tse.logica.infraccion.ResultadoInfraccion;
 import uy.carga.tse.logica.testsupport.MutableClock;
 import uy.carga.tse.logica.vehiculo.PesoVehiculo;
 import uy.carga.tse.logica.vehiculo.VehiculoRepositorio;
@@ -90,7 +91,7 @@ class AuditoriaPesajeTest {
         );
         when(auditoria.infraccionServicio.registrar(any())).thenAnswer(inv -> {
             registradas.add(inv.getArgument(0));
-            return UUID.randomUUID();
+            return new ResultadoInfraccion(UUID.randomUUID(), true);
         });
     }
 

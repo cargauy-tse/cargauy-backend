@@ -38,6 +38,16 @@ Stack: Java 25, Jakarta EE 11 on WildFly 41, Hibernate 7 + Jakarta Data reposito
 - Invalid messages are logged and skipped, never retried: retrying would block the partition forever.
 - Pass Kafka deserializers as instances, not class names in the properties: Kafka loads them with a classloader that can't see the WAR.
 - Its pom pins Byte Buddy (test scope) because the one Mockito brings doesn't support Java 25; `logica` doesn't need it because Hibernate brings a newer one.
+- `AlmacenEventos` adds `recibidoEn` (insertion time, not the event's own `timestamp`) to every document; `AuditoriaTrackingJob` (see below) windows on it. The `eventos_tracking` validator requires it. Gotcha: `infra/mongodb/init/*.js` only runs once against an empty Mongo volume — changing the validator needs `docker compose down -v`, not just `up`. If you reinit Mongo without also rebuilding this WAR (`mvn package`), the old code won't send `recibidoEn` and every insert fails validation (`Document failed validation`, logged as a warning, easy to miss).
+
+## Tracking audit job (`logica/tracking`)
+
+- `AuditoriaTrackingJob` (CU 3.4.5, DA010, DA015 pending formal write-up in the SAD): the first code that reads Mongo from `logica` (`MongoTrackingProducer`, read-only `logica_ro` user — `ingesta-tracking` still owns all writes via `ingesta_rw`). Same shape as `LimpiezaArchivos`: `@Singleton`, `@Schedule(hour = "2", ...)`, `NOT_SUPPORTED` transaction on the scheduled method, per-item `try`/`catch` so one bad matricula doesn't block the rest.
+- `EventosTrackingRepositorio` never pulls raw tracking events into the JVM (~2880/vehicle/day at the 30s cadence): it runs a Mongo aggregation (`$match` on `recibidoEn` + `$group`/`$addToSet` by calendar day) and gets back one entry per matricula with the set of days it had activity and a count.
+- The job's window is `[ultimaCorridaAuditoriaTracking - margen, now)`, bounded by `recibidoEn` so late-arriving events (lost connectivity) aren't skipped. The checkpoint is a plain field on `ConfiguracionSistema` (`ultimaCorridaAuditoriaTracking`), not a separate entity/table — read/written through the existing `ConfiguracionRepositorio`.
+- Gotcha: adding a plain field like that to `ConfiguracionSistema` needs an explicit `@Mapping(target = "...", ignore = true)` on `ConfiguracionMapper.actualizar`, or MapStruct's unmapped-target-property check fails the build.
+- Matriculas with tracking activity but no matching `Vehiculo` land in `MatriculaNoIdentificada` instead of generating an infraction (no empresa to attach it to / notify). No REST endpoint or backoffice screen yet — just the entity and the job filling it.
+- To test the job without waiting for 2 AM: temporarily widen the `@Schedule` (e.g. `minute = "*/2"`), `mvn package`, watch `wildfly-logica` logs for the job's `log.info` summary line, then revert and repackage. First run ever has no checkpoint, so it looks back a full day by default.
 
 ## Auth
 
