@@ -118,6 +118,15 @@ public interface UsuarioServicioLocal {
     DetalleUsuarioDto obtener(UUID id) throws RecursoNoEncontradoException;
 
     /**
+     * Perfil del usuario que hace la llamada: sus datos (los de gub.uy y la
+     * PDI) y todos sus roles, no solo el de la sesion.
+     *
+     * @throws RecursoNoEncontradoException con USUARIO_NO_ENCONTRADO si el
+     *         token es de un usuario que ya no existe
+     */
+    DetalleUsuarioDto obtenerPerfil();
+
+    /**
      * Listado paginado. La pagina empieza en 1. Si search no es vacio, se
      * filtra por cedula, nombre y apellido ignorando mayusculas y tildes.
      *
