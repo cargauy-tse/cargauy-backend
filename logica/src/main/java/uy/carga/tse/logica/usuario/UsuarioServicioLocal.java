@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import uy.carga.tse.datatypes.chofer.DetalleChoferDto;
+import uy.carga.tse.datatypes.encargado.DetalleEncargadoDto;
 import uy.carga.tse.datatypes.encargado.ResumenEncargadoDto;
 import uy.carga.tse.datatypes.chofer.ResumenChoferDto;
 import uy.carga.tse.datatypes.usuario.CrearUsuarioDto;
@@ -176,4 +177,15 @@ public interface UsuarioServicioLocal {
         PageRequest pageRequest,
         List<Sort<Object>> sorts
     );
+
+    /**
+     * Detalle de un encargado activo de la empresa. Los encargados solo
+     * pueden verlo en sus empresas.
+     *
+     * @throws RecursoNoEncontradoException con EMPRESA_NO_ENCONTRADA si la
+     *         empresa no existe o el caller es un encargado que no la gestiona,
+     *         o con ENCARGADO_NO_ENCONTRADO si no es encargado activo de la empresa
+     */
+    DetalleEncargadoDto obtenerEncargadoDeEmpresa(UUID empresaId, UUID encargadoId)
+        throws RecursoNoEncontradoException;
 }
