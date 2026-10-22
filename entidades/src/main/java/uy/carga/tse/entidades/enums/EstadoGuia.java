@@ -15,5 +15,5 @@ public enum EstadoGuia {
     FINALIZADA;
 
     // Guias que se muestran en el detalle del vehiculo y del chofer
-    public static final List<EstadoGuia> ACTIVAS = List.of(PENDIENTE, EN_CURSO);
+    public static final List<EstadoGuia> TODAS = List.of(values());
 }

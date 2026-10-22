@@ -324,7 +324,7 @@ class VehiculoServicioTest {
         guia.setTipoCarga(TipoCarga.values()[0]);
         when(servicio.guiaRepositorio.deVehiculo(
                 vehiculo.getId(),
-                EstadoGuia.ACTIVAS
+                EstadoGuia.TODAS
             )
         ).thenReturn(
             List.of(guia)

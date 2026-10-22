@@ -39,8 +39,17 @@ public interface EmpresaServicioLocal {
 
     DetalleEmpresaDto obtener(UUID id) throws RecursoNoEncontradoException;
 
-    /** Listado paginado. La pagina empieza en 1. */
+    /**
+     * Listado paginado. La pagina empieza en 1.
+     *
+     * @param search texto a buscar en nombre, numero y razon social; vacio no
+     *        filtra
+     * @param rubros rubros a incluir; vacio incluye todos
+     * @throws ValidacionNegocioException con RUBRO_INVALIDO
+     */
     Page<ResumenEmpresaDto> listar(
+        String search,
+        List<String> rubros,
         PageRequest pageRequest,
         List<Sort<Object>> sorts
     );

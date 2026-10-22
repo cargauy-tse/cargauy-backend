@@ -26,4 +26,18 @@ public class FiltroGuiaParams {
      */
     @QueryParam("estado")
     private List<String> estado = new ArrayList<>();
+
+    /**
+     * Rubros del cliente a incluir (ver Rubro); se repite el parametro para
+     * pedir varios. Vacio: todos.
+     */
+    @QueryParam("rubro")
+    private List<String> rubro = new ArrayList<>();
+
+    /**
+     * Tipos de carga a incluir (ver TipoCarga); se repite el parametro para
+     * pedir varios. Vacio: todos.
+     */
+    @QueryParam("tipoCarga")
+    private List<String> tipoCarga = new ArrayList<>();
 }

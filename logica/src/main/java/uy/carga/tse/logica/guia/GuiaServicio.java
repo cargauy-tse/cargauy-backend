@@ -29,6 +29,7 @@ import uy.carga.tse.datatypes.guia.CrearGuiaDto;
 import uy.carga.tse.datatypes.guia.DetalleGuiaDto;
 import uy.carga.tse.datatypes.guia.ModificarGuiaDto;
 import uy.carga.tse.datatypes.guia.ResumenGuiaDto;
+import uy.carga.tse.datatypes.guia.ResumenGuiaFuncionarioDto;
 import uy.carga.tse.datatypes.vehiculo.ResumenVehiculoDto;
 import uy.carga.tse.entidades.Chofer;
 import uy.carga.tse.entidades.Empresa;
@@ -38,6 +39,8 @@ import uy.carga.tse.entidades.PermisoNacionalDeCirculacion;
 import uy.carga.tse.entidades.Vehiculo;
 import uy.carga.tse.entidades.enums.EstadoGuia;
 import uy.carga.tse.entidades.enums.Roles;
+import uy.carga.tse.entidades.enums.Rubro;
+import uy.carga.tse.entidades.enums.TipoCarga;
 import uy.carga.tse.logica.comun.Busqueda;
 import uy.carga.tse.logica.comun.Fechas;
 import uy.carga.tse.logica.comun.Persistencia;
@@ -139,10 +142,14 @@ public class GuiaServicio implements GuiaServicioLocal {
         UUID empresaId,
         String search,
         List<String> estados,
+        List<String> rubros,
+        List<String> tiposCarga,
         PageRequest pageRequest,
         List<Sort<Object>> sorts
     ) {
         Set<EstadoGuia> filtroEstados = parsearEstados(estados);
+        Set<Rubro> filtroRubros = parsearRubros(rubros);
+        Set<TipoCarga> filtroTipos = parsearTiposCarga(tiposCarga);
         Order<Guia> orden = Persistencia.orden(sorts);
         Page<Guia> pagina;
         if (contexto.isCallerInRole(Roles.FUNCIONARIO)) {
@@ -152,6 +159,8 @@ public class GuiaServicio implements GuiaServicioLocal {
             pagina = guiaRepositorio.porEmpresa(
                 empresaId,
                 filtroEstados,
+                filtroRubros,
+                filtroTipos,
                 Busqueda.patron(search),
                 pageRequest,
                 orden
@@ -160,6 +169,8 @@ public class GuiaServicio implements GuiaServicioLocal {
             pagina = guiaRepositorio.porEmpresa(
                 empresaId,
                 filtroEstados,
+                filtroRubros,
+                filtroTipos,
                 Busqueda.patron(search),
                 pageRequest,
                 orden
@@ -181,6 +192,29 @@ public class GuiaServicio implements GuiaServicioLocal {
         Map<UUID, AsignacionGuia> porGuia = asignaciones(pagina.content());
         return Persistencia.mapear(pagina, g ->
             guiaMapper.aResumen(g, porGuia.get(g.getId()))
+        );
+    }
+
+    @Override
+    public Page<ResumenGuiaFuncionarioDto> listarTodas(
+        String search,
+        List<String> estados,
+        List<String> rubros,
+        List<String> tiposCarga,
+        PageRequest pageRequest,
+        List<Sort<Object>> sorts
+    ) {
+        Page<Guia> pagina = guiaRepositorio.todas(
+            parsearEstados(estados),
+            parsearRubros(rubros),
+            parsearTiposCarga(tiposCarga),
+            Busqueda.patron(search),
+            pageRequest,
+            Persistencia.orden(sorts)
+        );
+        Map<UUID, AsignacionGuia> porGuia = asignaciones(pagina.content());
+        return Persistencia.mapear(pagina, g ->
+            guiaMapper.aResumenFuncionario(g, porGuia.get(g.getId()))
         );
     }
 
@@ -328,6 +362,51 @@ public class GuiaServicio implements GuiaServicioLocal {
             }
         }
         return estados.isEmpty() ? EnumSet.allOf(EstadoGuia.class) : estados;
+    }
+
+    static Set<Rubro> parsearRubros(List<String> valores) {
+        return parsearEnum(Rubro.class, valores, CodigoError.RUBRO_INVALIDO, "Rubro");
+    }
+
+    static Set<TipoCarga> parsearTiposCarga(List<String> valores) {
+        return parsearEnum(
+            TipoCarga.class,
+            valores,
+            CodigoError.TIPO_CARGA_INVALIDO,
+            "Tipo de carga"
+        );
+    }
+
+    /** Vacio o null: todos los valores del enum (no filtra). */
+    private static <E extends Enum<E>> Set<E> parsearEnum(
+        Class<E> tipo,
+        List<String> valores,
+        CodigoError codigo,
+        String nombre
+    ) {
+        Set<E> elegidos = EnumSet.noneOf(tipo);
+        if (valores != null) {
+            for (String valor : valores) {
+                if (valor == null || valor.isBlank()) {
+                    continue;
+                }
+                try {
+                    elegidos.add(
+                        Enum.valueOf(tipo, valor.trim().toUpperCase(Locale.ROOT))
+                    );
+                } catch (IllegalArgumentException e) {
+                    throw new ValidacionNegocioException(
+                        codigo,
+                        nombre +
+                            " invalido: " +
+                            valor +
+                            ". Valores posibles: " +
+                            Arrays.toString(tipo.getEnumConstants())
+                    );
+                }
+            }
+        }
+        return elegidos.isEmpty() ? EnumSet.allOf(tipo) : elegidos;
     }
 
     private void validarFechaYUbicaciones(

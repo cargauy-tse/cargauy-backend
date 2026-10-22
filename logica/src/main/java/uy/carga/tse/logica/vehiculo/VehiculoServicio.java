@@ -296,7 +296,7 @@ public class VehiculoServicio implements VehiculoServicioLocal {
     }
 
     /**
-     * Guias pendientes o en curso del vehiculo, de la mas reciente a la mas
+     * Guias del vehiculo, en cualquier estado, de la mas reciente a la mas
      * vieja. Los choferes no
      * las ven: solo pueden ver las guias que tienen asignadas.
      */
@@ -306,7 +306,7 @@ public class VehiculoServicio implements VehiculoServicioLocal {
         }
         List<Guia> guias = guiaRepositorio.deVehiculo(
             vehiculo.getId(),
-            EstadoGuia.ACTIVAS
+            EstadoGuia.TODAS
         );
         if (guias.isEmpty()) {
             return List.of();

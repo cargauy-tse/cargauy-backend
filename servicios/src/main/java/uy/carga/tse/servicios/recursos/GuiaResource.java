@@ -35,7 +35,10 @@ import uy.carga.tse.datatypes.evento.CrearEventoViajeDto;
 import uy.carga.tse.datatypes.evento.DetalleEventoViajeDto;
 import uy.carga.tse.datatypes.guia.CrearGuiaDto;
 import uy.carga.tse.datatypes.guia.DetalleGuiaDto;
+import uy.carga.tse.datatypes.guia.FiltroGuiaParams;
 import uy.carga.tse.datatypes.guia.ModificarGuiaDto;
+import uy.carga.tse.datatypes.guia.ResumenGuiaDto;
+import uy.carga.tse.datatypes.guia.ResumenGuiaFuncionarioDto;
 import uy.carga.tse.datatypes.paginacion.PaginaDto;
 import uy.carga.tse.datatypes.paginacion.PaginacionParams;
 import uy.carga.tse.entidades.enums.Roles;
@@ -96,6 +99,29 @@ public class GuiaResource {
         )
             .entity(creada)
             .build();
+    }
+
+    /**
+     * Guias de todas las empresas. Filtros opcionales: search (matricula o
+     * nombre de la empresa), estado, rubro y tipoCarga (se
+     * repiten para pedir varios).
+     */
+    @GET
+    @RolesAllowed(Roles.FUNCIONARIO)
+    public PaginaDto<ResumenGuiaFuncionarioDto> listarTodas(
+        @BeanParam @Valid PaginacionParams params,
+        @BeanParam FiltroGuiaParams filtro
+    ) {
+        return PaginaDto.de(
+            guiaServicio.listarTodas(
+                filtro.getSearch(),
+                filtro.getEstado(),
+                filtro.getRubro(),
+                filtro.getTipoCarga(),
+                params.toPageRequest(),
+                params.toSorts(CAMPOS_ORDENABLES)
+            )
+        );
     }
 
     /**

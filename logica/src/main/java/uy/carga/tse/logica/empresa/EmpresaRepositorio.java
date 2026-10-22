@@ -7,9 +7,11 @@ import jakarta.data.repository.CrudRepository;
 import jakarta.data.repository.Query;
 import jakarta.data.repository.Repository;
 import jakarta.transaction.Transactional;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import uy.carga.tse.entidades.Empresa;
+import uy.carga.tse.entidades.enums.Rubro;
 
 /**
  * El permiso es un @OneToOne inverso: se carga siempre. findById lo trae con
@@ -19,8 +21,23 @@ import uy.carga.tse.entidades.Empresa;
 @Transactional
 @Repository
 public interface EmpresaRepositorio extends CrudRepository<Empresa, UUID> {
-    @Query("from Empresa e left join fetch e.permiso")
-    Page<Empresa> todas(PageRequest pageRequest, Order<Empresa> orden);
+    /**
+     * Empresas de alguno de esos rubros cuyo nombre, numero o razon social
+     * contiene el patron (ver Busqueda#patron; "%" no filtra).
+     */
+    @Query(
+        "from Empresa e left join fetch e.permiso" +
+            " where e.rubro in :rubros" +
+            " and (lower(e.nombre) like :patron escape '\\'" +
+            " or lower(e.numero) like :patron escape '\\'" +
+            " or lower(e.razonSocial) like :patron escape '\\')"
+    )
+    Page<Empresa> todas(
+        Collection<Rubro> rubros,
+        String patron,
+        PageRequest pageRequest,
+        Order<Empresa> orden
+    );
 
     /**
      * Todas las empresas por nombre, sin paginar. Con soloActivas se excluyen

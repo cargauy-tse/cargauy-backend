@@ -15,6 +15,8 @@ import java.util.Optional;
 import java.util.UUID;
 import uy.carga.tse.entidades.Guia;
 import uy.carga.tse.entidades.enums.EstadoGuia;
+import uy.carga.tse.entidades.enums.Rubro;
+import uy.carga.tse.entidades.enums.TipoCarga;
 
 /**
  * El detalle y el resumen leen el usuario del chofer (choferId es el id del
@@ -30,17 +32,44 @@ public interface GuiaRepositorio extends CrudRepository<Guia, UUID> {
 
     /**
      * Guias de la empresa en alguno de esos estados cuya matricula contiene el
-     * patron (ver Busqueda#patron; "%" no filtra).
+     * patron (ver Busqueda#patron; "%" no filtra), con esos rubros y tipos
+     * de carga.
      */
     @Query(
         "select g from Guia g left join fetch g.chofer left join g.vehiculo v" +
             " where g.empresa.id = :empresaId" +
             " and g.estado in :estados" +
+            " and g.rubroCliente in :rubros" +
+            " and g.tipoCarga in :tiposCarga" +
             " and coalesce(lower(v.matricula), '') like :patron escape '\\'"
     )
     Page<Guia> porEmpresa(
         UUID empresaId,
         Collection<EstadoGuia> estados,
+        Collection<Rubro> rubros,
+        Collection<TipoCarga> tiposCarga,
+        String patron,
+        PageRequest pageRequest,
+        Order<Guia> orden
+    );
+
+    /**
+     * Guias de todas las empresas en alguno de esos estados cuya matricula o
+     * nombre de empresa contiene el patron (ver Busqueda#patron).
+     */
+    @Query(
+        "select g from Guia g join fetch g.empresa left join fetch g.chofer" +
+            " join g.empresa e left join g.vehiculo v" +
+            " where g.estado in :estados" +
+            " and g.rubroCliente in :rubros" +
+            " and g.tipoCarga in :tiposCarga" +
+            " and (coalesce(lower(v.matricula), '') like :patron escape '\\'" +
+            " or lower(e.nombre) like :patron escape '\\')"
+    )
+    Page<Guia> todas(
+        Collection<EstadoGuia> estados,
+        Collection<Rubro> rubros,
+        Collection<TipoCarga> tiposCarga,
         String patron,
         PageRequest pageRequest,
         Order<Guia> orden

@@ -22,6 +22,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import uy.carga.tse.datatypes.chofer.DetalleChoferDto;
 import uy.carga.tse.datatypes.chofer.ResumenChoferDto;
+import uy.carga.tse.datatypes.encargado.ResumenEncargadoDto;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.usuario.CrearUsuarioDto;
 import uy.carga.tse.datatypes.usuario.DetalleUsuarioDto;
@@ -388,6 +389,25 @@ public class UsuarioServicio implements UsuarioServicioLocal {
     }
 
     @Override
+    public Page<ResumenEncargadoDto> listarEncargadosDeEmpresa(
+        UUID empresaId,
+        String search,
+        PageRequest pageRequest,
+        List<Sort<Object>> sorts
+    ) {
+        accesoEmpresa.exigirAcceso(empresaId);
+        return Persistencia.mapear(
+            usuarioRepositorio.encargadosDeEmpresa(
+                empresaId,
+                patronBusqueda(search),
+                pageRequest,
+                Persistencia.orden(sorts)
+            ),
+            usuarioMapper::aResumenEncargado
+        );
+    }
+
+    @Override
     public DetalleChoferDto obtenerChoferDeEmpresa(
         UUID empresaId,
         UUID choferId
@@ -399,7 +419,7 @@ public class UsuarioServicio implements UsuarioServicioLocal {
                 List<Guia> guias = guiaRepositorio.deChoferEnEmpresa(
                     choferId,
                     empresaId,
-                    EstadoGuia.ACTIVAS
+                    EstadoGuia.TODAS
                 );
                 Map<UUID, AsignacionGuia> porGuia = asignaciones(guias);
                 return usuarioMapper.aDetalleChofer(

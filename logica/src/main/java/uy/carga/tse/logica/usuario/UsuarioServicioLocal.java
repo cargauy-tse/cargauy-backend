@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import uy.carga.tse.datatypes.chofer.DetalleChoferDto;
+import uy.carga.tse.datatypes.encargado.ResumenEncargadoDto;
 import uy.carga.tse.datatypes.chofer.ResumenChoferDto;
 import uy.carga.tse.datatypes.usuario.CrearUsuarioDto;
 import uy.carga.tse.datatypes.usuario.DetalleUsuarioDto;
@@ -163,4 +164,16 @@ public interface UsuarioServicioLocal {
      */
     DetalleChoferDto obtenerChoferDeEmpresa(UUID empresaId, UUID choferId)
         throws RecursoNoEncontradoException;
+
+    /**
+     * Listado paginado de los encargados activos de la empresa. Si search no
+     * es vacio, se filtra por cedula, nombre y apellido ignorando mayusculas y
+     * tildes.
+     */
+    Page<ResumenEncargadoDto> listarEncargadosDeEmpresa(
+        UUID empresaId,
+        String search,
+        PageRequest pageRequest,
+        List<Sort<Object>> sorts
+    );
 }
