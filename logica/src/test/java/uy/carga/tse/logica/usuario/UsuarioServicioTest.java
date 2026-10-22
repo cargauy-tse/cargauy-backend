@@ -787,6 +787,40 @@ class UsuarioServicioTest {
     }
 
     @Test
+    void elPerfilEsElDelUsuarioDeLaSesionConTodosSusRoles() {
+        Usuario yo = conId(new Usuario());
+        yo.setCi("12345678");
+        Principal principal = mock(Principal.class);
+        when(principal.getName()).thenReturn(yo.getId().toString());
+        when(servicio.contexto.getCallerPrincipal()).thenReturn(principal);
+        when(servicio.usuarioRepositorio.findById(yo.getId())).thenReturn(
+            Optional.of(yo)
+        );
+        when(servicio.roles.de(yo)).thenReturn(
+            EnumSet.of(Rol.ENCARGADO_EMPRESA, Rol.CHOFER)
+        );
+
+        DetalleUsuarioDto perfil = servicio.obtenerPerfil();
+
+        assertEquals(yo.getId(), perfil.id());
+        assertEquals("12345678", perfil.ci());
+        assertEquals(List.of("CHOFER", "ENCARGADO_EMPRESA"), perfil.roles());
+    }
+
+    @Test
+    void elPerfilDeUnUsuarioQueYaNoExisteEsNoEncontrado() {
+        when(servicio.usuarioRepositorio.findById(any(UUID.class))).thenReturn(
+            Optional.empty()
+        );
+
+        RecursoNoEncontradoException e = assertThrows(
+            RecursoNoEncontradoException.class,
+            () -> servicio.obtenerPerfil()
+        );
+        assertEquals(CodigoError.USUARIO_NO_ENCONTRADO, e.codigo());
+    }
+
+    @Test
     void daDeAltaAlUsuarioDadoDeBaja() {
         Usuario existente = conId(new Usuario());
         existente.setFechaBaja(Instant.parse("2026-01-01T00:00:00Z"));

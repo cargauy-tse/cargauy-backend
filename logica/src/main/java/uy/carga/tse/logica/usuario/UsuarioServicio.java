@@ -335,6 +335,14 @@ public class UsuarioServicio implements UsuarioServicioLocal {
         return detalle(buscar(id));
     }
 
+    @Override
+    public DetalleUsuarioDto obtenerPerfil() {
+        // el principal del token es el UUID del usuario (MecanismoJwt)
+        return detalle(
+            buscar(UUID.fromString(contexto.getCallerPrincipal().getName()))
+        );
+    }
+
     /** Listado paginado. La pagina empieza en 1. */
     @Override
     public Page<ResumenUsuarioDto> listar(
