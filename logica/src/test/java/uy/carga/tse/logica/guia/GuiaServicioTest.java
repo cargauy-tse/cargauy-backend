@@ -660,7 +660,7 @@ class GuiaServicioTest {
         when(
             servicio.guiaRepositorio.porEmpresa(
                 eq(empresa.getId()),
-                any(),
+                any(), any(), any(),
                 any(),
                 any(),
                 any()
@@ -670,7 +670,7 @@ class GuiaServicioTest {
         Page<ResumenGuiaDto> resultado = servicio.listarPorEmpresa(
             empresa.getId(),
             null,
-            null,
+            null, null, null,
             PageRequest.ofPage(1),
             List.of()
         );
@@ -692,7 +692,7 @@ class GuiaServicioTest {
                 servicio.listarPorEmpresa(
                     id,
                     null,
-                    null,
+                    null, null, null,
                     PageRequest.ofPage(1),
                     List.of()
                 )
@@ -705,7 +705,7 @@ class GuiaServicioTest {
         when(
             servicio.guiaRepositorio.porEmpresa(
                 eq(empresa.getId()),
-                any(),
+                any(), any(), any(),
                 any(),
                 any(),
                 any()
@@ -715,7 +715,7 @@ class GuiaServicioTest {
         Page<ResumenGuiaDto> resultado = servicio.listarPorEmpresa(
             empresa.getId(),
             null,
-            null,
+            null, null, null,
             PageRequest.ofPage(1),
             List.of()
         );
@@ -736,7 +736,7 @@ class GuiaServicioTest {
                 servicio.listarPorEmpresa(
                     empresa.getId(),
                     null,
-                    null,
+                    null, null, null,
                     PageRequest.ofPage(1),
                     List.of()
                 )
@@ -766,7 +766,7 @@ class GuiaServicioTest {
         Page<ResumenGuiaDto> resultado = servicio.listarPorEmpresa(
             empresa.getId(),
             null,
-            null,
+            null, null, null,
             PageRequest.ofPage(1),
             List.of()
         );
@@ -774,7 +774,7 @@ class GuiaServicioTest {
         assertEquals(1, resultado.content().size());
         verify(servicio.guiaRepositorio, never()).porEmpresa(
             any(),
-            any(),
+            any(), any(), any(),
             any(),
             any(),
             any()
@@ -797,7 +797,7 @@ class GuiaServicioTest {
                 servicio.listarPorEmpresa(
                     empresa.getId(),
                     null,
-                    null,
+                    null, null, null,
                     PageRequest.ofPage(1),
                     List.of()
                 )
@@ -1104,7 +1104,7 @@ class GuiaServicioTest {
         when(
             servicio.guiaRepositorio.porEmpresa(
                 eq(empresa.getId()),
-                eq(EnumSet.allOf(EstadoGuia.class)),
+                eq(EnumSet.allOf(EstadoGuia.class)), any(), any(),
                 eq("%"),
                 any(),
                 any()
@@ -1114,7 +1114,7 @@ class GuiaServicioTest {
         Page<ResumenGuiaDto> resultado = servicio.listarPorEmpresa(
             empresa.getId(),
             "  ",
-            List.of(),
+            List.of(), null, null,
             PageRequest.ofPage(1),
             List.of()
         );
@@ -1128,6 +1128,8 @@ class GuiaServicioTest {
             servicio.guiaRepositorio.porEmpresa(
                 eq(empresa.getId()),
                 eq(EnumSet.of(EstadoGuia.PENDIENTE, EstadoGuia.EN_CURSO)),
+                any(),
+                any(),
                 eq("%paysandu%"),
                 any(),
                 any()
@@ -1138,11 +1140,69 @@ class GuiaServicioTest {
             empresa.getId(),
             " Paysandú ",
             List.of("pendiente", "EN_CURSO"),
+            null,
+            null,
             PageRequest.ofPage(1),
             List.of()
         );
 
         assertEquals(1, resultado.content().size());
+    }
+
+    @Test
+    void elListadoFiltraPorRubroYTipoDeCarga() {
+        when(
+            servicio.guiaRepositorio.porEmpresa(
+                eq(empresa.getId()),
+                eq(EnumSet.allOf(EstadoGuia.class)),
+                eq(EnumSet.of(Rubro.FORESTAL)),
+                eq(EnumSet.of(TipoCarga.GRANEL, TipoCarga.REFRIGERADA)),
+                eq("%"),
+                any(),
+                any()
+            )
+        ).thenReturn(pagina());
+
+        Page<ResumenGuiaDto> resultado = servicio.listarPorEmpresa(
+            empresa.getId(),
+            null,
+            null,
+            List.of("forestal"),
+            List.of("GRANEL", "REFRIGERADA"),
+            PageRequest.ofPage(1),
+            List.of()
+        );
+
+        assertEquals(1, resultado.content().size());
+    }
+
+    @Test
+    void elListadoRechazaUnRubroOTipoDeCargaInexistente() {
+        ExcepcionNegocio rubro = assertThrows(ValidacionNegocioException.class, () ->
+            servicio.listarPorEmpresa(
+                empresa.getId(),
+                null,
+                null,
+                List.of("NINGUNO"),
+                null,
+                PageRequest.ofPage(1),
+                List.of()
+            )
+        );
+        assertEquals(CodigoError.RUBRO_INVALIDO, rubro.codigo());
+        ExcepcionNegocio tipo = assertThrows(ValidacionNegocioException.class, () ->
+            servicio.listarPorEmpresa(
+                empresa.getId(),
+                null,
+                null,
+                null,
+                List.of("NINGUNO"),
+                PageRequest.ofPage(1),
+                List.of()
+            )
+        );
+        assertEquals(CodigoError.TIPO_CARGA_INVALIDO, tipo.codigo());
+        verifyNoInteractions(servicio.guiaRepositorio);
     }
 
     @Test
@@ -1152,6 +1212,8 @@ class GuiaServicioTest {
                 empresa.getId(),
                 null,
                 List.of("PENDIENTE", "PERDIDA"),
+                null,
+                null,
                 PageRequest.ofPage(1),
                 List.of()
             )
@@ -1182,7 +1244,7 @@ class GuiaServicioTest {
         Page<ResumenGuiaDto> resultado = servicio.listarPorEmpresa(
             empresa.getId(),
             "ignorado",
-            List.of("PENDIENTE"),
+            List.of("PENDIENTE"), null, null,
             PageRequest.ofPage(1),
             List.of()
         );
@@ -1195,7 +1257,7 @@ class GuiaServicioTest {
         when(
             servicio.guiaRepositorio.porEmpresa(
                 eq(empresa.getId()),
-                any(),
+                any(), any(), any(),
                 any(),
                 any(),
                 any()
@@ -1213,7 +1275,7 @@ class GuiaServicioTest {
             .listarPorEmpresa(
                 empresa.getId(),
                 null,
-                null,
+                null, null, null,
                 PageRequest.ofPage(1),
                 List.of()
             )
@@ -1230,7 +1292,7 @@ class GuiaServicioTest {
         when(
             servicio.guiaRepositorio.porEmpresa(
                 eq(empresa.getId()),
-                any(),
+                any(), any(), any(),
                 any(),
                 any(),
                 any()
@@ -1240,7 +1302,7 @@ class GuiaServicioTest {
         Page<ResumenGuiaDto> resultado = servicio.listarPorEmpresa(
             empresa.getId(),
             null,
-            null,
+            null, null, null,
             PageRequest.ofPage(1),
             List.of()
         );

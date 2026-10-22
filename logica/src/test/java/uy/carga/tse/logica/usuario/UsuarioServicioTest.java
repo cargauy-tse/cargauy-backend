@@ -204,7 +204,7 @@ class UsuarioServicioTest {
             servicio.guiaRepositorio.deChoferEnEmpresa(
                 usuario.getId(),
                 EMPRESA_ID,
-                EstadoGuia.ACTIVAS
+                EstadoGuia.TODAS
             )
         ).thenReturn(List.of(guia));
 

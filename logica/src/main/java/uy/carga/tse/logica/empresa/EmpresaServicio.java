@@ -9,7 +9,9 @@ import jakarta.ejb.Stateless;
 import jakarta.inject.Inject;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import uy.carga.tse.datatypes.empresa.CrearEmpresaDto;
 import uy.carga.tse.datatypes.empresa.DetalleEmpresaDto;
@@ -22,9 +24,11 @@ import uy.carga.tse.entidades.Archivo;
 import uy.carga.tse.entidades.Empresa;
 import uy.carga.tse.entidades.Permiso;
 import uy.carga.tse.entidades.enums.Roles;
+import uy.carga.tse.entidades.enums.Rubro;
 import uy.carga.tse.logica.archivos.Adjuntos;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoSubido;
+import uy.carga.tse.logica.comun.Busqueda;
 import uy.carga.tse.logica.comun.Cedula;
 import uy.carga.tse.logica.comun.Fechas;
 import uy.carga.tse.logica.comun.Persistencia;
@@ -166,13 +170,33 @@ public class EmpresaServicio implements EmpresaServicioLocal {
     /** Listado paginado. La pagina empieza en 1. */
     @Override
     public Page<ResumenEmpresaDto> listar(
+        String search,
+        List<String> rubros,
         PageRequest pageRequest,
         List<Sort<Object>> sorts
     ) {
         return Persistencia.mapear(
-            empresaRepositorio.todas(pageRequest, Persistencia.orden(sorts)),
+            empresaRepositorio.todas(
+                parsearRubros(rubros),
+                Busqueda.patron(search),
+                pageRequest,
+                Persistencia.orden(sorts)
+            ),
             empresaMapper::aResumen
         );
+    }
+
+    /** Rubros del filtro del listado; todos si no se pide ninguno. */
+    static Set<Rubro> parsearRubros(List<String> valores) {
+        Set<Rubro> rubros = EnumSet.noneOf(Rubro.class);
+        if (valores != null) {
+            for (String valor : valores) {
+                if (valor != null && !valor.isBlank()) {
+                    rubros.add(EmpresaMapper.parsearRubro(valor));
+                }
+            }
+        }
+        return rubros.isEmpty() ? EnumSet.allOf(Rubro.class) : rubros;
     }
 
     @Override

@@ -13,6 +13,7 @@ import uy.carga.tse.datatypes.guia.CrearGuiaDto;
 import uy.carga.tse.datatypes.guia.DetalleGuiaDto;
 import uy.carga.tse.datatypes.guia.ModificarGuiaDto;
 import uy.carga.tse.datatypes.guia.ResumenGuiaDto;
+import uy.carga.tse.datatypes.guia.ResumenGuiaFuncionarioDto;
 import uy.carga.tse.datatypes.vehiculo.ResumenVehiculoDto;
 import uy.carga.tse.entidades.Chofer;
 import uy.carga.tse.entidades.Guia;
@@ -74,6 +75,22 @@ public interface GuiaMapper {
     @Mapping(target = "choferNombre", source = "asignacion.choferNombre")
     @Mapping(target = "choferApellido", source = "asignacion.choferApellido")
     ResumenGuiaDto aResumen(Guia guia, AsignacionGuia asignacion);
+
+    // La empresa tiene que venir cargada (ver GuiaRepositorio#todas)
+    @Mapping(target = "empresaId", source = "guia.empresa.id")
+    @Mapping(target = "empresaNombre", source = "guia.empresa.nombre")
+    @Mapping(target = "vehiculoId", source = "guia.vehiculo.id")
+    @Mapping(target = "choferId", source = "guia.chofer.usuario.id")
+    @Mapping(
+        target = "vehiculoMatricula",
+        source = "asignacion.vehiculoMatricula"
+    )
+    @Mapping(target = "choferNombre", source = "asignacion.choferNombre")
+    @Mapping(target = "choferApellido", source = "asignacion.choferApellido")
+    ResumenGuiaFuncionarioDto aResumenFuncionario(
+        Guia guia,
+        AsignacionGuia asignacion
+    );
 
     // ITV y PNC vienen con el vehiculo (ver VehiculoRepositorio)
     @Mapping(target = "id", source = "vehiculo.id")

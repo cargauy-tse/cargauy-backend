@@ -40,8 +40,8 @@ public class GuiaEmpresaResource {
     GuiaServicioLocal guiaServicio;
 
     /**
-     * Filtros opcionales: search (matricula del vehiculo) y estado (se
-     * repite para pedir varios). Los choferes solo filtran por estado.
+     * Filtros opcionales: search (matricula del vehiculo), estado, rubro
+     * y tipoCarga (se repiten para pedir varios). Los choferes solo filtran por estado.
      */
     @GET
     public PaginaDto<ResumenGuiaDto> listar(
@@ -54,6 +54,8 @@ public class GuiaEmpresaResource {
                 empresaId,
                 filtro.getSearch(),
                 filtro.getEstado(),
+                filtro.getRubro(),
+                filtro.getTipoCarga(),
                 params.toPageRequest(),
                 params.toSorts(GuiaResource.CAMPOS_ORDENABLES)
             )

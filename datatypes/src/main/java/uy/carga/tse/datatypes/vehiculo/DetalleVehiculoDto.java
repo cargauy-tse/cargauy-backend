@@ -17,6 +17,6 @@ public record DetalleVehiculoDto(
     DetalleItvDto itv,
     // null si el vehiculo todavia no cargo su PNC
     DetallePncDto pnc,
-    // Guias pendientes o en curso del vehiculo, de la mas reciente a la mas vieja
+    // Guias del vehiculo, en cualquier estado, de la mas reciente a la mas vieja
     List<ResumenGuiaDto> guias
 ) {}

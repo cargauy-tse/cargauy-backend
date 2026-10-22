@@ -12,6 +12,7 @@ import uy.carga.tse.datatypes.guia.CrearGuiaDto;
 import uy.carga.tse.datatypes.guia.DetalleGuiaDto;
 import uy.carga.tse.datatypes.guia.ModificarGuiaDto;
 import uy.carga.tse.datatypes.guia.ResumenGuiaDto;
+import uy.carga.tse.datatypes.guia.ResumenGuiaFuncionarioDto;
 import uy.carga.tse.datatypes.vehiculo.ResumenVehiculoDto;
 
 @Local
@@ -44,13 +45,37 @@ public interface GuiaServicioLocal {
      * @param search texto a buscar en la matricula del vehiculo
      *     (no aplica a los choferes); vacio o null no filtra
      * @param estados nombres de EstadoGuia; vacio o null no filtra
-     * @throws ValidacionNegocioException con ESTADO_GUIA_INVALIDO si algun
-     *     estado no existe
+     * @param rubros nombres de Rubro (del cliente); vacio o null no filtra
+     *     (no aplica a los choferes)
+     * @param tiposCarga nombres de TipoCarga; vacio o null no filtra (no
+     *     aplica a los choferes)
+     * @throws ValidacionNegocioException con ESTADO_GUIA_INVALIDO,
+     *     RUBRO_INVALIDO o TIPO_CARGA_INVALIDO si algun valor no existe
      */
     Page<ResumenGuiaDto> listarPorEmpresa(
         UUID empresaId,
         String search,
         List<String> estados,
+        List<String> rubros,
+        List<String> tiposCarga,
+        PageRequest pageRequest,
+        List<Sort<Object>> sorts
+    );
+
+    /**
+     * Guias de todas las empresas, solo para los funcionarios.
+     *
+     * @param search texto a buscar en la matricula del vehiculo o el nombre
+     *     de la empresa; vacio o null no filtra
+     * @param estados nombres de EstadoGuia; vacio o null no filtra
+     * @param rubros nombres de Rubro (del cliente); vacio o null no filtra
+     * @param tiposCarga nombres de TipoCarga; vacio o null no filtra
+     */
+    Page<ResumenGuiaFuncionarioDto> listarTodas(
+        String search,
+        List<String> estados,
+        List<String> rubros,
+        List<String> tiposCarga,
         PageRequest pageRequest,
         List<Sort<Object>> sorts
     );

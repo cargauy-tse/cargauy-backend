@@ -27,6 +27,7 @@ import java.util.Set;
 import java.util.UUID;
 import uy.carga.tse.datatypes.empresa.CrearEmpresaDto;
 import uy.carga.tse.datatypes.empresa.DetalleEmpresaDto;
+import uy.carga.tse.datatypes.empresa.FiltroEmpresaParams;
 import uy.carga.tse.datatypes.empresa.ModificarEmpresaDto;
 import uy.carga.tse.datatypes.empresa.ResumenEmpresaDto;
 import uy.carga.tse.datatypes.paginacion.PaginaDto;
@@ -65,10 +66,13 @@ public class EmpresaResource {
 
     @GET
     public PaginaDto<ResumenEmpresaDto> listar(
-        @BeanParam @Valid PaginacionParams params
+        @BeanParam @Valid PaginacionParams params,
+        @BeanParam FiltroEmpresaParams filtro
     ) {
         return PaginaDto.de(
             empresaServicio.listar(
+                filtro.getSearch(),
+                filtro.getRubro(),
                 params.toPageRequest(),
                 params.toSorts(CAMPOS_ORDENABLES)
             )
