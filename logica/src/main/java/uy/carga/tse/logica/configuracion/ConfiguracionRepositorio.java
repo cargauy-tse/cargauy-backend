@@ -9,7 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 import uy.carga.tse.entidades.ConfiguracionSistema;
 
-/** La configuracion es una unica fila (la crea seed.sql). */
+/** La configuracion es una unica fila (la crea la migracion V11). */
 @Transactional
 @Repository
 public interface ConfiguracionRepositorio
