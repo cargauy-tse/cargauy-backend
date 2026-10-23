@@ -90,4 +90,14 @@ public interface UsuarioRepositorio extends CrudRepository<Usuario, UUID> {
         PageRequest pageRequest,
         Order<Usuario> orden
     );
+
+    /**
+     * Usuario con rol de encargado de la empresa, si no esta dado de baja.
+     */
+    @Query(
+        "from Usuario u where u.id = :usuarioId and u.fechaBaja is null" +
+            " and exists (select 1 from EncargadoEmpresa c join c.empresas emp" +
+            " where c.usuario = u and emp.id = :empresaId)"
+    )
+    Optional<Usuario> encargadoDeEmpresa(UUID empresaId, UUID usuarioId);
 }

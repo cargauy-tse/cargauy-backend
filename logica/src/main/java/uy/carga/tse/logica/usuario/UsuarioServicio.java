@@ -22,6 +22,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import uy.carga.tse.datatypes.chofer.DetalleChoferDto;
 import uy.carga.tse.datatypes.chofer.ResumenChoferDto;
+import uy.carga.tse.datatypes.encargado.DetalleEncargadoDto;
 import uy.carga.tse.datatypes.encargado.ResumenEncargadoDto;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.usuario.CrearUsuarioDto;
@@ -434,6 +435,23 @@ public class UsuarioServicio implements UsuarioServicioLocal {
                 new RecursoNoEncontradoException(
                     CodigoError.CHOFER_NO_ENCONTRADO,
                     "Chofer no encontrado en la empresa: " + choferId
+                )
+            );
+    }
+
+    @Override
+    public DetalleEncargadoDto obtenerEncargadoDeEmpresa(
+        UUID empresaId,
+        UUID encargadoId
+    ) {
+        accesoEmpresa.exigirAcceso(empresaId);
+        return usuarioRepositorio
+            .encargadoDeEmpresa(empresaId, encargadoId)
+            .map(usuarioMapper::aDetalleEncargado)
+            .orElseThrow(() ->
+                new RecursoNoEncontradoException(
+                    CodigoError.ENCARGADO_NO_ENCONTRADO,
+                    "Encargado no encontrado en la empresa: " + encargadoId
                 )
             );
     }

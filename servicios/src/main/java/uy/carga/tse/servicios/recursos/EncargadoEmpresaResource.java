@@ -12,6 +12,7 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import java.util.Set;
 import java.util.UUID;
+import uy.carga.tse.datatypes.encargado.DetalleEncargadoDto;
 import uy.carga.tse.datatypes.encargado.FiltroEncargadoParams;
 import uy.carga.tse.datatypes.encargado.ResumenEncargadoDto;
 import uy.carga.tse.datatypes.paginacion.PaginaDto;
@@ -20,9 +21,10 @@ import uy.carga.tse.entidades.enums.Roles;
 import uy.carga.tse.logica.usuario.UsuarioServicioLocal;
 
 /**
- * Encargados de una empresa. Solo los funcionarios los listan.
+ * Encargados de una empresa. Los funcionarios pueden ver los de cualquier
+ * empresa; los encargados, solo los de sus empresas (se chequea en la logica).
  */
-@RolesAllowed(Roles.FUNCIONARIO)
+@RolesAllowed({ Roles.FUNCIONARIO, Roles.ENCARGADO_EMPRESA })
 @Path("/empresas/{empresaId}/encargados")
 @RequestScoped
 @Produces(MediaType.APPLICATION_JSON)
@@ -51,5 +53,14 @@ public class EncargadoEmpresaResource {
                 params.toSorts(CAMPOS_ORDENABLES)
             )
         );
+    }
+
+    @GET
+    @Path("/{encargadoId}")
+    public DetalleEncargadoDto obtener(
+        @PathParam("empresaId") UUID empresaId,
+        @PathParam("encargadoId") UUID encargadoId
+    ) {
+        return usuarioServicio.obtenerEncargadoDeEmpresa(empresaId, encargadoId);
     }
 }
