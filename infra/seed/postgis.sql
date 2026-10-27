@@ -13,7 +13,7 @@
 --   41286306 Diego Fernandez Olivera  funcionario
 --   45602176 Lucia Rodriguez Mendez   funcionario
 -- Usuarios de empresa (sin contrasenia, entran por gub.uy):
---   Transportes Rodo:  encargado 47913585, choferes 46829131, 50234764,
+--   Transportes Rodo:  encargados 47913585, 55629463, choferes 46829131, 50234764,
 --                      43178953, 51862047, 44027191
 --   Fletes Nortenos:   encargado 39650414, choferes 37581601, 52418732,
 --                      48756025, 40395180, 53109471
@@ -60,6 +60,7 @@ insert into usuarios (id, ci, nombre, apellido, email, contrasenia, fecha_nacimi
   -- Encargados
   ('00000000-0000-0000-0000-000000000011', '47913585', 'Sebastián', 'Martínez Acosta',   'smartinez@transportesrodo.com.uy', null, '1982-06-25'),
   ('00000000-0000-0000-0000-000000000012', '39650414', 'Valentina', 'Silva Cabrera',     'vsilva@fletesnortenos.com.uy',     null, '1979-03-07'),
+  ('00000000-0000-0000-0000-000000000013', '55629463', 'Nicolás',   'Estefan',           'nestefan@transportesrodo.com.uy',  null, '2000-01-01'),
   -- Choferes de Transportes Rodo
   ('00000000-0000-0000-0000-000000000021', '46829131', 'Juan Pablo', 'González Suárez',  'jpgonzalez@transportesrodo.com.uy', null, '1987-01-30'),
   ('00000000-0000-0000-0000-000000000022', '50234764', 'Martín',     'Rodríguez Techera', 'mrodriguez@transportesrodo.com.uy', null, '1993-08-14'),
@@ -89,7 +90,8 @@ on conflict do nothing;
 
 insert into encargados_empresa (id, usuario_id) values
   ('10000000-0000-0000-0000-000000000011', '00000000-0000-0000-0000-000000000011'),
-  ('10000000-0000-0000-0000-000000000012', '00000000-0000-0000-0000-000000000012')
+  ('10000000-0000-0000-0000-000000000012', '00000000-0000-0000-0000-000000000012'),
+  ('10000000-0000-0000-0000-000000000013', '00000000-0000-0000-0000-000000000013')
 on conflict do nothing;
 
 insert into choferes (id, usuario_id) values
@@ -113,7 +115,8 @@ on conflict do nothing;
 
 insert into encargados_empresa_empresas (empresa_id, encargado_empresa_id) values
   ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000011'),
-  ('20000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000012')
+  ('20000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000012'),
+  ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000013')
 on conflict do nothing;
 
 insert into choferes_empresas (chofer_id, empresa_id) values
@@ -199,6 +202,32 @@ insert into guias (id, fecha, origen, destino, ubicacion_origen, ubicacion_desti
    'PELIGROSA',   'COMBUSTIBLES', 20000.000, 'PENDIENTE',  '20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000025', '30000000-0000-0000-0000-000000000002', pg_temp.ts(0, '08:40'))
 on conflict do nothing;
 
+-- Ruta esperada de cada guia (en la app sale de Google Routes API). Mismos
+-- tramos que los recorridos de mongodb.js, salvo G4: la ruta esperada sigue
+-- por Ruta 1 y el viaje se desvio por Tarariras (infraccion DESVIO_DE_RUTA).
+-- La distancia es el largo del trazado y la duracion supone 70 km/h
+insert into rutas_guia (guia_id, trazado, distancia_km, duracion_segundos, calculada)
+select r.guia_id::uuid, r.trazado::geography,
+       round((ST_Length(r.trazado::geography) / 1000)::numeric, 3),
+       round(ST_Length(r.trazado::geography) / 1000 / 70 * 3600)::integer,
+       g.creado
+from (values
+  -- G1: Montevideo -> Paysandu por Ruta 1 y Ruta 3
+  ('40000000-0000-0000-0000-000000000001', 'SRID=4326;LINESTRING(-56.2105 -34.8941, -56.3509 -34.7902, -56.6977 -34.5832, -56.7134 -34.3375, -56.8994 -33.5165, -57.6343 -32.6917, -58.0756 -32.3214)'),
+  -- G2: Montevideo -> Rivera por Ruta 5
+  ('40000000-0000-0000-0000-000000000002', 'SRID=4326;LINESTRING(-56.1645 -34.8695, -56.2215 -34.7262, -56.2840 -34.5228, -56.2150 -34.0956, -56.5236 -33.3806, -56.5143 -32.8167, -55.9842 -31.7113, -55.5507 -30.9053)'),
+  -- G3: Salto -> Montevideo por Ruta 3
+  ('40000000-0000-0000-0000-000000000003', 'SRID=4326;LINESTRING(-57.9612 -31.3880, -58.0756 -32.3214, -57.6343 -32.6917, -56.8994 -33.5165, -56.7134 -34.3375, -56.6977 -34.5832, -56.3509 -34.7902, -56.2105 -34.8941)'),
+  -- G4: Montevideo -> Colonia por Ruta 1 (Colonia Valdense, Rosario, Riachuelo)
+  ('40000000-0000-0000-0000-000000000004', 'SRID=4326;LINESTRING(-56.2105 -34.8941, -56.3509 -34.7902, -56.6195 -34.6331, -57.0432 -34.4198, -57.2397 -34.3400, -57.3542 -34.3260, -57.7300 -34.4400, -57.8400 -34.4626)'),
+  -- G5: Montevideo -> Salto por Ruta 3
+  ('40000000-0000-0000-0000-000000000005', 'SRID=4326;LINESTRING(-56.2105 -34.8941, -56.3509 -34.7902, -56.6977 -34.5832, -56.7134 -34.3375, -56.8994 -33.5165, -57.6343 -32.6917, -58.0756 -32.3214, -57.9612 -31.3880)'),
+  -- G6: Montevideo -> Melo por Ruta 8 (Pando, Minas, Jose Pedro Varela, Treinta y Tres)
+  ('40000000-0000-0000-0000-000000000006', 'SRID=4326;LINESTRING(-56.1645 -34.8695, -56.0566 -34.8250, -55.9586 -34.7172, -55.6000 -34.5800, -55.2386 -34.3759, -54.5378 -33.4544, -54.3870 -33.2333, -54.1837 -32.3703)')
+) as r (guia_id, trazado)
+join guias g on g.id = r.guia_id::uuid
+on conflict do nothing;
+
 -- Eventos de viaje de las guias finalizadas. Los inicios y fines delimitan
 -- los puntos de tracking de cada viaje (mongodb.js)
 insert into eventos_viaje (id, tipo_evento, timestamp, peso, descripcion, autogenerado, guia_id) values
@@ -280,27 +309,31 @@ on conflict do nothing;
 
 insert into auditorias_infraccion (id, timestamp, accion, estado_anterior, estado_nuevo, fundamento, infraccion_id, usuario_id) values
   ('83000000-0000-0000-0000-000000000011', pg_temp.ts(-2, '02:00'), 'DETECCION', null, 'NOTIFICADA',
-   'Detectada automaticamente: VIAJE_SIN_GUIA. Se aviso a 1 encargado(s) de la empresa', '80000000-0000-0000-0000-000000000001', null),
+   'Detectada automaticamente: VIAJE_SIN_GUIA. Se aviso a 2 encargado(s) de la empresa', '80000000-0000-0000-0000-000000000001', null),
   ('83000000-0000-0000-0000-000000000021', pg_temp.ts(-8, '02:00'), 'DETECCION', null, 'NOTIFICADA',
-   'Detectada automaticamente: VEHICULO_SIN_HABILITACION_VIGENTE. Se aviso a 1 encargado(s) de la empresa', '80000000-0000-0000-0000-000000000002', null),
+   'Detectada automaticamente: VEHICULO_SIN_HABILITACION_VIGENTE. Se aviso a 2 encargado(s) de la empresa', '80000000-0000-0000-0000-000000000002', null),
   ('83000000-0000-0000-0000-000000000022', pg_temp.ts(-6, '16:20'), 'PRESENTACION_DESCARGO', 'NOTIFICADA', 'EN_DESCARGO',
    (select descripcion from descargos where id = '81000000-0000-0000-0000-000000000002'), '80000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000011'),
   ('83000000-0000-0000-0000-000000000023', pg_temp.ts(-2, '10:15'), 'CONFIRMACION', 'EN_DESCARGO', 'CONFIRMADA',
    (select fundamento from resoluciones where id = '82000000-0000-0000-0000-000000000002'), '80000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000003'),
   ('83000000-0000-0000-0000-000000000031', pg_temp.ts(-5, '12:30'), 'DETECCION', null, 'NOTIFICADA',
-   'Detectada automaticamente: DESVIO_DE_RUTA. Se aviso a 1 encargado(s) de la empresa', '80000000-0000-0000-0000-000000000003', null),
+   'Detectada automaticamente: DESVIO_DE_RUTA. Se aviso a 2 encargado(s) de la empresa', '80000000-0000-0000-0000-000000000003', null),
   ('83000000-0000-0000-0000-000000000032', pg_temp.ts(-4, '09:40'), 'PRESENTACION_DESCARGO', 'NOTIFICADA', 'EN_DESCARGO',
    (select descripcion from descargos where id = '81000000-0000-0000-0000-000000000003'), '80000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000011'),
   ('83000000-0000-0000-0000-000000000033', pg_temp.ts(-1, '11:00'), 'DESESTIMACION', 'EN_DESCARGO', 'DESESTIMADA',
    (select fundamento from resoluciones where id = '82000000-0000-0000-0000-000000000003'), '80000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000004')
 on conflict do nothing;
 
--- Avisos al encargado de Transportes Rodo: el del viaje sin guia sin leer,
--- los otros dos ya leidos (presento los descargos)
+-- Avisos a los encargados de Transportes Rodo. Sebastian Martinez tiene el
+-- del viaje sin guia sin leer y los otros dos ya leidos (presento los
+-- descargos); Nicolas Estefan tiene los tres sin leer
 insert into notificaciones (id, timestamp, leida, encargado_empresa_id, infraccion_id) values
   ('84000000-0000-0000-0000-000000000001', pg_temp.ts(-2, '02:00'), false, '10000000-0000-0000-0000-000000000011', '80000000-0000-0000-0000-000000000001'),
   ('84000000-0000-0000-0000-000000000002', pg_temp.ts(-8, '02:00'), true,  '10000000-0000-0000-0000-000000000011', '80000000-0000-0000-0000-000000000002'),
-  ('84000000-0000-0000-0000-000000000003', pg_temp.ts(-5, '12:30'), true,  '10000000-0000-0000-0000-000000000011', '80000000-0000-0000-0000-000000000003')
+  ('84000000-0000-0000-0000-000000000003', pg_temp.ts(-5, '12:30'), true,  '10000000-0000-0000-0000-000000000011', '80000000-0000-0000-0000-000000000003'),
+  ('84000000-0000-0000-0000-000000000004', pg_temp.ts(-2, '02:00'), false, '10000000-0000-0000-0000-000000000013', '80000000-0000-0000-0000-000000000001'),
+  ('84000000-0000-0000-0000-000000000005', pg_temp.ts(-8, '02:00'), false, '10000000-0000-0000-0000-000000000013', '80000000-0000-0000-0000-000000000002'),
+  ('84000000-0000-0000-0000-000000000006', pg_temp.ts(-5, '12:30'), false, '10000000-0000-0000-0000-000000000013', '80000000-0000-0000-0000-000000000003')
 on conflict do nothing;
 
 commit;

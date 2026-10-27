@@ -22,6 +22,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.locationtech.jts.geom.Coordinate;
+import org.locationtech.jts.geom.LineString;
 import uy.carga.tse.datatypes.chofer.ChoferDisponibleDto;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.guia.CoordenadaDto;
@@ -30,20 +32,24 @@ import uy.carga.tse.datatypes.guia.DetalleGuiaDto;
 import uy.carga.tse.datatypes.guia.ModificarGuiaDto;
 import uy.carga.tse.datatypes.guia.ResumenGuiaDto;
 import uy.carga.tse.datatypes.guia.ResumenGuiaFuncionarioDto;
+import uy.carga.tse.datatypes.guia.RutaGuiaDto;
 import uy.carga.tse.datatypes.vehiculo.ResumenVehiculoDto;
 import uy.carga.tse.entidades.Chofer;
 import uy.carga.tse.entidades.Empresa;
 import uy.carga.tse.entidades.Guia;
 import uy.carga.tse.entidades.InspeccionTecnicaVehicular;
 import uy.carga.tse.entidades.PermisoNacionalDeCirculacion;
+import uy.carga.tse.entidades.RutaGuia;
 import uy.carga.tse.entidades.Vehiculo;
 import uy.carga.tse.entidades.enums.EstadoGuia;
 import uy.carga.tse.entidades.enums.Roles;
 import uy.carga.tse.entidades.enums.Rubro;
 import uy.carga.tse.entidades.enums.TipoCarga;
 import uy.carga.tse.logica.comun.Busqueda;
+import uy.carga.tse.logica.comun.Coordenadas;
 import uy.carga.tse.logica.comun.Fechas;
 import uy.carga.tse.logica.comun.Persistencia;
+import uy.carga.tse.logica.comun.Polilineas;
 import uy.carga.tse.logica.comun.excepciones.ConflictoException;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
@@ -64,6 +70,13 @@ public class GuiaServicio implements GuiaServicioLocal {
         EstadoGuia.NO_REALIZADA
     );
 
+    // Distancia maxima entre el origen (destino) de la guia y el primer
+    // (ultimo) punto de la ruta: Google ajusta los extremos a la calle
+    static final double TOLERANCIA_EXTREMOS_RUTA_METROS = 1_000;
+
+    // Tope de puntos de la ruta, para acotar el tamaño del pedido
+    static final int MAXIMO_PUNTOS_RUTA = 20_000;
+
     @Inject
     GuiaRepositorio guiaRepositorio;
 
@@ -78,6 +91,9 @@ public class GuiaServicio implements GuiaServicioLocal {
 
     @Inject
     AccesoEmpresa accesoEmpresa;
+
+    @Inject
+    RutaGuiaRepositorio rutaGuiaRepositorio;
 
     @Inject
     GuiaMapper guiaMapper;
@@ -97,11 +113,18 @@ public class GuiaServicio implements GuiaServicioLocal {
             dto.ubicacionOrigen(),
             dto.ubicacionDestino()
         );
+        LineString trazado = trazado(
+            dto.rutaEsperada(),
+            dto.ubicacionOrigen(),
+            dto.ubicacionDestino()
+        );
 
         Guia guia = guiaMapper.aEntidad(dto);
         guia.setEmpresa(empresa);
         asignar(guia, dto.vehiculoId(), dto.choferId());
-        return detalle(guiaRepositorio.insert(guia));
+        Guia creada = guiaRepositorio.insert(guia);
+        guardarRuta(creada.getId(), trazado, dto.rutaEsperada());
+        return detalle(creada);
     }
 
     @Override
@@ -122,10 +145,17 @@ public class GuiaServicio implements GuiaServicioLocal {
             dto.ubicacionOrigen(),
             dto.ubicacionDestino()
         );
+        LineString trazado = trazado(
+            dto.rutaEsperada(),
+            dto.ubicacionOrigen(),
+            dto.ubicacionDestino()
+        );
 
         guiaMapper.actualizar(dto, guia);
         asignar(guia, dto.vehiculoId(), dto.choferId());
-        return detalle(guiaRepositorio.update(guia));
+        Guia modificada = guiaRepositorio.update(guia);
+        guardarRuta(id, trazado, dto.rutaEsperada());
+        return detalle(modificada);
     }
 
     @Override
@@ -135,6 +165,29 @@ public class GuiaServicio implements GuiaServicioLocal {
             .filter(this::puedeVer)
             .map(this::detalle)
             .orElseThrow(() -> guiaNoEncontrada(id));
+    }
+
+    @Override
+    public RutaGuiaDto obtenerRuta(UUID id) {
+        guiaRepositorio
+            .conChofer(id)
+            .filter(this::puedeVer)
+            .orElseThrow(() -> guiaNoEncontrada(id));
+        return rutaGuiaRepositorio
+            .findById(id)
+            .map(r ->
+                new RutaGuiaDto(
+                    Polilineas.codificar(r.getTrazado()),
+                    r.getDistanciaKm(),
+                    r.getDuracionSegundos()
+                )
+            )
+            .orElseThrow(() ->
+                new RecursoNoEncontradoException(
+                    CodigoError.RUTA_NO_ENCONTRADA,
+                    "La guia no tiene ruta guardada: " + id
+                )
+            );
     }
 
     @Override
@@ -426,6 +479,72 @@ public class GuiaServicio implements GuiaServicioLocal {
                 "El origen y el destino no pueden coincidir"
             );
         }
+    }
+
+    /**
+     * Trazado de la ruta, que tiene que ser una polilinea valida con
+     * coordenadas validas y empezar y terminar cerca del origen y el destino.
+     *
+     * @throws ValidacionNegocioException con RUTA_INVALIDA
+     */
+    static LineString trazado(
+        RutaGuiaDto ruta,
+        CoordenadaDto origen,
+        CoordenadaDto destino
+    ) {
+        LineString trazado;
+        try {
+            trazado = Polilineas.decodificar(ruta.polilinea());
+        } catch (IllegalArgumentException e) {
+            throw rutaInvalida(e.getMessage());
+        }
+        if (trazado.getNumPoints() > MAXIMO_PUNTOS_RUTA) {
+            throw rutaInvalida(
+                "La ruta tiene mas de " + MAXIMO_PUNTOS_RUTA + " puntos"
+            );
+        }
+        for (Coordinate c : trazado.getCoordinates()) {
+            if (Math.abs(c.getY()) > 90 || Math.abs(c.getX()) > 180) {
+                throw rutaInvalida("La ruta tiene coordenadas invalidas");
+            }
+        }
+        if (
+            Polilineas.distanciaMetros(
+                trazado.getCoordinateN(0),
+                Coordenadas.aPunto(origen)
+            ) >
+            TOLERANCIA_EXTREMOS_RUTA_METROS
+        ) {
+            throw rutaInvalida("La ruta no empieza en el origen de la guia");
+        }
+        if (
+            Polilineas.distanciaMetros(
+                trazado.getCoordinateN(trazado.getNumPoints() - 1),
+                Coordenadas.aPunto(destino)
+            ) >
+            TOLERANCIA_EXTREMOS_RUTA_METROS
+        ) {
+            throw rutaInvalida("La ruta no termina en el destino de la guia");
+        }
+        return trazado;
+    }
+
+    private static ValidacionNegocioException rutaInvalida(String mensaje) {
+        return new ValidacionNegocioException(
+            CodigoError.RUTA_INVALIDA,
+            mensaje
+        );
+    }
+
+    /** Inserta o reemplaza la ruta de la guia. */
+    private void guardarRuta(UUID guiaId, LineString trazado, RutaGuiaDto dto) {
+        RutaGuia ruta = new RutaGuia();
+        ruta.setGuiaId(guiaId);
+        ruta.setTrazado(trazado);
+        ruta.setDistanciaKm(dto.distanciaKm());
+        ruta.setDuracionSegundos(dto.duracionSegundos());
+        ruta.setCalculada(reloj.instant());
+        rutaGuiaRepositorio.save(ruta);
     }
 
     /**

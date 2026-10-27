@@ -96,7 +96,7 @@ public enum CodigoError {
 
     // Sistema de balanzas
     BALANZAS_NO_DISPONIBLE,
-    
+
     // Login movil con gub.uy
     GUBUY_TICKET_INVALIDO,
     CHALLENGE_INVALIDO,
@@ -114,4 +114,7 @@ public enum CodigoError {
     // Dashboard de autoridades
     RANGO_FECHAS_INVALIDO,
     ZONA_INVALIDA,
+    // Ruta esperada de la guia
+    RUTA_INVALIDA,
+    RUTA_NO_ENCONTRADA
 }

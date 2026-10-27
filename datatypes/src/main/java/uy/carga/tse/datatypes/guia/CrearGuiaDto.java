@@ -21,6 +21,8 @@ public record CrearGuiaDto(
     @NotBlank @Size(max = 255) String destino,
     @NotNull @Valid CoordenadaDto ubicacionOrigen,
     @NotNull @Valid CoordenadaDto ubicacionDestino,
+    // Ruta calculada con Google Routes API entre origen y destino
+    @NotNull @Valid RutaGuiaDto rutaEsperada,
     // Opcional
     UUID vehiculoId,
     // Opcional. Id del usuario chofer
