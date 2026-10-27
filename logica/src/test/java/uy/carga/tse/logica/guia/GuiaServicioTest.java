@@ -29,6 +29,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+import org.locationtech.jts.geom.Coordinate;
+import org.locationtech.jts.geom.GeometryFactory;
+import org.mockito.ArgumentCaptor;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.chofer.ChoferDisponibleDto;
 import uy.carga.tse.datatypes.guia.CoordenadaDto;
@@ -36,12 +39,14 @@ import uy.carga.tse.datatypes.guia.CrearGuiaDto;
 import uy.carga.tse.datatypes.guia.DetalleGuiaDto;
 import uy.carga.tse.datatypes.guia.ModificarGuiaDto;
 import uy.carga.tse.datatypes.guia.ResumenGuiaDto;
+import uy.carga.tse.datatypes.guia.RutaGuiaDto;
 import uy.carga.tse.datatypes.vehiculo.ResumenVehiculoDto;
 import uy.carga.tse.entidades.Chofer;
 import uy.carga.tse.entidades.Empresa;
 import uy.carga.tse.entidades.Guia;
 import uy.carga.tse.entidades.InspeccionTecnicaVehicular;
 import uy.carga.tse.entidades.PermisoNacionalDeCirculacion;
+import uy.carga.tse.entidades.RutaGuia;
 import uy.carga.tse.entidades.Usuario;
 import uy.carga.tse.entidades.Vehiculo;
 import uy.carga.tse.entidades.enums.EstadoGuia;
@@ -49,6 +54,7 @@ import uy.carga.tse.entidades.enums.Roles;
 import uy.carga.tse.entidades.enums.Rubro;
 import uy.carga.tse.entidades.enums.TipoCarga;
 import uy.carga.tse.logica.comun.Coordenadas;
+import uy.carga.tse.logica.comun.Polilineas;
 import uy.carga.tse.logica.comun.excepciones.ConflictoException;
 import uy.carga.tse.logica.comun.excepciones.ExcepcionNegocio;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
@@ -94,6 +100,7 @@ class GuiaServicioTest {
     @BeforeEach
     void preparar() {
         servicio.guiaRepositorio = mock(GuiaRepositorio.class);
+        servicio.rutaGuiaRepositorio = mock(RutaGuiaRepositorio.class);
         servicio.empresaRepositorio = mock(EmpresaRepositorio.class);
         servicio.vehiculoRepositorio = mock(VehiculoRepositorio.class);
         servicio.choferRepositorio = mock(ChoferRepositorio.class);
@@ -237,6 +244,126 @@ class GuiaServicioTest {
     }
 
     @Test
+    void guardaLaRutaAlCrear() {
+        DetalleGuiaDto detalle = servicio.crearGuia(datos(null, null));
+
+        ArgumentCaptor<RutaGuia> ruta = ArgumentCaptor.forClass(RutaGuia.class);
+        verify(servicio.rutaGuiaRepositorio).save(ruta.capture());
+        assertEquals(detalle.id(), ruta.getValue().getGuiaId());
+        assertEquals(3, ruta.getValue().getTrazado().getNumPoints());
+        assertEquals(new BigDecimal("512.347"), ruta.getValue().getDistanciaKm());
+        assertEquals(22140, ruta.getValue().getDuracionSegundos());
+        assertEquals(AHORA, ruta.getValue().getCalculada());
+    }
+
+    @Test
+    void reemplazaLaRutaAlModificar() {
+        servicio.modificarGuia(guia.getId(), modificacionValida());
+
+        ArgumentCaptor<RutaGuia> ruta = ArgumentCaptor.forClass(RutaGuia.class);
+        verify(servicio.rutaGuiaRepositorio).save(ruta.capture());
+        assertEquals(guia.getId(), ruta.getValue().getGuiaId());
+    }
+
+    @Test
+    void aceptaRutaQueEmpiezaYTerminaCercaDeOrigenYDestino() {
+        // ~300 m de corrimiento en cada extremo (ajuste a la calle)
+        CoordenadaDto cercaOrigen = new CoordenadaDto(-34.9085, -56.1913);
+        CoordenadaDto cercaDestino = new CoordenadaDto(-31.3806, -57.9667);
+
+        servicio.crearGuia(conRuta(ruta(cercaOrigen, cercaDestino)));
+
+        verify(servicio.rutaGuiaRepositorio).save(any());
+    }
+
+    @Test
+    void rechazaRutaQueNoEmpiezaEnElOrigen() {
+        rechazaRuta(ruta(PAYSANDU, SALTO));
+    }
+
+    @Test
+    void rechazaRutaQueNoTerminaEnElDestino() {
+        rechazaRuta(ruta(MONTEVIDEO, PAYSANDU));
+    }
+
+    @Test
+    void rechazaRutaMalFormada() {
+        rechazaRuta(new RutaGuiaDto("no es una polilinea", BigDecimal.ONE, 1));
+    }
+
+    @Test
+    void rechazaRutaDeUnSoloPunto() {
+        rechazaRuta(new RutaGuiaDto("_p~iF~ps|U", BigDecimal.ONE, 1));
+    }
+
+    @Test
+    void rechazaModificarConRutaInvalida() {
+        ModificarGuiaDto valida = modificacionValida();
+        ModificarGuiaDto dto = new ModificarGuiaDto(
+            valida.rubroCliente(),
+            valida.tipoCarga(),
+            valida.pesoCarga(),
+            valida.fecha(),
+            valida.origen(),
+            valida.destino(),
+            valida.ubicacionOrigen(),
+            valida.ubicacionDestino(),
+            ruta(SALTO, PAYSANDU),
+            null,
+            null
+        );
+
+        rechaza(
+            ValidacionNegocioException.class,
+            CodigoError.RUTA_INVALIDA,
+            () -> servicio.modificarGuia(guia.getId(), dto)
+        );
+        verify(servicio.rutaGuiaRepositorio, never()).save(any());
+    }
+
+    @Test
+    void devuelveLaRutaGuardada() {
+        RutaGuiaDto esperada = ruta(MONTEVIDEO, SALTO);
+        RutaGuia ruta = new RutaGuia();
+        ruta.setGuiaId(guia.getId());
+        ruta.setTrazado(Polilineas.decodificar(esperada.polilinea()));
+        ruta.setDistanciaKm(esperada.distanciaKm());
+        ruta.setDuracionSegundos(esperada.duracionSegundos());
+        when(servicio.rutaGuiaRepositorio.findById(guia.getId())).thenReturn(
+            Optional.of(ruta)
+        );
+
+        assertEquals(esperada, servicio.obtenerRuta(guia.getId()));
+    }
+
+    @Test
+    void noEncuentraLaRutaDeUnaGuiaSinRuta() {
+        when(servicio.rutaGuiaRepositorio.findById(guia.getId())).thenReturn(
+            Optional.empty()
+        );
+
+        RecursoNoEncontradoException e = assertThrows(
+            RecursoNoEncontradoException.class,
+            () -> servicio.obtenerRuta(guia.getId())
+        );
+        assertEquals(CodigoError.RUTA_NO_ENCONTRADA, e.codigo());
+    }
+
+    @Test
+    void noEncuentraLaRutaDeUnaGuiaQueNoPuedeVer() {
+        when(servicio.accesoEmpresa.esEncargadoDe(empresa.getId())).thenReturn(
+            false
+        );
+
+        RecursoNoEncontradoException e = assertThrows(
+            RecursoNoEncontradoException.class,
+            () -> servicio.obtenerRuta(guia.getId())
+        );
+        assertEquals(CodigoError.GUIA_NO_ENCONTRADA, e.codigo());
+        verifyNoInteractions(servicio.rutaGuiaRepositorio);
+    }
+
+    @Test
     void rechazaOrigenIgualADestino() {
         CrearGuiaDto dto = new CrearGuiaDto(
             empresa.getId(),
@@ -248,6 +375,7 @@ class GuiaServicioTest {
             "Montevideo",
             MONTEVIDEO,
             new CoordenadaDto(-34.9058, -56.1913),
+            ruta(MONTEVIDEO, new CoordenadaDto(-34.9058, -56.1913)),
             null,
             null
         );
@@ -378,6 +506,7 @@ class GuiaServicioTest {
             "Salto",
             MONTEVIDEO,
             SALTO,
+            ruta(MONTEVIDEO, SALTO),
             null,
             null
         );
@@ -556,6 +685,7 @@ class GuiaServicioTest {
             "Salto",
             MONTEVIDEO,
             SALTO,
+            ruta(MONTEVIDEO, SALTO),
             vehiculo.getId(),
             null
         );
@@ -1429,6 +1559,7 @@ class GuiaServicioTest {
             " Paysandu ",
             MONTEVIDEO,
             PAYSANDU,
+            ruta(MONTEVIDEO, PAYSANDU),
             vehiculoId,
             choferId
         );
@@ -1443,6 +1574,53 @@ class GuiaServicioTest {
         assertEquals(codigo, e.codigo());
         verify(servicio.guiaRepositorio, never()).insert(any());
         verify(servicio.guiaRepositorio, never()).update(any());
+    }
+
+    private void rechazaRuta(RutaGuiaDto ruta) {
+        rechaza(
+            ValidacionNegocioException.class,
+            CodigoError.RUTA_INVALIDA,
+            () -> servicio.crearGuia(conRuta(ruta))
+        );
+        verify(servicio.rutaGuiaRepositorio, never()).save(any());
+    }
+
+    private CrearGuiaDto conRuta(RutaGuiaDto ruta) {
+        CrearGuiaDto d = datos(null, null);
+        return new CrearGuiaDto(
+            d.empresaId(),
+            d.rubroCliente(),
+            d.tipoCarga(),
+            d.pesoCarga(),
+            d.fecha(),
+            d.origen(),
+            d.destino(),
+            d.ubicacionOrigen(),
+            d.ubicacionDestino(),
+            ruta,
+            null,
+            null
+        );
+    }
+
+    /** Ruta de tres puntos de origen a destino, pasando por el medio. */
+    private static RutaGuiaDto ruta(CoordenadaDto origen, CoordenadaDto destino) {
+        GeometryFactory fabrica = new GeometryFactory();
+        Coordinate desde = new Coordinate(origen.longitud(), origen.latitud());
+        Coordinate hasta = new Coordinate(destino.longitud(), destino.latitud());
+        Coordinate medio = new Coordinate(
+            (desde.getX() + hasta.getX()) / 2,
+            (desde.getY() + hasta.getY()) / 2
+        );
+        return new RutaGuiaDto(
+            Polilineas.codificar(
+                fabrica.createLineString(
+                    new Coordinate[] { desde, medio, hasta }
+                )
+            ),
+            new BigDecimal("512.347"),
+            22140
+        );
     }
 
     private CrearGuiaDto datos(UUID vehiculoId, UUID choferId) {
@@ -1472,6 +1650,7 @@ class GuiaServicioTest {
             "Salto",
             MONTEVIDEO,
             SALTO,
+            ruta(MONTEVIDEO, SALTO),
             vehiculoId,
             choferId
         );

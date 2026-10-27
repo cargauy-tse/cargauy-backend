@@ -39,6 +39,7 @@ import uy.carga.tse.datatypes.guia.FiltroGuiaParams;
 import uy.carga.tse.datatypes.guia.ModificarGuiaDto;
 import uy.carga.tse.datatypes.guia.ResumenGuiaDto;
 import uy.carga.tse.datatypes.guia.ResumenGuiaFuncionarioDto;
+import uy.carga.tse.datatypes.guia.RutaGuiaDto;
 import uy.carga.tse.datatypes.paginacion.PaginaDto;
 import uy.carga.tse.datatypes.paginacion.PaginacionParams;
 import uy.carga.tse.entidades.enums.Roles;
@@ -157,6 +158,17 @@ public class GuiaResource {
     @RolesAllowed({ Roles.FUNCIONARIO, Roles.ENCARGADO_EMPRESA, Roles.CHOFER })
     public DetalleGuiaDto obtener(@PathParam("id") UUID id) {
         return guiaServicio.obtener(id);
+    }
+
+    /**
+     * Ruta esperada de la guia (polilinea de Google), con los mismos permisos
+     * que el detalle. Ver CONTRATO_RUTA_GUIA_MOBILE.md.
+     */
+    @GET
+    @Path("/{id}/ruta")
+    @RolesAllowed({ Roles.FUNCIONARIO, Roles.ENCARGADO_EMPRESA, Roles.CHOFER })
+    public RutaGuiaDto obtenerRuta(@PathParam("id") UUID id) {
+        return guiaServicio.obtenerRuta(id);
     }
 
     /**

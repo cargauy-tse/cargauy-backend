@@ -13,6 +13,7 @@ import uy.carga.tse.datatypes.guia.DetalleGuiaDto;
 import uy.carga.tse.datatypes.guia.ModificarGuiaDto;
 import uy.carga.tse.datatypes.guia.ResumenGuiaDto;
 import uy.carga.tse.datatypes.guia.ResumenGuiaFuncionarioDto;
+import uy.carga.tse.datatypes.guia.RutaGuiaDto;
 import uy.carga.tse.datatypes.vehiculo.ResumenVehiculoDto;
 
 @Local
@@ -36,6 +37,14 @@ public interface GuiaServicioLocal {
      * empresas; para los choferes, las que tienen asignadas.
      */
     DetalleGuiaDto obtener(UUID id);
+
+    /**
+     * Ruta esperada de la guia, con los mismos permisos que {@link #obtener}.
+     *
+     * @throws RecursoNoEncontradoException con RUTA_NO_ENCONTRADA si la guia
+     *     es anterior a que se guardaran las rutas
+     */
+    RutaGuiaDto obtenerRuta(UUID id);
 
     /**
      * Guias de la empresa. Los funcionarios ven las de cualquier empresa, los
