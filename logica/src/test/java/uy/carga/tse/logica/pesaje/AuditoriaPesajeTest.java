@@ -139,10 +139,7 @@ class AuditoriaPesajeTest {
         assertEquals(new BigDecimal("40250"), evidencia.get("pesoRegistrado"));
         assertEquals(new BigDecimal("9000.000"), evidencia.get("pesoVehiculo"));
         assertEquals(new BigDecimal("28000.000"), evidencia.get("capacidad"));
-        assertEquals(
-            new BigDecimal("1400.000"),
-            evidencia.get("toleranciaKg")
-        );
+        assertEquals(new BigDecimal("1400.000"), evidencia.get("toleranciaKg"));
         assertEquals(
             new BigDecimal("38400.000"),
             evidencia.get("pesoMaximoPermitido")

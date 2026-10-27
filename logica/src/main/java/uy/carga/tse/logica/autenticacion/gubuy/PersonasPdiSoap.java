@@ -177,14 +177,19 @@ public class PersonasPdiSoap implements PersonasPdi {
             return Optional.empty();
         }
         throw noDisponible(
-            "Fault " + (origen == null ? "?" : origen) +
-            (codigo == null ? "" : " " + codigo),
+            "Fault " +
+                (origen == null ? "?" : origen) +
+                (codigo == null ? "" : " " + codigo),
             null
         );
     }
 
     private DatosPersona interpretarPersona(Document xml) {
-        Element persona = primero(xml.getDocumentElement(), NAMESPACE, "Persona");
+        Element persona = primero(
+            xml.getDocumentElement(),
+            NAMESPACE,
+            "Persona"
+        );
         if (persona == null) {
             throw noDisponible("respuesta sin Persona", null);
         }
@@ -205,7 +210,9 @@ public class PersonasPdiSoap implements PersonasPdi {
             return new DatosPersona(
                 nombre,
                 apellido,
-                LocalDate.parse(fecha.substring(0, Math.min(10, fecha.length())))
+                LocalDate.parse(
+                    fecha.substring(0, Math.min(10, fecha.length()))
+                )
             );
         } catch (RuntimeException e) {
             if (e instanceof ServicioNoDisponibleException s) {
@@ -245,17 +252,26 @@ public class PersonasPdiSoap implements PersonasPdi {
             );
             return builder.parse(new ByteArrayInputStream(cuerpo));
         } catch (Exception e) {
-            throw noDisponible("respuesta no es XML valido (HTTP " + estado + ")", e);
+            throw noDisponible(
+                "respuesta no es XML valido (HTTP " + estado + ")",
+                e
+            );
         }
     }
 
     static String sobre(String documento) {
         return (
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
-            "<soap:Envelope xmlns:soap=\"" + SOAP_ENV + "\">" +
+            "<soap:Envelope xmlns:soap=\"" +
+            SOAP_ENV +
+            "\">" +
             "<soap:Body>" +
-            "<ObtenerPersona xmlns=\"" + NAMESPACE + "\">" +
-            "<NroDocumento>" + documento + "</NroDocumento>" +
+            "<ObtenerPersona xmlns=\"" +
+            NAMESPACE +
+            "\">" +
+            "<NroDocumento>" +
+            documento +
+            "</NroDocumento>" +
             "</ObtenerPersona>" +
             "</soap:Body></soap:Envelope>"
         );
@@ -263,7 +279,10 @@ public class PersonasPdiSoap implements PersonasPdi {
 
     /** Primer descendiente con ese nombre local; ns null = cualquier espacio de nombres (faultcode no lo tiene). */
     private static Element primero(Element raiz, String ns, String local) {
-        NodeList nodos = raiz.getElementsByTagNameNS(ns == null ? "*" : ns, local);
+        NodeList nodos = raiz.getElementsByTagNameNS(
+            ns == null ? "*" : ns,
+            local
+        );
         if (nodos.getLength() == 0 && ns == null) {
             nodos = raiz.getElementsByTagName(local);
         }
@@ -289,8 +308,15 @@ public class PersonasPdiSoap implements PersonasPdi {
     ) {
         String mensaje = "PDI no disponible: " + motivo;
         return causa == null
-            ? new ServicioNoDisponibleException(CodigoError.PDI_NO_DISPONIBLE, mensaje)
-            : new ServicioNoDisponibleException(CodigoError.PDI_NO_DISPONIBLE, mensaje, causa);
+            ? new ServicioNoDisponibleException(
+                  CodigoError.PDI_NO_DISPONIBLE,
+                  mensaje
+              )
+            : new ServicioNoDisponibleException(
+                  CodigoError.PDI_NO_DISPONIBLE,
+                  mensaje,
+                  causa
+              );
     }
 
     private static void dormir(long ms) {

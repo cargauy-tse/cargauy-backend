@@ -57,15 +57,13 @@ public class AutenticacionResource {
     /** Datos de la sesion de la cookie (o del Bearer); 401 si no hay ninguna. */
     @GET
     @Path("/me")
-    @RolesAllowed(
-        {
-            Roles.ADMINISTRADOR,
-            Roles.AUTORIDAD,
-            Roles.FUNCIONARIO,
-            Roles.ENCARGADO_EMPRESA,
-            Roles.CHOFER,
-        }
-    )
+    @RolesAllowed({
+        Roles.ADMINISTRADOR,
+        Roles.AUTORIDAD,
+        Roles.FUNCIONARIO,
+        Roles.ENCARGADO_EMPRESA,
+        Roles.CHOFER,
+    })
     public Response sesionActual(@Context HttpServletRequest request) {
         String token = (String) request.getAttribute(
             MecanismoJwt.ATRIBUTO_TOKEN

@@ -23,6 +23,7 @@ import uy.carga.tse.datatypes.paginacion.PaginaDto;
 import uy.carga.tse.datatypes.paginacion.PaginacionParams;
 import uy.carga.tse.datatypes.usuario.AgregarCiudadanoDto;
 import uy.carga.tse.datatypes.usuario.AgregarFuncionarioDto;
+import uy.carga.tse.datatypes.usuario.AsignarRolDto;
 import uy.carga.tse.datatypes.usuario.CrearUsuarioDto;
 import uy.carga.tse.datatypes.usuario.DetalleUsuarioDto;
 import uy.carga.tse.datatypes.usuario.FiltroUsuarioParams;
@@ -101,6 +102,15 @@ public class UsuarioResource {
                 ? usuarioServicio.agregarChofer(dto.ci(), dto.empresaId())
                 : usuarioServicio.agregarEncargado(dto.ci(), dto.empresaId())
         );
+    }
+
+    @POST
+    @Path("/{id}/roles")
+    public DetalleUsuarioDto asignarRol(
+        @PathParam("id") UUID id,
+        @Valid AsignarRolDto dto
+    ) {
+        return usuarioServicio.asignarRol(id, dto);
     }
 
     @PUT

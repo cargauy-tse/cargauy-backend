@@ -1,10 +1,12 @@
 package uy.carga.tse.logica.usuario;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -16,6 +18,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uy.carga.tse.logica.testsupport.Entidades.conId;
 
+import jakarta.data.page.PageRequest;
 import jakarta.ejb.SessionContext;
 import java.security.Principal;
 import java.time.Clock;
@@ -28,14 +31,15 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import jakarta.data.page.PageRequest;
 import org.mockito.ArgumentCaptor;
 import uy.carga.tse.datatypes.chofer.DetalleChoferDto;
 import uy.carga.tse.datatypes.error.CodigoError;
+import uy.carga.tse.datatypes.usuario.AsignarRolDto;
 import uy.carga.tse.datatypes.usuario.CrearUsuarioDto;
 import uy.carga.tse.datatypes.usuario.DetalleUsuarioDto;
 import uy.carga.tse.datatypes.usuario.ModificarUsuarioDto;
 import uy.carga.tse.entidades.Administrador;
+import uy.carga.tse.entidades.Autoridad;
 import uy.carga.tse.entidades.Chofer;
 import uy.carga.tse.entidades.Empresa;
 import uy.carga.tse.entidades.EncargadoEmpresa;
@@ -272,58 +276,16 @@ class UsuarioServicioTest {
     }
 
     @Test
-    void agregarEncargadoUsaElUsuarioExistenteSinConsultarLaPdi() {
-        Usuario usuario = registrado("12345678");
-
-        servicio.agregarEncargado("12345678", EMPRESA_ID);
-
-        verifyNoInteractions(servicio.pdi);
-        verify(servicio.usuarioRepositorio, never()).insert(any(Usuario.class));
-        EncargadoEmpresa encargado = encargadoInsertado();
-        assertSame(usuario, encargado.getUsuario());
-        verify(servicio.encargadoEmpresaRepositorio).asociar(
-            encargado.getId(),
-            EMPRESA_ID
-        );
-    }
-
-    @Test
-    void agregarEncargadoReusaElRolSiEsDeOtraEmpresa() {
-        Usuario usuario = registrado("12345678");
-        EncargadoEmpresa existente = conId(new EncargadoEmpresa());
-        when(servicio.encargadoEmpresaRepositorio.porUsuario(usuario))
-            .thenReturn(Optional.of(existente));
-
-        servicio.agregarEncargado("12345678", EMPRESA_ID);
-
-        verify(servicio.encargadoEmpresaRepositorio, never()).insert(any());
-        verify(servicio.encargadoEmpresaRepositorio).asociar(
-            existente.getId(),
-            EMPRESA_ID
-        );
-    }
-
-    @Test
-    void agregarEncargadoRechazaAQuienYaEsEncargadoDeLaEmpresa() {
-        Usuario usuario = registrado("12345678");
-        when(servicio.encargadoEmpresaRepositorio.porUsuario(usuario))
-            .thenReturn(Optional.of(conId(new EncargadoEmpresa())));
-        when(
-            servicio.encargadoEmpresaRepositorio.gestiona(
-                usuario.getId(),
-                EMPRESA_ID
-            )
-        ).thenReturn(true);
+    void agregarEncargadoRechazaUnaCedulaYaRegistrada() {
+        registrado("12345678");
 
         ConflictoException e = assertThrows(ConflictoException.class, () ->
             servicio.agregarEncargado("12345678", EMPRESA_ID)
         );
 
-        assertEquals(CodigoError.YA_ES_ENCARGADO, e.codigo());
-        verify(servicio.encargadoEmpresaRepositorio, never()).asociar(
-            any(),
-            any()
-        );
+        assertEquals(CodigoError.CI_EN_USO, e.codigo());
+        verifyNoInteractions(servicio.pdi);
+        verify(servicio.encargadoEmpresaRepositorio, never()).insert(any());
     }
 
     @Test
@@ -452,40 +414,16 @@ class UsuarioServicioTest {
     }
 
     @Test
-    void agregarChoferReusaElRolSiEsDeOtraEmpresa() {
-        Usuario usuario = registrado("12345678");
-        Chofer existente = conId(new Chofer());
-        when(servicio.choferRepositorio.porUsuario(usuario)).thenReturn(
-            Optional.of(existente)
-        );
-
-        servicio.agregarChofer("12345678", EMPRESA_ID);
-
-        verifyNoInteractions(servicio.pdi);
-        verify(servicio.choferRepositorio, never()).insert(any());
-        verify(servicio.choferRepositorio).asociar(
-            existente.getId(),
-            EMPRESA_ID
-        );
-    }
-
-    @Test
-    void agregarChoferRechazaAQuienYaEsChoferDeLaEmpresa() {
-        Usuario usuario = registrado("12345678");
-        Chofer existente = conId(new Chofer());
-        when(servicio.choferRepositorio.porUsuario(usuario)).thenReturn(
-            Optional.of(existente)
-        );
-        when(
-            servicio.choferRepositorio.deEmpresa(usuario.getId(), EMPRESA_ID)
-        ).thenReturn(Optional.of(existente));
+    void agregarChoferRechazaUnaCedulaYaRegistrada() {
+        registrado("12345678");
 
         ConflictoException e = assertThrows(ConflictoException.class, () ->
             servicio.agregarChofer("12345678", EMPRESA_ID)
         );
 
-        assertEquals(CodigoError.YA_ES_CHOFER, e.codigo());
-        verify(servicio.choferRepositorio, never()).asociar(any(), any());
+        assertEquals(CodigoError.CI_EN_USO, e.codigo());
+        verifyNoInteractions(servicio.pdi);
+        verify(servicio.choferRepositorio, never()).insert(any());
     }
 
     @Test
@@ -496,6 +434,7 @@ class UsuarioServicioTest {
 
         Usuario creado = insertado();
         assertEquals(creado.getId(), detalle.id());
+        assertFalse(detalle.tieneContrasenia());
         assertEquals("Ana", creado.getNombre());
         ArgumentCaptor<Funcionario> captor = ArgumentCaptor.forClass(
             Funcionario.class
@@ -505,29 +444,15 @@ class UsuarioServicioTest {
     }
 
     @Test
-    void agregarFuncionarioUsaElUsuarioExistente() {
-        Usuario usuario = registrado("12345678");
-
-        servicio.agregarFuncionario("12345678");
-
-        verifyNoInteractions(servicio.pdi);
-        ArgumentCaptor<Funcionario> captor = ArgumentCaptor.forClass(
-            Funcionario.class
-        );
-        verify(servicio.funcionarioRepositorio).insert(captor.capture());
-        assertSame(usuario, captor.getValue().getUsuario());
-    }
-
-    @Test
-    void agregarFuncionarioRechazaAQuienYaEsFuncionario() {
-        Usuario usuario = registrado("12345678");
-        when(servicio.roles.tiene(usuario, Rol.FUNCIONARIO)).thenReturn(true);
+    void agregarFuncionarioRechazaUnaCedulaYaRegistrada() {
+        registrado("12345678");
 
         ConflictoException e = assertThrows(ConflictoException.class, () ->
             servicio.agregarFuncionario("12345678")
         );
 
-        assertEquals(CodigoError.YA_ES_FUNCIONARIO, e.codigo());
+        assertEquals(CodigoError.CI_EN_USO, e.codigo());
+        verifyNoInteractions(servicio.pdi);
         verify(servicio.funcionarioRepositorio, never()).insert(any());
     }
 
@@ -632,6 +557,7 @@ class UsuarioServicioTest {
         DetalleUsuarioDto detalle = servicio.crearUsuarioInterno(INTERNO);
 
         assertEquals(List.of("ADMINISTRADOR"), detalle.roles());
+        assertTrue(detalle.tieneContrasenia());
 
         assertEquals("hash", insertado().getContrasenia());
         verify(servicio.administradorRepositorio).insert(
@@ -845,6 +771,321 @@ class UsuarioServicioTest {
             "juan@example.uy",
             NACIMIENTO
         );
+    }
+
+    @Test
+    void asignarRolRechazaUnUsuarioInexistente() {
+        UUID id = UUID.randomUUID();
+        when(servicio.usuarioRepositorio.findById(id)).thenReturn(
+            Optional.empty()
+        );
+
+        RecursoNoEncontradoException e = assertThrows(
+            RecursoNoEncontradoException.class,
+            () -> servicio.asignarRol(id, rol("FUNCIONARIO"))
+        );
+
+        assertEquals(CodigoError.USUARIO_NO_ENCONTRADO, e.codigo());
+    }
+
+    @Test
+    void asignarRolRechazaUnRolInvalido() {
+        Usuario usuario = existente();
+
+        ValidacionNegocioException e = assertThrows(
+            ValidacionNegocioException.class,
+            () -> servicio.asignarRol(usuario.getId(), rol("GERENTE"))
+        );
+
+        assertEquals(CodigoError.ROL_INVALIDO, e.codigo());
+    }
+
+    @Test
+    void asignarFuncionarioCreaElRol() {
+        Usuario usuario = existente();
+
+        servicio.asignarRol(usuario.getId(), rol("funcionario"));
+
+        ArgumentCaptor<Funcionario> captor = ArgumentCaptor.forClass(
+            Funcionario.class
+        );
+        verify(servicio.funcionarioRepositorio).insert(captor.capture());
+        assertSame(usuario, captor.getValue().getUsuario());
+    }
+
+    @Test
+    void asignarRolRechazaUnRolQueYaTiene() {
+        Usuario usuario = existente();
+        when(servicio.roles.tiene(usuario, Rol.FUNCIONARIO)).thenReturn(true);
+
+        ConflictoException e = assertThrows(ConflictoException.class, () ->
+            servicio.asignarRol(usuario.getId(), rol("FUNCIONARIO"))
+        );
+
+        assertEquals(CodigoError.YA_TIENE_ROL, e.codigo());
+        verify(servicio.funcionarioRepositorio, never()).insert(any());
+    }
+
+    @Test
+    void asignarChoferRequiereEmpresa() {
+        Usuario usuario = existente();
+
+        ValidacionNegocioException e = assertThrows(
+            ValidacionNegocioException.class,
+            () -> servicio.asignarRol(usuario.getId(), rol("CHOFER"))
+        );
+
+        assertEquals(CodigoError.EMPRESA_REQUERIDA, e.codigo());
+        verify(servicio.choferRepositorio, never()).insert(any());
+    }
+
+    @Test
+    void asignarFuncionarioNoLlevaEmpresa() {
+        Usuario usuario = existente();
+
+        ValidacionNegocioException e = assertThrows(
+            ValidacionNegocioException.class,
+            () ->
+                servicio.asignarRol(
+                    usuario.getId(),
+                    new AsignarRolDto("FUNCIONARIO", EMPRESA_ID, null)
+                )
+        );
+
+        assertEquals(CodigoError.EMPRESA_NO_PERMITIDA, e.codigo());
+        verify(servicio.funcionarioRepositorio, never()).insert(any());
+    }
+
+    @Test
+    void asignarChoferRechazaUnaEmpresaInexistente() {
+        Usuario usuario = existente();
+        UUID otra = UUID.randomUUID();
+        when(servicio.empresaRepositorio.findById(otra)).thenReturn(
+            Optional.empty()
+        );
+
+        RecursoNoEncontradoException e = assertThrows(
+            RecursoNoEncontradoException.class,
+            () ->
+                servicio.asignarRol(
+                    usuario.getId(),
+                    new AsignarRolDto("CHOFER", otra, null)
+                )
+        );
+
+        assertEquals(CodigoError.EMPRESA_NO_ENCONTRADA, e.codigo());
+        verify(servicio.choferRepositorio, never()).asociar(any(), any());
+    }
+
+    @Test
+    void asignarChoferRechazaUnaEmpresaDadaDeBaja() {
+        Usuario usuario = existente();
+        empresa.setFechaBaja(Instant.parse("2026-01-01T00:00:00Z"));
+
+        ConflictoException e = assertThrows(ConflictoException.class, () ->
+            servicio.asignarRol(usuario.getId(), chofer())
+        );
+
+        assertEquals(CodigoError.EMPRESA_DADA_DE_BAJA, e.codigo());
+        verify(servicio.choferRepositorio, never()).asociar(any(), any());
+    }
+
+    @Test
+    void asignarChoferCreaElRolYLoAsociaALaEmpresa() {
+        Usuario usuario = existente();
+
+        servicio.asignarRol(usuario.getId(), chofer());
+
+        ArgumentCaptor<Chofer> captor = ArgumentCaptor.forClass(Chofer.class);
+        verify(servicio.choferRepositorio).insert(captor.capture());
+        assertSame(usuario, captor.getValue().getUsuario());
+        verify(servicio.choferRepositorio).asociar(
+            captor.getValue().getId(),
+            EMPRESA_ID
+        );
+    }
+
+    @Test
+    void asignarChoferDeOtraEmpresaReusaElRol() {
+        Usuario usuario = existente();
+        Chofer existente = conId(new Chofer());
+        when(servicio.choferRepositorio.porUsuario(usuario)).thenReturn(
+            Optional.of(existente)
+        );
+
+        servicio.asignarRol(usuario.getId(), chofer());
+
+        verify(servicio.choferRepositorio, never()).insert(any());
+        verify(servicio.choferRepositorio).asociar(
+            existente.getId(),
+            EMPRESA_ID
+        );
+    }
+
+    @Test
+    void asignarChoferRechazaAQuienYaEsChoferDeLaEmpresa() {
+        Usuario usuario = existente();
+        Chofer existente = conId(new Chofer());
+        when(servicio.choferRepositorio.porUsuario(usuario)).thenReturn(
+            Optional.of(existente)
+        );
+        when(
+            servicio.choferRepositorio.deEmpresa(usuario.getId(), EMPRESA_ID)
+        ).thenReturn(Optional.of(existente));
+
+        ConflictoException e = assertThrows(ConflictoException.class, () ->
+            servicio.asignarRol(usuario.getId(), chofer())
+        );
+
+        assertEquals(CodigoError.YA_TIENE_ROL, e.codigo());
+        verify(servicio.choferRepositorio, never()).asociar(any(), any());
+    }
+
+    @Test
+    void asignarEncargadoDeOtraEmpresaReusaElRol() {
+        Usuario usuario = existente();
+        EncargadoEmpresa existente = conId(new EncargadoEmpresa());
+        when(
+            servicio.encargadoEmpresaRepositorio.porUsuario(usuario)
+        ).thenReturn(Optional.of(existente));
+
+        servicio.asignarRol(
+            usuario.getId(),
+            new AsignarRolDto("ENCARGADO_EMPRESA", EMPRESA_ID, null)
+        );
+
+        verify(servicio.encargadoEmpresaRepositorio, never()).insert(any());
+        verify(servicio.encargadoEmpresaRepositorio).asociar(
+            existente.getId(),
+            EMPRESA_ID
+        );
+    }
+
+    @Test
+    void asignarEncargadoRechazaAQuienYaEsEncargadoDeLaEmpresa() {
+        Usuario usuario = existente();
+        when(
+            servicio.encargadoEmpresaRepositorio.porUsuario(usuario)
+        ).thenReturn(Optional.of(conId(new EncargadoEmpresa())));
+        when(
+            servicio.encargadoEmpresaRepositorio.gestiona(
+                usuario.getId(),
+                EMPRESA_ID
+            )
+        ).thenReturn(true);
+
+        ConflictoException e = assertThrows(ConflictoException.class, () ->
+            servicio.asignarRol(
+                usuario.getId(),
+                new AsignarRolDto("ENCARGADO_EMPRESA", EMPRESA_ID, null)
+            )
+        );
+
+        assertEquals(CodigoError.YA_TIENE_ROL, e.codigo());
+        verify(servicio.encargadoEmpresaRepositorio, never()).asociar(
+            any(),
+            any()
+        );
+    }
+
+    @Test
+    void asignarAdministradorAQuienNoTieneContraseniaLaRequiere() {
+        Usuario usuario = existente();
+
+        ValidacionNegocioException e = assertThrows(
+            ValidacionNegocioException.class,
+            () -> servicio.asignarRol(usuario.getId(), rol("ADMINISTRADOR"))
+        );
+
+        assertEquals(CodigoError.CONTRASENIA_REQUERIDA, e.codigo());
+        verify(servicio.administradorRepositorio, never()).insert(any());
+    }
+
+    @Test
+    void asignarAdministradorGuardaLaContraseniaSiNoTenia() {
+        Usuario usuario = existente();
+        when(servicio.usuarioRepositorio.update(usuario)).thenReturn(usuario);
+
+        DetalleUsuarioDto detalle = servicio.asignarRol(
+            usuario.getId(),
+            new AsignarRolDto("ADMINISTRADOR", null, "contrasenia-segura")
+        );
+
+        assertEquals("hash", usuario.getContrasenia());
+        assertTrue(detalle.tieneContrasenia());
+        verify(servicio.usuarioRepositorio).update(usuario);
+        verify(servicio.administradorRepositorio).insert(
+            any(Administrador.class)
+        );
+    }
+
+    @Test
+    void asignarAutoridadAQuienYaTieneContraseniaNoLaCambia() {
+        Usuario usuario = existente();
+        usuario.setContrasenia("hash-anterior");
+
+        servicio.asignarRol(usuario.getId(), rol("AUTORIDAD"));
+
+        assertEquals("hash-anterior", usuario.getContrasenia());
+        verify(servicio.usuarioRepositorio, never()).update(any());
+        verify(servicio.autoridadRepositorio).insert(any(Autoridad.class));
+    }
+
+    @Test
+    void asignarAutoridadRechazaContraseniaSiYaTiene() {
+        Usuario usuario = existente();
+        usuario.setContrasenia("hash-anterior");
+
+        ValidacionNegocioException e = assertThrows(
+            ValidacionNegocioException.class,
+            () ->
+                servicio.asignarRol(
+                    usuario.getId(),
+                    new AsignarRolDto("AUTORIDAD", null, "contrasenia-nueva")
+                )
+        );
+
+        assertEquals(CodigoError.CONTRASENIA_NO_PERMITIDA, e.codigo());
+        assertEquals("hash-anterior", usuario.getContrasenia());
+    }
+
+    @Test
+    void asignarChoferRechazaContrasenia() {
+        Usuario usuario = existente();
+
+        ValidacionNegocioException e = assertThrows(
+            ValidacionNegocioException.class,
+            () ->
+                servicio.asignarRol(
+                    usuario.getId(),
+                    new AsignarRolDto(
+                        "CHOFER",
+                        EMPRESA_ID,
+                        "contrasenia-segura"
+                    )
+                )
+        );
+
+        assertEquals(CodigoError.CONTRASENIA_NO_PERMITIDA, e.codigo());
+        verify(servicio.choferRepositorio, never()).asociar(any(), any());
+    }
+
+    /** Usuario que se encuentra por id, sin contrasenia ni roles. */
+    private Usuario existente() {
+        Usuario usuario = conId(new Usuario());
+        usuario.setCi("12345678");
+        when(servicio.usuarioRepositorio.findById(usuario.getId())).thenReturn(
+            Optional.of(usuario)
+        );
+        return usuario;
+    }
+
+    private static AsignarRolDto rol(String rol) {
+        return new AsignarRolDto(rol, null, null);
+    }
+
+    private AsignarRolDto chofer() {
+        return new AsignarRolDto("CHOFER", EMPRESA_ID, null);
     }
 
     /** Usuario ya registrado con esa cedula, sin correo. */

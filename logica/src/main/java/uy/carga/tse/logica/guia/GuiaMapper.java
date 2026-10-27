@@ -6,8 +6,8 @@ import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
 import org.mapstruct.Named;
-import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.chofer.ChoferDisponibleDto;
+import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.guia.CoordenadaDto;
 import uy.carga.tse.datatypes.guia.CrearGuiaDto;
 import uy.carga.tse.datatypes.guia.DetalleGuiaDto;
@@ -100,10 +100,7 @@ public interface GuiaMapper {
     @Mapping(target = "capacidad", source = "vehiculo.capacidad")
     @Mapping(target = "empresaId", source = "vehiculo.empresa.id")
     @Mapping(target = "viajesEseDia", source = "viajesEseDia")
-    ResumenVehiculoDto aResumenVehiculo(
-        Vehiculo vehiculo,
-        int viajesEseDia
-    );
+    ResumenVehiculoDto aResumenVehiculo(Vehiculo vehiculo, int viajesEseDia);
 
     // El usuario tiene que venir cargado (ver ChoferRepositorio)
     @Mapping(target = "id", source = "chofer.usuario.id")

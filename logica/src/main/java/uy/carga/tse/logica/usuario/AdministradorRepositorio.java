@@ -22,6 +22,8 @@ public interface AdministradorRepositorio
     Optional<Administrador> porUsuario(@By("usuario") Usuario usuario);
 
     /** Ids de los usuarios dados que tienen este rol (una sola consulta). */
-    @Query("select r.usuario.id from Administrador r where r.usuario.id in :usuarioIds")
+    @Query(
+        "select r.usuario.id from Administrador r where r.usuario.id in :usuarioIds"
+    )
     List<UUID> usuariosConRol(Collection<UUID> usuarioIds);
 }

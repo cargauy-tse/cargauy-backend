@@ -418,7 +418,12 @@ public class GuiaServicio implements GuiaServicioLocal {
     }
 
     static Set<Rubro> parsearRubros(List<String> valores) {
-        return parsearEnum(Rubro.class, valores, CodigoError.RUBRO_INVALIDO, "Rubro");
+        return parsearEnum(
+            Rubro.class,
+            valores,
+            CodigoError.RUBRO_INVALIDO,
+            "Rubro"
+        );
     }
 
     static Set<TipoCarga> parsearTiposCarga(List<String> valores) {
@@ -445,7 +450,10 @@ public class GuiaServicio implements GuiaServicioLocal {
                 }
                 try {
                     elegidos.add(
-                        Enum.valueOf(tipo, valor.trim().toUpperCase(Locale.ROOT))
+                        Enum.valueOf(
+                            tipo,
+                            valor.trim().toUpperCase(Locale.ROOT)
+                        )
                     );
                 } catch (IllegalArgumentException e) {
                     throw new ValidacionNegocioException(

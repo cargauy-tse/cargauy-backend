@@ -11,6 +11,8 @@ public record DetalleUsuarioDto(
     String nombre,
     String apellido,
     String email,
+    // false si entra solo con gub.uy
+    boolean tieneContrasenia,
     LocalDate fechaNacimiento,
     Instant fechaBaja,
     List<String> roles,

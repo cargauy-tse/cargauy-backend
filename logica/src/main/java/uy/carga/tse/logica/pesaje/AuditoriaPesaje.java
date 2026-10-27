@@ -90,7 +90,6 @@ public class AuditoriaPesaje {
     // Matriculas por consulta a la base (parametros del "in")
     static final int LOTE_MATRICULAS = 500;
 
-
     private static final Logger log = LoggerFactory.getLogger(
         AuditoriaPesaje.class
     );

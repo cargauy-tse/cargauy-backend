@@ -322,13 +322,12 @@ class VehiculoServicioTest {
         guia.setEstado(EstadoGuia.PENDIENTE);
         guia.setRubroCliente(Rubro.values()[0]);
         guia.setTipoCarga(TipoCarga.values()[0]);
-        when(servicio.guiaRepositorio.deVehiculo(
+        when(
+            servicio.guiaRepositorio.deVehiculo(
                 vehiculo.getId(),
                 EstadoGuia.TODAS
             )
-        ).thenReturn(
-            List.of(guia)
-        );
+        ).thenReturn(List.of(guia));
 
         DetalleVehiculoDto detalle = servicio.obtener(vehiculo.getId());
 
@@ -405,9 +404,9 @@ class VehiculoServicioTest {
     @Test
     void noDaDeAltaUnVehiculoConUnaMatriculaEnUso() {
         comoEncargado(true);
-        when(servicio.vehiculoRepositorio.existeMatricula("ABC1234")).thenReturn(
-            true
-        );
+        when(
+            servicio.vehiculoRepositorio.existeMatricula("ABC1234")
+        ).thenReturn(true);
 
         ConflictoException e = assertThrows(ConflictoException.class, () ->
             servicio.crearVehiculo(creacion())

@@ -60,12 +60,12 @@ public class MecanismoJwt implements HttpAuthenticationMechanism {
     static String extraerToken(String authorization, String cookie) {
         if (authorization != null) {
             return authorization.regionMatches(
-                    true,
-                    0,
-                    ESQUEMA,
-                    0,
-                    ESQUEMA.length()
-                )
+                true,
+                0,
+                ESQUEMA,
+                0,
+                ESQUEMA.length()
+            )
                 ? authorization.substring(ESQUEMA.length()).trim()
                 : null;
         }

@@ -32,9 +32,12 @@ class PdiConfigTest {
     void quitaLasBarrasFinalesYLeeLosValores() {
         PdiConfig c = de(
             Map.of(
-                "PDI_URL", " http://pdi:3000/ServicioBasicoInformacion/ ",
-                "PDI_INTENTOS", "3",
-                "PDI_REQUEST_TIMEOUT_MS", "500"
+                "PDI_URL",
+                " http://pdi:3000/ServicioBasicoInformacion/ ",
+                "PDI_INTENTOS",
+                "3",
+                "PDI_REQUEST_TIMEOUT_MS",
+                "500"
             )
         );
         assertTrue(c.configurada());
@@ -45,15 +48,27 @@ class PdiConfigTest {
 
     @Test
     void rechazaUrlsInvalidas() {
-        assertThrows(IllegalStateException.class, () -> de(Map.of("PDI_URL", "ftp://x/y")));
-        assertThrows(IllegalStateException.class, () -> de(Map.of("PDI_URL", "no es url")));
-        assertThrows(IllegalStateException.class, () -> de(Map.of("PDI_URL", "http://")));
+        assertThrows(IllegalStateException.class, () ->
+            de(Map.of("PDI_URL", "ftp://x/y"))
+        );
+        assertThrows(IllegalStateException.class, () ->
+            de(Map.of("PDI_URL", "no es url"))
+        );
+        assertThrows(IllegalStateException.class, () ->
+            de(Map.of("PDI_URL", "http://"))
+        );
     }
 
     @Test
     void rechazaEnterosInvalidos() {
-        assertThrows(IllegalStateException.class, () -> de(Map.of("PDI_INTENTOS", "0")));
-        assertThrows(IllegalStateException.class, () -> de(Map.of("PDI_INTENTOS", "dos")));
-        assertThrows(IllegalStateException.class, () -> de(Map.of("PDI_BREAKER_SEGUNDOS", "-1")));
+        assertThrows(IllegalStateException.class, () ->
+            de(Map.of("PDI_INTENTOS", "0"))
+        );
+        assertThrows(IllegalStateException.class, () ->
+            de(Map.of("PDI_INTENTOS", "dos"))
+        );
+        assertThrows(IllegalStateException.class, () ->
+            de(Map.of("PDI_BREAKER_SEGUNDOS", "-1"))
+        );
     }
 }

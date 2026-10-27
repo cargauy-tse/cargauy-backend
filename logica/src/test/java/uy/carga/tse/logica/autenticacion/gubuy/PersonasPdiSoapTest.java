@@ -31,25 +31,44 @@ class PersonasPdiSoapTest {
     private final AtomicReference<String> soapAction = new AtomicReference<>();
     private final AtomicReference<String> cuerpo = new AtomicReference<>();
     private volatile int estado = 200;
-    private volatile String respuesta = persona("Juan", "Carlos", "Perez", "Gomez", "1990-05-17");
+    private volatile String respuesta = persona(
+        "Juan",
+        "Carlos",
+        "Perez",
+        "Gomez",
+        "1990-05-17"
+    );
     private volatile long demoraMs = 0;
-    private final MutableClock reloj = new MutableClock(Instant.parse("2026-10-08T12:00:00Z"));
+    private final MutableClock reloj = new MutableClock(
+        Instant.parse("2026-10-08T12:00:00Z")
+    );
 
     @BeforeEach
     void iniciar() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        url = "http://127.0.0.1:" + server.getAddress().getPort() + "/ServicioBasicoInformacion";
+        url =
+            "http://127.0.0.1:" +
+            server.getAddress().getPort() +
+            "/ServicioBasicoInformacion";
         server.createContext("/ServicioBasicoInformacion", ex -> {
             pedidos.incrementAndGet();
             soapAction.set(ex.getRequestHeaders().getFirst("SOAPAction"));
-            cuerpo.set(new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            cuerpo.set(
+                new String(
+                    ex.getRequestBody().readAllBytes(),
+                    StandardCharsets.UTF_8
+                )
+            );
             if (demoraMs > 0) {
                 try {
                     Thread.sleep(demoraMs);
                 } catch (InterruptedException ignored) {}
             }
             byte[] b = respuesta.getBytes(StandardCharsets.UTF_8);
-            ex.getResponseHeaders().add("Content-Type", "text/xml; charset=utf-8");
+            ex.getResponseHeaders().add(
+                "Content-Type",
+                "text/xml; charset=utf-8"
+            );
             try {
                 ex.sendResponseHeaders(estado, b.length);
                 ex.getResponseBody().write(b);
@@ -64,10 +83,18 @@ class PersonasPdiSoapTest {
         server.stop(0);
     }
 
-    private PersonasPdiSoap cliente(int intentos, int fallasBreaker, long requestMs) {
+    private PersonasPdiSoap cliente(
+        int intentos,
+        int fallasBreaker,
+        long requestMs
+    ) {
         PdiConfig c = new PdiConfig(
-            url, Duration.ofSeconds(1), Duration.ofMillis(requestMs),
-            intentos, fallasBreaker, Duration.ofSeconds(30)
+            url,
+            Duration.ofSeconds(1),
+            Duration.ofMillis(requestMs),
+            intentos,
+            fallasBreaker,
+            Duration.ofSeconds(30)
         );
         return new PersonasPdiSoap(c, ci -> Optional.empty(), reloj, ms -> {});
     }
@@ -76,15 +103,31 @@ class PersonasPdiSoapTest {
         return cliente(1, 5, 2000);
     }
 
-    private static String persona(String n1, String n2, String a1, String a2, String fecha) {
+    private static String persona(
+        String n1,
+        String n2,
+        String a1,
+        String a2,
+        String fecha
+    ) {
         return (
             "<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body>" +
-            "<ObtenerPersonaResponse xmlns=\"" + NS + "\"><Persona>" +
-            "<NroDocumento>12345678</NroDocumento><PrimerNombre>" + n1 + "</PrimerNombre>" +
+            "<ObtenerPersonaResponse xmlns=\"" +
+            NS +
+            "\"><Persona>" +
+            "<NroDocumento>12345678</NroDocumento><PrimerNombre>" +
+            n1 +
+            "</PrimerNombre>" +
             (n2 == null ? "" : "<SegundoNombre>" + n2 + "</SegundoNombre>") +
-            "<PrimerApellido>" + a1 + "</PrimerApellido>" +
-            (a2 == null ? "" : "<SegundoApellido>" + a2 + "</SegundoApellido>") +
-            "<FechaNacimiento>" + fecha + "</FechaNacimiento><Sexo>M</Sexo>" +
+            "<PrimerApellido>" +
+            a1 +
+            "</PrimerApellido>" +
+            (a2 == null
+                ? ""
+                : "<SegundoApellido>" + a2 + "</SegundoApellido>") +
+            "<FechaNacimiento>" +
+            fecha +
+            "</FechaNacimiento><Sexo>M</Sexo>" +
             "</Persona></ObtenerPersonaResponse></soap:Body></soap:Envelope>"
         );
     }
@@ -92,9 +135,17 @@ class PersonasPdiSoapTest {
     private static String fault(String origen, String codigo) {
         return (
             "<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body>" +
-            "<soap:Fault><faultcode>soap:" + origen + "</faultcode><faultstring>x</faultstring>" +
-            "<detail>" + (codigo == null ? "" :
-                "<ErrorServicio xmlns=\"" + NS + "\"><Codigo>" + codigo + "</Codigo><Mensaje>m</Mensaje></ErrorServicio>") +
+            "<soap:Fault><faultcode>soap:" +
+            origen +
+            "</faultcode><faultstring>x</faultstring>" +
+            "<detail>" +
+            (codigo == null
+                ? ""
+                : "<ErrorServicio xmlns=\"" +
+                  NS +
+                  "\"><Codigo>" +
+                  codigo +
+                  "</Codigo><Mensaje>m</Mensaje></ErrorServicio>") +
             "</detail></soap:Fault></soap:Body></soap:Envelope>"
         );
     }
@@ -112,7 +163,9 @@ class PersonasPdiSoapTest {
     void enviaSoapActionYCedulaNormalizada() {
         cliente().obtener("1.234.567-8");
         assertEquals("\"" + NS + "/ObtenerPersona\"", soapAction.get());
-        assertTrue(cuerpo.get().contains("<NroDocumento>12345678</NroDocumento>"));
+        assertTrue(
+            cuerpo.get().contains("<NroDocumento>12345678</NroDocumento>")
+        );
         assertTrue(cuerpo.get().contains("xmlns=\"" + NS + "\""));
     }
 
@@ -148,7 +201,9 @@ class PersonasPdiSoapTest {
         estado = 500;
         respuesta = fault("Server", null);
         ServicioNoDisponibleException e = assertThrows(
-            ServicioNoDisponibleException.class, () -> cliente().obtener("1"));
+            ServicioNoDisponibleException.class,
+            () -> cliente().obtener("1")
+        );
         assertEquals(CodigoError.PDI_NO_DISPONIBLE, e.codigo());
     }
 
@@ -156,40 +211,53 @@ class PersonasPdiSoapTest {
     void faultDeClienteDesconocidoEsNoDisponible() {
         estado = 500;
         respuesta = fault("Client", "OTRO");
-        assertThrows(ServicioNoDisponibleException.class, () -> cliente().obtener("1"));
+        assertThrows(ServicioNoDisponibleException.class, () ->
+            cliente().obtener("1")
+        );
     }
 
     @Test
     void htmlConEstado503EsNoDisponible() {
         estado = 503;
         respuesta = "<html><body>Service Unavailable</body></html>";
-        assertThrows(ServicioNoDisponibleException.class, () -> cliente().obtener("1"));
+        assertThrows(ServicioNoDisponibleException.class, () ->
+            cliente().obtener("1")
+        );
     }
 
     @Test
     void xmlMalFormadoEsNoDisponible() {
         respuesta = "<soap:Envelope><no cierra";
-        assertThrows(ServicioNoDisponibleException.class, () -> cliente().obtener("1"));
+        assertThrows(ServicioNoDisponibleException.class, () ->
+            cliente().obtener("1")
+        );
     }
 
     @Test
     void rechazaDoctype() {
-        respuesta = "<?xml version=\"1.0\"?><!DOCTYPE x [<!ENTITY e \"boom\">]>" +
+        respuesta =
+            "<?xml version=\"1.0\"?><!DOCTYPE x [<!ENTITY e \"boom\">]>" +
             persona("A", null, "B", null, "1990-01-01");
-        assertThrows(ServicioNoDisponibleException.class, () -> cliente().obtener("1"));
+        assertThrows(ServicioNoDisponibleException.class, () ->
+            cliente().obtener("1")
+        );
     }
 
     @Test
     void respuestaSinFechaValidaEsNoDisponible() {
         respuesta = persona("A", null, "B", null, "ayer");
-        assertThrows(ServicioNoDisponibleException.class, () -> cliente().obtener("1"));
+        assertThrows(ServicioNoDisponibleException.class, () ->
+            cliente().obtener("1")
+        );
     }
 
     @Test
     void timeoutEsNoDisponible() {
         demoraMs = 1500;
         long t0 = System.nanoTime();
-        assertThrows(ServicioNoDisponibleException.class, () -> cliente(1, 5, 300).obtener("1"));
+        assertThrows(ServicioNoDisponibleException.class, () ->
+            cliente(1, 5, 300).obtener("1")
+        );
         assertTrue(Duration.ofNanos(System.nanoTime() - t0).toMillis() < 1400);
     }
 
@@ -202,8 +270,9 @@ class PersonasPdiSoapTest {
         server.createContext("/ServicioBasicoInformacion", ex -> {
             ex.getRequestBody().readAllBytes();
             boolean ok = n.incrementAndGet() >= 2;
-            byte[] b = (ok ? persona("Ana", null, "Lopez", null, "2000-01-02") : "oops")
-                .getBytes(StandardCharsets.UTF_8);
+            byte[] b = (
+                ok ? persona("Ana", null, "Lopez", null, "2000-01-02") : "oops"
+            ).getBytes(StandardCharsets.UTF_8);
             ex.sendResponseHeaders(ok ? 200 : 503, b.length);
             ex.getResponseBody().write(b);
             ex.close();
@@ -216,7 +285,9 @@ class PersonasPdiSoapTest {
     void sinRespuestaAgotaLosIntentos() {
         estado = 503;
         respuesta = "oops";
-        assertThrows(ServicioNoDisponibleException.class, () -> cliente(3, 10, 2000).obtener("1"));
+        assertThrows(ServicioNoDisponibleException.class, () ->
+            cliente(3, 10, 2000).obtener("1")
+        );
         assertEquals(3, pedidos.get());
     }
 
@@ -229,7 +300,9 @@ class PersonasPdiSoapTest {
         assertThrows(ServicioNoDisponibleException.class, () -> c.obtener("1"));
         int antes = pedidos.get();
         ServicioNoDisponibleException e = assertThrows(
-            ServicioNoDisponibleException.class, () -> c.obtener("1"));
+            ServicioNoDisponibleException.class,
+            () -> c.obtener("1")
+        );
         assertEquals(antes, pedidos.get(), "abierto no debe pegarle a la PDI");
         assertEquals(CodigoError.PDI_NO_DISPONIBLE, e.codigo());
         assertTrue(e.getMessage().contains("PDI"));
@@ -252,9 +325,25 @@ class PersonasPdiSoapTest {
 
     @Test
     void sinUrlDelegaEnLaSimulada() {
-        PdiConfig sin = new PdiConfig(null, Duration.ofSeconds(1), Duration.ofSeconds(1), 1, 5, Duration.ofSeconds(30));
-        DatosPersona d = new DatosPersona("Sim", "Ulada", LocalDate.of(1980, 1, 1));
-        PersonasPdiSoap c = new PersonasPdiSoap(sin, ci -> Optional.of(d), reloj, ms -> {});
+        PdiConfig sin = new PdiConfig(
+            null,
+            Duration.ofSeconds(1),
+            Duration.ofSeconds(1),
+            1,
+            5,
+            Duration.ofSeconds(30)
+        );
+        DatosPersona d = new DatosPersona(
+            "Sim",
+            "Ulada",
+            LocalDate.of(1980, 1, 1)
+        );
+        PersonasPdiSoap c = new PersonasPdiSoap(
+            sin,
+            ci -> Optional.of(d),
+            reloj,
+            ms -> {}
+        );
         assertEquals(d, c.obtener("1").orElseThrow());
         assertEquals(0, pedidos.get());
     }

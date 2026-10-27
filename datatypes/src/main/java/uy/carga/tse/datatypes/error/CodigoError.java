@@ -49,6 +49,7 @@ public enum CodigoError {
     NUMERO_EMPRESA_EN_USO,
     MATRICULA_EN_USO,
     EMPRESA_DADA_DE_BAJA,
+    YA_TIENE_ROL,
 
     // Validaciones de negocio
     CI_INVALIDA,
@@ -60,6 +61,8 @@ public enum CodigoError {
     AUTO_BAJA_NO_PERMITIDA,
     CONTRASENIA_REQUERIDA,
     CONTRASENIA_NO_PERMITIDA,
+    EMPRESA_REQUERIDA,
+    EMPRESA_NO_PERMITIDA,
     ARCHIVO_NO_PDF,
     TIPO_CARGA_INVALIDO,
     FECHA_PASADA,

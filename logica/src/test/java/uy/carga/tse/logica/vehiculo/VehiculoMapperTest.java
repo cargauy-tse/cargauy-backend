@@ -50,7 +50,11 @@ class VehiculoMapperTest {
             "http://url/itv"
         );
 
-        DetalleVehiculoDto detalle = mapper.aDetalle(vehiculo, List.of(), adjuntos);
+        DetalleVehiculoDto detalle = mapper.aDetalle(
+            vehiculo,
+            List.of(),
+            adjuntos
+        );
 
         assertEquals(empresa.getId(), detalle.empresaId());
         assertEquals(itv.getId(), detalle.itv().id());
