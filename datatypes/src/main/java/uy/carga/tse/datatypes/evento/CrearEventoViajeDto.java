@@ -4,6 +4,7 @@ import jakarta.json.bind.annotation.JsonbSubtype;
 import jakarta.json.bind.annotation.JsonbTypeInfo;
 import java.time.Instant;
 import java.util.UUID;
+import uy.carga.tse.datatypes.guia.CoordenadaDto;
 
 /**
  * Evento de viaje que registra el chofer. El JSON trae el tipo en
@@ -38,4 +39,10 @@ public sealed interface CrearEventoViajeDto
 
     /** Cuando ocurrio, segun el reloj del dispositivo. */
     Instant timestamp();
+
+    /**
+     * Donde ocurrio, segun el dispositivo. Opcional: sin permiso, sin GPS o
+     * sin senal el evento se registra igual.
+     */
+    CoordenadaDto ubicacion();
 }

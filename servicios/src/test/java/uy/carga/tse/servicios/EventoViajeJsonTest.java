@@ -2,6 +2,7 @@ package uy.carga.tse.servicios;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import jakarta.json.bind.Jsonb;
@@ -16,6 +17,7 @@ import uy.carga.tse.datatypes.evento.CrearEventoFinDto;
 import uy.carga.tse.datatypes.evento.CrearEventoIncidenteDto;
 import uy.carga.tse.datatypes.evento.CrearEventoInicioDto;
 import uy.carga.tse.datatypes.evento.CrearEventoViajeDto;
+import uy.carga.tse.datatypes.guia.CoordenadaDto;
 
 class EventoViajeJsonTest {
 
@@ -52,6 +54,22 @@ class EventoViajeJsonTest {
         assertEquals(ID, carga.id());
         assertEquals(Instant.parse(TIMESTAMP), carga.timestamp());
         assertEquals(new BigDecimal("1200.5"), carga.peso());
+    }
+
+    @Test
+    void leeLaUbicacionSiViene() {
+        CrearEventoViajeDto incidente = leer(
+            "INCIDENTE",
+            ",\"descripcion\":\"Pinchadura\"," +
+                "\"ubicacion\":{\"latitud\":-34.9,\"longitud\":-56.19}"
+        );
+
+        assertEquals(new CoordenadaDto(-34.9, -56.19), incidente.ubicacion());
+    }
+
+    @Test
+    void laUbicacionEsOpcional() {
+        assertNull(leer("INICIO", "").ubicacion());
     }
 
     @Test

@@ -37,6 +37,7 @@ import uy.carga.tse.datatypes.evento.CrearEventoFinDto;
 import uy.carga.tse.datatypes.evento.CrearEventoIncidenteDto;
 import uy.carga.tse.datatypes.evento.CrearEventoInicioDto;
 import uy.carga.tse.datatypes.evento.DetalleEventoViajeDto;
+import uy.carga.tse.datatypes.guia.CoordenadaDto;
 import uy.carga.tse.entidades.Archivo;
 import uy.carga.tse.entidades.Chofer;
 import uy.carga.tse.entidades.Empresa;
@@ -297,9 +298,42 @@ class EventoViajeServicioTest {
             () ->
                 servicio.registrar(
                     guia.getId(),
-                    new CrearEventoInicioDto(UUID.randomUUID(), futuro)
+                    new CrearEventoInicioDto(UUID.randomUUID(), futuro, null)
                 )
         );
+    }
+
+    @Test
+    void guardaYDevuelveLaUbicacionDelDispositivo() {
+        CoordenadaDto ubicacion = new CoordenadaDto(-34.9058, -56.1913);
+
+        EventoRegistrado registrado = servicio.registrar(
+            guia.getId(),
+            new CrearEventoInicioDto(
+                UUID.randomUUID(),
+                AHORA.minusSeconds(60),
+                ubicacion
+            )
+        );
+
+        ArgumentCaptor<EventoViaje> insertado = ArgumentCaptor.forClass(
+            EventoViaje.class
+        );
+        verify(servicio.eventoRepositorio).insert(insertado.capture());
+        // JTS: x = longitud, y = latitud
+        assertEquals(-56.1913, insertado.getValue().getUbicacion().getX());
+        assertEquals(-34.9058, insertado.getValue().getUbicacion().getY());
+        assertEquals(ubicacion, registrado.evento().ubicacion());
+    }
+
+    @Test
+    void registraSinUbicacionSiElDispositivoNoLaTiene() {
+        EventoRegistrado registrado = servicio.registrar(
+            guia.getId(),
+            inicio(UUID.randomUUID())
+        );
+
+        assertNull(registrado.evento().ubicacion());
     }
 
     @Test
@@ -310,7 +344,11 @@ class EventoViajeServicioTest {
             servicio
                 .registrar(
                     guia.getId(),
-                    new CrearEventoInicioDto(UUID.randomUUID(), adelantado)
+                    new CrearEventoInicioDto(
+                        UUID.randomUUID(),
+                        adelantado,
+                        null
+                    )
                 )
                 .nuevo()
         );
@@ -639,14 +677,15 @@ class EventoViajeServicioTest {
     }
 
     private static CrearEventoInicioDto inicio(UUID id) {
-        return new CrearEventoInicioDto(id, AHORA.minusSeconds(60));
+        return new CrearEventoInicioDto(id, AHORA.minusSeconds(60), null);
     }
 
     private static CrearEventoCargaDto carga(Instant timestamp) {
         return new CrearEventoCargaDto(
             UUID.randomUUID(),
             timestamp,
-            new BigDecimal("1200")
+            new BigDecimal("1200"),
+            null
         );
     }
 
@@ -654,7 +693,8 @@ class EventoViajeServicioTest {
         return new CrearEventoIncidenteDto(
             id,
             AHORA.minusSeconds(60),
-            "Pinchadura"
+            "Pinchadura",
+            null
         );
     }
 
@@ -663,6 +703,10 @@ class EventoViajeServicioTest {
     }
 
     private static CrearEventoFinDto fin() {
-        return new CrearEventoFinDto(UUID.randomUUID(), AHORA.minusSeconds(60));
+        return new CrearEventoFinDto(
+            UUID.randomUUID(),
+            AHORA.minusSeconds(60),
+            null
+        );
     }
 }
