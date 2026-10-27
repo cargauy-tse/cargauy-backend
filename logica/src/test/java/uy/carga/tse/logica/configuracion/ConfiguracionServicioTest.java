@@ -70,8 +70,9 @@ class ConfiguracionServicioTest {
 
     @Test
     void modificaTodosLosParametros() {
-        when(servicio.configuracionRepositorio.update(configuracion))
-            .thenReturn(configuracion);
+        when(
+            servicio.configuracionRepositorio.update(configuracion)
+        ).thenReturn(configuracion);
 
         DetalleConfiguracionFiscalizacionDto detalle =
             servicio.modificarFiscalizacion(

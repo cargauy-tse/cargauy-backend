@@ -39,9 +39,9 @@ public class MongoTrackingProducer {
     @Produces
     @ApplicationScoped
     MongoCollection<Document> coleccionEventosTracking(MongoClient cliente) {
-        return cliente.getDatabase(conexion().getDatabase()).getCollection(
-            COLECCION
-        );
+        return cliente
+            .getDatabase(conexion().getDatabase())
+            .getCollection(COLECCION);
     }
 
     private static ConnectionString conexion() {

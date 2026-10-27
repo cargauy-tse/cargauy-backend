@@ -69,13 +69,11 @@ class ServicioJwtTest {
 
     @Test
     void vencimientoRechazaUnTokenInvalido() {
-        assertThrows(
-            TokenInvalidoException.class,
-            () -> servicio.vencimiento("basura")
+        assertThrows(TokenInvalidoException.class, () ->
+            servicio.vencimiento("basura")
         );
-        assertThrows(
-            TokenInvalidoException.class,
-            () -> servicio.vencimiento(null)
+        assertThrows(TokenInvalidoException.class, () ->
+            servicio.vencimiento(null)
         );
     }
 

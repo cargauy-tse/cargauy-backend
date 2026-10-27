@@ -501,13 +501,14 @@ class EmpresaServicioTest {
     @Test
     void siFallaElAltaDelEncargadoLaExcepcionRevierteLaEmpresa() {
         insertarEmpresas();
-        when(servicio.usuarioServicio.agregarEncargado(eq("12345678"), any()))
-            .thenThrow(
-                new ValidacionNegocioException(
-                    CodigoError.PERSONA_NO_ENCONTRADA,
-                    "La PDI no tiene registrada la cedula"
-                )
-            );
+        when(
+            servicio.usuarioServicio.agregarEncargado(eq("12345678"), any())
+        ).thenThrow(
+            new ValidacionNegocioException(
+                CodigoError.PERSONA_NO_ENCONTRADA,
+                "La PDI no tiene registrada la cedula"
+            )
+        );
 
         ValidacionNegocioException e = assertThrows(
             ValidacionNegocioException.class,

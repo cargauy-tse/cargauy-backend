@@ -67,10 +67,9 @@ public class AccesoEmpresa {
      * existe o no tiene acceso, la empresa no se encuentra.
      */
     public void exigirAcceso(UUID empresaId) {
-        boolean puedeVer =
-            contexto.isCallerInRole(Roles.FUNCIONARIO)
-                ? empresaRepositorio.findById(empresaId).isPresent()
-                : esEncargadoDe(empresaId);
+        boolean puedeVer = contexto.isCallerInRole(Roles.FUNCIONARIO)
+            ? empresaRepositorio.findById(empresaId).isPresent()
+            : esEncargadoDe(empresaId);
         if (!puedeVer) {
             throw new RecursoNoEncontradoException(
                 CodigoError.EMPRESA_NO_ENCONTRADA,

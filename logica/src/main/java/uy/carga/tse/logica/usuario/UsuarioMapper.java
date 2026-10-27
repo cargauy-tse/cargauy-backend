@@ -57,6 +57,11 @@ public abstract class UsuarioMapper {
     public abstract ResumenUsuarioDto aResumen(Usuario usuario, Set<Rol> roles);
 
     @Mapping(target = "roles", qualifiedByName = "roles")
+    @Mapping(
+        target = "tieneContrasenia",
+        source = "usuario.contrasenia",
+        qualifiedByName = "presente"
+    )
     public abstract DetalleUsuarioDto aDetalle(Usuario usuario, Set<Rol> roles);
 
     public abstract ResumenChoferDto aResumenChofer(Usuario usuario);
@@ -101,6 +106,11 @@ public abstract class UsuarioMapper {
     @Named("roles")
     protected List<String> roles(Set<Rol> roles) {
         return roles.stream().sorted().map(Rol::name).toList();
+    }
+
+    @Named("presente")
+    protected boolean presente(String valor) {
+        return valor != null;
     }
 
     @Named("cedula")

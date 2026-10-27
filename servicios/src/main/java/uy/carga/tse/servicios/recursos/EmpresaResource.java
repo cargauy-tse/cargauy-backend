@@ -107,9 +107,11 @@ public class EmpresaResource {
     /** El encargado solo ve las suyas (control en EmpresaServicio). */
     @GET
     @Path("/{id}")
-    @RolesAllowed(
-        { Roles.FUNCIONARIO, Roles.AUTORIDAD, Roles.ENCARGADO_EMPRESA }
-    )
+    @RolesAllowed({
+        Roles.FUNCIONARIO,
+        Roles.AUTORIDAD,
+        Roles.ENCARGADO_EMPRESA,
+    })
     public DetalleEmpresaDto obtener(@PathParam("id") UUID id) {
         return empresaServicio.obtener(id);
     }

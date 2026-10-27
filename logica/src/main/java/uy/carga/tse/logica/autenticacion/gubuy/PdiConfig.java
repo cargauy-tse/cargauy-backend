@@ -65,7 +65,10 @@ public record PdiConfig(
         );
     }
 
-    private static String texto(Function<String, String> entorno, String clave) {
+    private static String texto(
+        Function<String, String> entorno,
+        String clave
+    ) {
         String valor = entorno.apply(clave);
         return valor == null || valor.isBlank() ? null : valor.strip();
     }

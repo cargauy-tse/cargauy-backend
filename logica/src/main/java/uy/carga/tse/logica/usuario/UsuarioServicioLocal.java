@@ -8,9 +8,10 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import uy.carga.tse.datatypes.chofer.DetalleChoferDto;
+import uy.carga.tse.datatypes.chofer.ResumenChoferDto;
 import uy.carga.tse.datatypes.encargado.DetalleEncargadoDto;
 import uy.carga.tse.datatypes.encargado.ResumenEncargadoDto;
-import uy.carga.tse.datatypes.chofer.ResumenChoferDto;
+import uy.carga.tse.datatypes.usuario.AsignarRolDto;
 import uy.carga.tse.datatypes.usuario.CrearUsuarioDto;
 import uy.carga.tse.datatypes.usuario.DetalleUsuarioDto;
 import uy.carga.tse.datatypes.usuario.EstadoUsuario;
@@ -58,28 +59,27 @@ public interface UsuarioServicioLocal {
     UUID registrarCiudadano(NuevoUsuario datos);
 
     /**
-     * Agrega el rol de funcionario a la persona de la cedula. Si todavia no
-     * tiene usuario, lo registra con los datos de la PDI, sin correo ni
-     * contrasenia (el correo lo informa gub.uy en su primer ingreso).
+     * Registra a la persona de la cedula como funcionario, con los datos de la
+     * PDI y sin correo ni contrasenia (el correo lo informa gub.uy en su
+     * primer ingreso).
      *
-     * @throws ConflictoException con YA_ES_FUNCIONARIO si ya tenia el rol
+     * @throws ConflictoException con CI_EN_USO si la cedula ya tiene usuario
      * @throws ValidacionNegocioException con CI_INVALIDA, PERSONA_NO_ENCONTRADA
-     *         o MENOR_DE_EDAD (estas dos ultimas solo si hay que registrarla)
+     *         o MENOR_DE_EDAD
      * @throws ServicioNoDisponibleException con PDI_NO_DISPONIBLE
      */
     DetalleUsuarioDto agregarFuncionario(String ci);
 
     /**
-     * Caso de uso 3.4.8, paso 5.b: agrega a la persona como encargado de la
-     * empresa. Si todavia no tiene usuario, lo registra con los datos de la
-     * PDI, sin correo ni contrasenia.
+     * Caso de uso 3.4.8, paso 5.b: registra a la persona como encargado de la
+     * empresa, con los datos de la PDI y sin correo ni contrasenia.
      * <p>
      * Un encargado solo puede hacerlo en sus propias empresas.
      *
      * @throws RecursoNoEncontradoException con EMPRESA_NO_ENCONTRADA si la
      *         empresa no existe o el caller es un encargado que no la gestiona
-     * @throws ConflictoException con YA_ES_ENCARGADO si ya es encargado de esa
-     *         empresa, o EMPRESA_DADA_DE_BAJA
+     * @throws ConflictoException con CI_EN_USO si la cedula ya tiene usuario,
+     *         o EMPRESA_DADA_DE_BAJA
      * @throws ValidacionNegocioException con CI_INVALIDA, PERSONA_NO_ENCONTRADA
      *         o MENOR_DE_EDAD
      * @throws ServicioNoDisponibleException con PDI_NO_DISPONIBLE
@@ -87,10 +87,26 @@ public interface UsuarioServicioLocal {
     DetalleUsuarioDto agregarEncargado(String ci, UUID empresaId);
 
     /**
-     * Igual que {@link #agregarEncargado}, con el rol de chofer
-     * (YA_ES_CHOFER si ya trabaja para esa empresa).
+     * Igual que {@link #agregarEncargado}, con el rol de chofer.
      */
     DetalleUsuarioDto agregarChofer(String ci, UUID empresaId);
+
+    /**
+     * Asigna un rol a un usuario existente. CHOFER y ENCARGADO_EMPRESA se
+     * asignan sobre una empresa: si ya lo es de otra, se lo asocia tambien a
+     * esta. ADMINISTRADOR y AUTORIDAD entran con contrasenia: si el usuario no
+     * tiene, se la asigna la del dto.
+     *
+     * @throws RecursoNoEncontradoException con USUARIO_NO_ENCONTRADO o
+     *         EMPRESA_NO_ENCONTRADA
+     * @throws ConflictoException con YA_TIENE_ROL (para CHOFER y
+     *         ENCARGADO_EMPRESA, si ya lo es de esa empresa) o
+     *         EMPRESA_DADA_DE_BAJA
+     * @throws ValidacionNegocioException con ROL_INVALIDO, EMPRESA_REQUERIDA,
+     *         EMPRESA_NO_PERMITIDA, CONTRASENIA_REQUERIDA o
+     *         CONTRASENIA_NO_PERMITIDA
+     */
+    DetalleUsuarioDto asignarRol(UUID usuarioId, AsignarRolDto dto);
 
     /**
      * Guarda el correo del usuario si todavia no tiene uno (el que se creo a
@@ -186,6 +202,8 @@ public interface UsuarioServicioLocal {
      *         empresa no existe o el caller es un encargado que no la gestiona,
      *         o con ENCARGADO_NO_ENCONTRADO si no es encargado activo de la empresa
      */
-    DetalleEncargadoDto obtenerEncargadoDeEmpresa(UUID empresaId, UUID encargadoId)
-        throws RecursoNoEncontradoException;
+    DetalleEncargadoDto obtenerEncargadoDeEmpresa(
+        UUID empresaId,
+        UUID encargadoId
+    ) throws RecursoNoEncontradoException;
 }

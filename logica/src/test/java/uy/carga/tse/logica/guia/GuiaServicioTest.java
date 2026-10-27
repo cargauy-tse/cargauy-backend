@@ -32,8 +32,8 @@ import org.junit.jupiter.api.function.Executable;
 import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.GeometryFactory;
 import org.mockito.ArgumentCaptor;
-import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.chofer.ChoferDisponibleDto;
+import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.guia.CoordenadaDto;
 import uy.carga.tse.datatypes.guia.CrearGuiaDto;
 import uy.carga.tse.datatypes.guia.DetalleGuiaDto;
@@ -251,7 +251,10 @@ class GuiaServicioTest {
         verify(servicio.rutaGuiaRepositorio).save(ruta.capture());
         assertEquals(detalle.id(), ruta.getValue().getGuiaId());
         assertEquals(3, ruta.getValue().getTrazado().getNumPoints());
-        assertEquals(new BigDecimal("512.347"), ruta.getValue().getDistanciaKm());
+        assertEquals(
+            new BigDecimal("512.347"),
+            ruta.getValue().getDistanciaKm()
+        );
         assertEquals(22140, ruta.getValue().getDuracionSegundos());
         assertEquals(AHORA, ruta.getValue().getCalculada());
     }
@@ -790,7 +793,9 @@ class GuiaServicioTest {
         when(
             servicio.guiaRepositorio.porEmpresa(
                 eq(empresa.getId()),
-                any(), any(), any(),
+                any(),
+                any(),
+                any(),
                 any(),
                 any(),
                 any()
@@ -800,7 +805,9 @@ class GuiaServicioTest {
         Page<ResumenGuiaDto> resultado = servicio.listarPorEmpresa(
             empresa.getId(),
             null,
-            null, null, null,
+            null,
+            null,
+            null,
             PageRequest.ofPage(1),
             List.of()
         );
@@ -822,7 +829,9 @@ class GuiaServicioTest {
                 servicio.listarPorEmpresa(
                     id,
                     null,
-                    null, null, null,
+                    null,
+                    null,
+                    null,
                     PageRequest.ofPage(1),
                     List.of()
                 )
@@ -835,7 +844,9 @@ class GuiaServicioTest {
         when(
             servicio.guiaRepositorio.porEmpresa(
                 eq(empresa.getId()),
-                any(), any(), any(),
+                any(),
+                any(),
+                any(),
                 any(),
                 any(),
                 any()
@@ -845,7 +856,9 @@ class GuiaServicioTest {
         Page<ResumenGuiaDto> resultado = servicio.listarPorEmpresa(
             empresa.getId(),
             null,
-            null, null, null,
+            null,
+            null,
+            null,
             PageRequest.ofPage(1),
             List.of()
         );
@@ -866,7 +879,9 @@ class GuiaServicioTest {
                 servicio.listarPorEmpresa(
                     empresa.getId(),
                     null,
-                    null, null, null,
+                    null,
+                    null,
+                    null,
                     PageRequest.ofPage(1),
                     List.of()
                 )
@@ -896,7 +911,9 @@ class GuiaServicioTest {
         Page<ResumenGuiaDto> resultado = servicio.listarPorEmpresa(
             empresa.getId(),
             null,
-            null, null, null,
+            null,
+            null,
+            null,
             PageRequest.ofPage(1),
             List.of()
         );
@@ -904,7 +921,9 @@ class GuiaServicioTest {
         assertEquals(1, resultado.content().size());
         verify(servicio.guiaRepositorio, never()).porEmpresa(
             any(),
-            any(), any(), any(),
+            any(),
+            any(),
+            any(),
             any(),
             any(),
             any()
@@ -927,7 +946,9 @@ class GuiaServicioTest {
                 servicio.listarPorEmpresa(
                     empresa.getId(),
                     null,
-                    null, null, null,
+                    null,
+                    null,
+                    null,
                     PageRequest.ofPage(1),
                     List.of()
                 )
@@ -1046,10 +1067,7 @@ class GuiaServicioTest {
         );
 
         assertEquals("PENDIENTE", detalle.estado());
-        verify(servicio.guiaRepositorio, never()).choferesConGuia(
-            any(),
-            any()
-        );
+        verify(servicio.guiaRepositorio, never()).choferesConGuia(any(), any());
         verify(servicio.guiaRepositorio, never()).vehiculosConGuia(
             any(),
             any()
@@ -1066,13 +1084,12 @@ class GuiaServicioTest {
             servicio.guiaRepositorio.vehiculosConGuia(HOY.plusDays(1), null)
         ).thenReturn(List.of(vehiculo.getId(), vehiculo.getId()));
 
-        List<ResumenVehiculoDto> disponibles =
-            servicio.vehiculosDisponibles(
-                empresa.getId(),
-                HOY.plusDays(1).toString(),
-                new BigDecimal("15000"),
-                null
-            );
+        List<ResumenVehiculoDto> disponibles = servicio.vehiculosDisponibles(
+            empresa.getId(),
+            HOY.plusDays(1).toString(),
+            new BigDecimal("15000"),
+            null
+        );
 
         assertEquals(2, disponibles.size());
         assertEquals(vehiculo.getId(), disponibles.get(0).id());
@@ -1097,13 +1114,12 @@ class GuiaServicioTest {
             servicio.vehiculoRepositorio.todosDeEmpresa(empresa.getId())
         ).thenReturn(List.of(chico, sinItv, pncVencido, vehiculo));
 
-        List<ResumenVehiculoDto> disponibles =
-            servicio.vehiculosDisponibles(
-                empresa.getId(),
-                HOY.plusDays(1).toString(),
-                new BigDecimal("15000"),
-                null
-            );
+        List<ResumenVehiculoDto> disponibles = servicio.vehiculosDisponibles(
+            empresa.getId(),
+            HOY.plusDays(1).toString(),
+            new BigDecimal("15000"),
+            null
+        );
 
         assertEquals(1, disponibles.size());
         assertEquals(vehiculo.getId(), disponibles.get(0).id());
@@ -1117,13 +1133,15 @@ class GuiaServicioTest {
             false
         );
 
-        ExcepcionNegocio e = assertThrows(RecursoNoEncontradoException.class, () ->
-            servicio.vehiculosDisponibles(
-                empresa.getId(),
-                HOY.toString(),
-                BigDecimal.ONE,
-                null
-            )
+        ExcepcionNegocio e = assertThrows(
+            RecursoNoEncontradoException.class,
+            () ->
+                servicio.vehiculosDisponibles(
+                    empresa.getId(),
+                    HOY.toString(),
+                    BigDecimal.ONE,
+                    null
+                )
         );
         assertEquals(CodigoError.EMPRESA_NO_ENCONTRADA, e.codigo());
         verifyNoInteractions(servicio.vehiculoRepositorio);
@@ -1131,13 +1149,15 @@ class GuiaServicioTest {
 
     @Test
     void rechazaUnaFechaMalFormadaAlListarVehiculos() {
-        ExcepcionNegocio e = assertThrows(ValidacionNegocioException.class, () ->
-            servicio.vehiculosDisponibles(
-                empresa.getId(),
-                "13/10/2026",
-                BigDecimal.ONE,
-                null
-            )
+        ExcepcionNegocio e = assertThrows(
+            ValidacionNegocioException.class,
+            () ->
+                servicio.vehiculosDisponibles(
+                    empresa.getId(),
+                    "13/10/2026",
+                    BigDecimal.ONE,
+                    null
+                )
         );
         assertEquals(CodigoError.FECHA_INVALIDA, e.codigo());
     }
@@ -1234,7 +1254,9 @@ class GuiaServicioTest {
         when(
             servicio.guiaRepositorio.porEmpresa(
                 eq(empresa.getId()),
-                eq(EnumSet.allOf(EstadoGuia.class)), any(), any(),
+                eq(EnumSet.allOf(EstadoGuia.class)),
+                any(),
+                any(),
                 eq("%"),
                 any(),
                 any()
@@ -1244,7 +1266,9 @@ class GuiaServicioTest {
         Page<ResumenGuiaDto> resultado = servicio.listarPorEmpresa(
             empresa.getId(),
             "  ",
-            List.of(), null, null,
+            List.of(),
+            null,
+            null,
             PageRequest.ofPage(1),
             List.of()
         );
@@ -1308,28 +1332,32 @@ class GuiaServicioTest {
 
     @Test
     void elListadoRechazaUnRubroOTipoDeCargaInexistente() {
-        ExcepcionNegocio rubro = assertThrows(ValidacionNegocioException.class, () ->
-            servicio.listarPorEmpresa(
-                empresa.getId(),
-                null,
-                null,
-                List.of("NINGUNO"),
-                null,
-                PageRequest.ofPage(1),
-                List.of()
-            )
+        ExcepcionNegocio rubro = assertThrows(
+            ValidacionNegocioException.class,
+            () ->
+                servicio.listarPorEmpresa(
+                    empresa.getId(),
+                    null,
+                    null,
+                    List.of("NINGUNO"),
+                    null,
+                    PageRequest.ofPage(1),
+                    List.of()
+                )
         );
         assertEquals(CodigoError.RUBRO_INVALIDO, rubro.codigo());
-        ExcepcionNegocio tipo = assertThrows(ValidacionNegocioException.class, () ->
-            servicio.listarPorEmpresa(
-                empresa.getId(),
-                null,
-                null,
-                null,
-                List.of("NINGUNO"),
-                PageRequest.ofPage(1),
-                List.of()
-            )
+        ExcepcionNegocio tipo = assertThrows(
+            ValidacionNegocioException.class,
+            () ->
+                servicio.listarPorEmpresa(
+                    empresa.getId(),
+                    null,
+                    null,
+                    null,
+                    List.of("NINGUNO"),
+                    PageRequest.ofPage(1),
+                    List.of()
+                )
         );
         assertEquals(CodigoError.TIPO_CARGA_INVALIDO, tipo.codigo());
         verifyNoInteractions(servicio.guiaRepositorio);
@@ -1337,16 +1365,18 @@ class GuiaServicioTest {
 
     @Test
     void elListadoRechazaUnEstadoInexistente() {
-        ExcepcionNegocio e = assertThrows(ValidacionNegocioException.class, () ->
-            servicio.listarPorEmpresa(
-                empresa.getId(),
-                null,
-                List.of("PENDIENTE", "PERDIDA"),
-                null,
-                null,
-                PageRequest.ofPage(1),
-                List.of()
-            )
+        ExcepcionNegocio e = assertThrows(
+            ValidacionNegocioException.class,
+            () ->
+                servicio.listarPorEmpresa(
+                    empresa.getId(),
+                    null,
+                    List.of("PENDIENTE", "PERDIDA"),
+                    null,
+                    null,
+                    PageRequest.ofPage(1),
+                    List.of()
+                )
         );
         assertEquals(CodigoError.ESTADO_GUIA_INVALIDO, e.codigo());
         verifyNoInteractions(servicio.guiaRepositorio);
@@ -1374,7 +1404,9 @@ class GuiaServicioTest {
         Page<ResumenGuiaDto> resultado = servicio.listarPorEmpresa(
             empresa.getId(),
             "ignorado",
-            List.of("PENDIENTE"), null, null,
+            List.of("PENDIENTE"),
+            null,
+            null,
             PageRequest.ofPage(1),
             List.of()
         );
@@ -1387,7 +1419,9 @@ class GuiaServicioTest {
         when(
             servicio.guiaRepositorio.porEmpresa(
                 eq(empresa.getId()),
-                any(), any(), any(),
+                any(),
+                any(),
+                any(),
                 any(),
                 any(),
                 any()
@@ -1405,7 +1439,9 @@ class GuiaServicioTest {
             .listarPorEmpresa(
                 empresa.getId(),
                 null,
-                null, null, null,
+                null,
+                null,
+                null,
                 PageRequest.ofPage(1),
                 List.of()
             )
@@ -1422,7 +1458,9 @@ class GuiaServicioTest {
         when(
             servicio.guiaRepositorio.porEmpresa(
                 eq(empresa.getId()),
-                any(), any(), any(),
+                any(),
+                any(),
+                any(),
                 any(),
                 any(),
                 any()
@@ -1432,7 +1470,9 @@ class GuiaServicioTest {
         Page<ResumenGuiaDto> resultado = servicio.listarPorEmpresa(
             empresa.getId(),
             null,
-            null, null, null,
+            null,
+            null,
+            null,
             PageRequest.ofPage(1),
             List.of()
         );
@@ -1604,19 +1644,27 @@ class GuiaServicioTest {
     }
 
     /** Ruta de tres puntos de origen a destino, pasando por el medio. */
-    private static RutaGuiaDto ruta(CoordenadaDto origen, CoordenadaDto destino) {
+    private static RutaGuiaDto ruta(
+        CoordenadaDto origen,
+        CoordenadaDto destino
+    ) {
         GeometryFactory fabrica = new GeometryFactory();
         Coordinate desde = new Coordinate(origen.longitud(), origen.latitud());
-        Coordinate hasta = new Coordinate(destino.longitud(), destino.latitud());
+        Coordinate hasta = new Coordinate(
+            destino.longitud(),
+            destino.latitud()
+        );
         Coordinate medio = new Coordinate(
             (desde.getX() + hasta.getX()) / 2,
             (desde.getY() + hasta.getY()) / 2
         );
         return new RutaGuiaDto(
             Polilineas.codificar(
-                fabrica.createLineString(
-                    new Coordinate[] { desde, medio, hasta }
-                )
+                fabrica.createLineString(new Coordinate[] {
+                    desde,
+                    medio,
+                    hasta,
+                })
             ),
             new BigDecimal("512.347"),
             22140

@@ -25,6 +25,7 @@ import uy.carga.tse.datatypes.chofer.ResumenChoferDto;
 import uy.carga.tse.datatypes.encargado.DetalleEncargadoDto;
 import uy.carga.tse.datatypes.encargado.ResumenEncargadoDto;
 import uy.carga.tse.datatypes.error.CodigoError;
+import uy.carga.tse.datatypes.usuario.AsignarRolDto;
 import uy.carga.tse.datatypes.usuario.CrearUsuarioDto;
 import uy.carga.tse.datatypes.usuario.DetalleUsuarioDto;
 import uy.carga.tse.datatypes.usuario.EstadoUsuario;
@@ -160,13 +161,7 @@ public class UsuarioServicio implements UsuarioServicioLocal {
 
     @Override
     public DetalleUsuarioDto agregarFuncionario(String ci) {
-        Usuario usuario = usuarioGubUy(ci);
-        if (roles.tiene(usuario, Rol.FUNCIONARIO)) {
-            throw new ConflictoException(
-                CodigoError.YA_ES_FUNCIONARIO,
-                "El usuario ya es funcionario"
-            );
-        }
+        Usuario usuario = nuevoUsuarioGubUy(ci);
         asignarRol(usuario, Rol.FUNCIONARIO);
         return detalle(usuario);
     }
@@ -174,22 +169,8 @@ public class UsuarioServicio implements UsuarioServicioLocal {
     @Override
     public DetalleUsuarioDto agregarEncargado(String ci, UUID empresaId) {
         exigirEmpresaAsignable(empresaId);
-        Usuario usuario = usuarioGubUy(ci);
-        EncargadoEmpresa encargado = encargadoEmpresaRepositorio
-            .porUsuario(usuario)
-            .orElse(null);
-        if (
-            encargado != null &&
-            encargadoEmpresaRepositorio.gestiona(usuario.getId(), empresaId)
-        ) {
-            throw new ConflictoException(
-                CodigoError.YA_ES_ENCARGADO,
-                "El usuario ya es encargado de la empresa"
-            );
-        }
-        if (encargado == null) {
-            encargado = nuevoEncargado(usuario);
-        }
+        Usuario usuario = nuevoUsuarioGubUy(ci);
+        EncargadoEmpresa encargado = nuevoEncargado(usuario);
         encargadoEmpresaRepositorio.asociar(encargado.getId(), empresaId);
         return detalle(usuario);
     }
@@ -197,26 +178,114 @@ public class UsuarioServicio implements UsuarioServicioLocal {
     @Override
     public DetalleUsuarioDto agregarChofer(String ci, UUID empresaId) {
         exigirEmpresaAsignable(empresaId);
-        Usuario usuario = usuarioGubUy(ci);
-        Chofer chofer = choferRepositorio.porUsuario(usuario).orElse(null);
-        if (
-            chofer != null &&
-            choferRepositorio.deEmpresa(usuario.getId(), empresaId).isPresent()
-        ) {
-            throw new ConflictoException(
-                CodigoError.YA_ES_CHOFER,
-                "El usuario ya es chofer de la empresa"
-            );
-        }
-        if (chofer == null) {
-            chofer = nuevoChofer(usuario);
-        }
+        Usuario usuario = nuevoUsuarioGubUy(ci);
+        Chofer chofer = nuevoChofer(usuario);
         choferRepositorio.asociar(chofer.getId(), empresaId);
         return detalle(usuario);
     }
 
-    /** El usuario de la cedula; si no existe, lo registra con los datos de la PDI. */
-    private Usuario usuarioGubUy(String ci) {
+    @Override
+    public DetalleUsuarioDto asignarRol(UUID usuarioId, AsignarRolDto dto) {
+        Usuario usuario = buscar(usuarioId);
+        Rol rol = RolesUsuario.parsear(dto.rol());
+        boolean deEmpresa = rol == Rol.CHOFER || rol == Rol.ENCARGADO_EMPRESA;
+        if (deEmpresa && dto.empresaId() == null) {
+            throw new ValidacionNegocioException(
+                CodigoError.EMPRESA_REQUERIDA,
+                "Los roles CHOFER y ENCARGADO_EMPRESA requieren empresa"
+            );
+        }
+        if (!deEmpresa && dto.empresaId() != null) {
+            throw new ValidacionNegocioException(
+                CodigoError.EMPRESA_NO_PERMITIDA,
+                "Solo los roles CHOFER y ENCARGADO_EMPRESA llevan empresa"
+            );
+        }
+        boolean conContrasenia =
+            rol == Rol.ADMINISTRADOR || rol == Rol.AUTORIDAD;
+        boolean hayContrasenia =
+            dto.contrasenia() != null && !dto.contrasenia().isBlank();
+        boolean requiereContrasenia =
+            conContrasenia && usuario.getContrasenia() == null;
+        if (requiereContrasenia && !hayContrasenia) {
+            throw new ValidacionNegocioException(
+                CodigoError.CONTRASENIA_REQUERIDA,
+                "El usuario no tiene contrasenia y el rol " +
+                    rol +
+                    " la requiere"
+            );
+        }
+        if (!requiereContrasenia && hayContrasenia) {
+            throw new ValidacionNegocioException(
+                CodigoError.CONTRASENIA_NO_PERMITIDA,
+                "Solo se indica contrasenia al asignar ADMINISTRADOR o " +
+                    "AUTORIDAD a un usuario que no tiene"
+            );
+        }
+        switch (rol) {
+            case CHOFER -> asociarChofer(usuario, dto.empresaId());
+            case ENCARGADO_EMPRESA -> asociarEncargado(
+                usuario,
+                dto.empresaId()
+            );
+            default -> {
+                if (roles.tiene(usuario, rol)) {
+                    throw yaTieneRol(rol);
+                }
+                if (requiereContrasenia) {
+                    usuario.setContrasenia(
+                        hashContrasenia.hashear(dto.contrasenia().toCharArray())
+                    );
+                    usuario = usuarioRepositorio.update(usuario);
+                }
+                asignarRol(usuario, rol);
+            }
+        }
+        return detalle(usuario);
+    }
+
+    /** Lo asocia a la empresa, creando el rol si todavia no es chofer. */
+    private void asociarChofer(Usuario usuario, UUID empresaId) {
+        exigirEmpresaAsignable(empresaId);
+        Chofer chofer = choferRepositorio.porUsuario(usuario).orElse(null);
+        if (chofer == null) {
+            chofer = nuevoChofer(usuario);
+        } else if (
+            choferRepositorio.deEmpresa(usuario.getId(), empresaId).isPresent()
+        ) {
+            throw yaTieneRol(Rol.CHOFER);
+        }
+        choferRepositorio.asociar(chofer.getId(), empresaId);
+    }
+
+    /** Lo asocia a la empresa, creando el rol si todavia no es encargado. */
+    private void asociarEncargado(Usuario usuario, UUID empresaId) {
+        exigirEmpresaAsignable(empresaId);
+        EncargadoEmpresa encargado = encargadoEmpresaRepositorio
+            .porUsuario(usuario)
+            .orElse(null);
+        if (encargado == null) {
+            encargado = nuevoEncargado(usuario);
+        } else if (
+            encargadoEmpresaRepositorio.gestiona(usuario.getId(), empresaId)
+        ) {
+            throw yaTieneRol(Rol.ENCARGADO_EMPRESA);
+        }
+        encargadoEmpresaRepositorio.asociar(encargado.getId(), empresaId);
+    }
+
+    private static ConflictoException yaTieneRol(Rol rol) {
+        return new ConflictoException(
+            CodigoError.YA_TIENE_ROL,
+            "El usuario ya tiene el rol " + rol
+        );
+    }
+
+    /**
+     * Registra a la persona de la cedula con los datos de la PDI. Rechaza una
+     * cedula que ya tiene usuario.
+     */
+    private Usuario nuevoUsuarioGubUy(String ci) {
         String cedula = Cedula.normalizar(ci);
         if (!Cedula.tieneFormatoValido(cedula)) {
             throw new ValidacionNegocioException(
@@ -224,9 +293,13 @@ public class UsuarioServicio implements UsuarioServicioLocal {
                 "La cedula tiene que tener entre 6 y 8 digitos"
             );
         }
-        return usuarioRepositorio
-            .porCi(cedula)
-            .orElseGet(() -> registrarDesdePdi(cedula));
+        if (usuarioRepositorio.porCi(cedula).isPresent()) {
+            throw new ConflictoException(
+                CodigoError.CI_EN_USO,
+                "Ya existe un usuario con esa cedula"
+            );
+        }
+        return registrarDesdePdi(cedula);
     }
 
     private void exigirEmpresaAsignable(UUID empresaId) {
@@ -427,7 +500,9 @@ public class UsuarioServicio implements UsuarioServicioLocal {
                     usuario,
                     guias
                         .stream()
-                        .map(g -> guiaMapper.aResumen(g, porGuia.get(g.getId())))
+                        .map(g ->
+                            guiaMapper.aResumen(g, porGuia.get(g.getId()))
+                        )
                         .toList()
                 );
             })

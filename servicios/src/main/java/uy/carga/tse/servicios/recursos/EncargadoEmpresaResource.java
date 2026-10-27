@@ -61,6 +61,9 @@ public class EncargadoEmpresaResource {
         @PathParam("empresaId") UUID empresaId,
         @PathParam("encargadoId") UUID encargadoId
     ) {
-        return usuarioServicio.obtenerEncargadoDeEmpresa(empresaId, encargadoId);
+        return usuarioServicio.obtenerEncargadoDeEmpresa(
+            empresaId,
+            encargadoId
+        );
     }
 }

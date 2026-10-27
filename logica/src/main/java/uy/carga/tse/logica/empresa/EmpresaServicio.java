@@ -216,10 +216,7 @@ public class EmpresaServicio implements EmpresaServicioLocal {
         List<Empresa> empresas = contexto.isCallerInRole(Roles.CHOFER)
             ? choferRepositorio.empresasDe(usuarioId)
             : encargadoRepositorio.empresasDe(usuarioId);
-        return empresas
-            .stream()
-            .map(empresaMapper::aResumen)
-            .toList();
+        return empresas.stream().map(empresaMapper::aResumen).toList();
     }
 
     @Override
