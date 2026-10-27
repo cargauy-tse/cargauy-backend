@@ -403,6 +403,20 @@ class VehiculoServicioTest {
     }
 
     @Test
+    void noDaDeAltaUnVehiculoConUnaMatriculaEnUso() {
+        comoEncargado(true);
+        when(servicio.vehiculoRepositorio.existeMatricula("ABC1234")).thenReturn(
+            true
+        );
+
+        ConflictoException e = assertThrows(ConflictoException.class, () ->
+            servicio.crearVehiculo(creacion())
+        );
+        assertEquals(CodigoError.MATRICULA_EN_USO, e.codigo());
+        verify(servicio.vehiculoRepositorio, never()).insert(any());
+    }
+
+    @Test
     void elEncargadoModificaLosVehiculosDeSuEmpresa() {
         comoEncargado(true);
 
@@ -424,6 +438,25 @@ class VehiculoServicioTest {
             () -> servicio.modificarVehiculo(vehiculo.getId(), modificacion())
         );
         assertEquals(CodigoError.VEHICULO_NO_ENCONTRADO, e.codigo());
+        verify(servicio.vehiculoRepositorio, never()).update(any());
+    }
+
+    @Test
+    void noModificaUnVehiculoConLaMatriculaDeOtro() {
+        comoEncargado(true);
+        String matriculaOriginal = vehiculo.getMatricula();
+        when(
+            servicio.vehiculoRepositorio.existeMatriculaEnOtro(
+                "XYZ9876",
+                vehiculo.getId()
+            )
+        ).thenReturn(true);
+
+        ConflictoException e = assertThrows(ConflictoException.class, () ->
+            servicio.modificarVehiculo(vehiculo.getId(), modificacion())
+        );
+        assertEquals(CodigoError.MATRICULA_EN_USO, e.codigo());
+        assertEquals(matriculaOriginal, vehiculo.getMatricula());
         verify(servicio.vehiculoRepositorio, never()).update(any());
     }
 

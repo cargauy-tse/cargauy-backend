@@ -37,6 +37,7 @@ import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoSubido;
 import uy.carga.tse.logica.comun.Busqueda;
 import uy.carga.tse.logica.comun.Fechas;
 import uy.carga.tse.logica.comun.Persistencia;
+import uy.carga.tse.logica.comun.excepciones.ConflictoException;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.empresa.AccesoEmpresa;
@@ -108,6 +109,10 @@ public class VehiculoServicio implements VehiculoServicioLocal {
         AccesoEmpresa.exigirActiva(empresa);
         Vehiculo vehiculo = vehiculoMapper.aEntidad(dto);
         vehiculo.setMatricula(normalizar(vehiculo.getMatricula()));
+        // La constraint unique sigue siendo la garantia ante altas concurrentes
+        if (vehiculoRepositorio.existeMatricula(vehiculo.getMatricula())) {
+            throw matriculaEnUso(vehiculo.getMatricula());
+        }
         vehiculo.setEmpresa(empresa);
         // Recien creado no puede tener ITV ni PNC
         return vehiculoMapper.aDetalle(
@@ -124,8 +129,13 @@ public class VehiculoServicio implements VehiculoServicioLocal {
     ) {
         Vehiculo vehiculo = buscar(id);
         exigirGestion(vehiculo);
+        // Se chequea antes de tocar la entidad
+        String matricula = normalizar(dto.matricula());
+        if (vehiculoRepositorio.existeMatriculaEnOtro(matricula, id)) {
+            throw matriculaEnUso(matricula);
+        }
         vehiculoMapper.actualizar(dto, vehiculo);
-        vehiculo.setMatricula(normalizar(vehiculo.getMatricula()));
+        vehiculo.setMatricula(matricula);
         return detalle(vehiculoRepositorio.update(vehiculo));
     }
 
@@ -395,6 +405,13 @@ public class VehiculoServicio implements VehiculoServicioLocal {
         return new RecursoNoEncontradoException(
             CodigoError.VEHICULO_NO_ENCONTRADO,
             "Vehiculo no encontrado: " + id
+        );
+    }
+
+    private static ConflictoException matriculaEnUso(String matricula) {
+        return new ConflictoException(
+            CodigoError.MATRICULA_EN_USO,
+            "Ya existe un vehiculo con la matricula " + matricula
         );
     }
 

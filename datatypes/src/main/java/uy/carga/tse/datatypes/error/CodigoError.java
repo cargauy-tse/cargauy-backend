@@ -47,6 +47,7 @@ public enum CodigoError {
     ENLACE_ARCHIVO_VENCIDO,
     GUIA_NO_MODIFICABLE,
     NUMERO_EMPRESA_EN_USO,
+    MATRICULA_EN_USO,
     EMPRESA_DADA_DE_BAJA,
 
     // Validaciones de negocio
