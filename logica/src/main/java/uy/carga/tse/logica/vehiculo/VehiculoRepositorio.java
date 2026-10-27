@@ -63,6 +63,17 @@ public interface VehiculoRepositorio extends CrudRepository<Vehiculo, UUID> {
     )
     Optional<Vehiculo> porMatricula(String matricula);
 
+    /** Si ya hay un vehiculo con esa matricula. */
+    @Query("select count(v) > 0 from Vehiculo v where v.matricula = :matricula")
+    boolean existeMatricula(String matricula);
+
+    /** Si otro vehiculo (distinto del indicado) ya usa esa matricula. */
+    @Query(
+        "select count(v) > 0 from Vehiculo v" +
+            " where v.matricula = :matricula and v.id <> :id"
+    )
+    boolean existeMatriculaEnOtro(String matricula, UUID id);
+
     /** Todos los vehiculos de la empresa, con su ITV y PNC. */
     @Query(
         "from Vehiculo v" +
