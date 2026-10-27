@@ -109,4 +109,8 @@ public enum CodigoError {
     ARCHIVOS_NO_PERMITIDOS,
     DEMASIADOS_ARCHIVOS,
     ARCHIVO_NO_IMAGEN,
+
+    // Dashboard de autoridades
+    RANGO_FECHAS_INVALIDO,
+    ZONA_INVALIDA,
 }
