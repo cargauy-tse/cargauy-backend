@@ -14,6 +14,7 @@ import java.util.UUID;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.locationtech.jts.geom.Point;
 import uy.carga.tse.entidades.enums.EtapaEvento;
 
 /**
@@ -39,6 +40,11 @@ public abstract class EventoViaje extends EntidadBase {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "guia_id", nullable = false)
     private Guia guia;
+
+    // Donde ocurrio, segun el dispositivo (SRID 4326: x = longitud,
+    // y = latitud). Null si no la informo o si lo creo el sistema.
+    @Column(name = "ubicacion", columnDefinition = "geography(Point,4326)")
+    private Point ubicacion;
 
     /** Momento del viaje en que se registra; de ella dependen las reglas. */
     public abstract EtapaEvento etapa();

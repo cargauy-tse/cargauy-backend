@@ -4,6 +4,7 @@ import jakarta.persistence.DiscriminatorValue;
 import java.math.BigDecimal;
 import java.util.List;
 import org.hibernate.Hibernate;
+import org.locationtech.jts.geom.Point;
 import org.mapstruct.Context;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -16,6 +17,7 @@ import uy.carga.tse.datatypes.evento.CrearEventoIncidenteDto;
 import uy.carga.tse.datatypes.evento.CrearEventoInicioDto;
 import uy.carga.tse.datatypes.evento.CrearEventoViajeDto;
 import uy.carga.tse.datatypes.evento.DetalleEventoViajeDto;
+import uy.carga.tse.datatypes.guia.CoordenadaDto;
 import uy.carga.tse.entidades.EventoCarga;
 import uy.carga.tse.entidades.EventoDescarga;
 import uy.carga.tse.entidades.EventoFin;
@@ -24,6 +26,7 @@ import uy.carga.tse.entidades.EventoInicio;
 import uy.carga.tse.entidades.EventoViaje;
 import uy.carga.tse.logica.archivos.Adjuntos;
 import uy.carga.tse.logica.comun.ConfiguracionMappers;
+import uy.carga.tse.logica.comun.Coordenadas;
 
 /**
  * El id del evento viene del DTO (lo genera la app); la guia la asigna el
@@ -89,8 +92,18 @@ public interface EventoViajeMapper {
             evento instanceof EventoIncidente i ? i.getDescripcion() : null,
             archivos,
             evento instanceof EventoFin f ? f.getAutogenerado() : null,
+            aCoordenada(evento.getUbicacion()),
             evento.getCreado()
         );
+    }
+
+    // La ubicacion es opcional
+    default Point aPunto(CoordenadaDto dto) {
+        return dto == null ? null : Coordenadas.aPunto(dto);
+    }
+
+    default CoordenadaDto aCoordenada(Point punto) {
+        return punto == null ? null : Coordenadas.aDto(punto);
     }
 
     @Named("recortar")
