@@ -190,12 +190,12 @@ public class GuiaResource {
 
     /**
      * Eventos del viaje en orden cronologico, con las fotos de los
-     * incidentes. Encargados: los de las guias de sus empresas. Choferes: los
-     * de las guias que tienen asignadas.
+     * incidentes. Funcionarios: los de cualquier guia. Encargados: los de las
+     * guias de sus empresas. Choferes: los de las guias que tienen asignadas.
      */
     @GET
     @Path("/{id}/eventos")
-    @RolesAllowed({ Roles.ENCARGADO_EMPRESA, Roles.CHOFER })
+    @RolesAllowed({ Roles.FUNCIONARIO, Roles.ENCARGADO_EMPRESA, Roles.CHOFER })
     public List<DetalleEventoViajeDto> listarEventos(@PathParam("id") UUID id) {
         return eventoServicio.listar(id);
     }

@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.UUID;
 import uy.carga.tse.entidades.AuditoriaInfraccion;
 import uy.carga.tse.entidades.Infraccion;
+import uy.carga.tse.entidades.InfraccionRecurrente;
 import uy.carga.tse.entidades.Usuario;
 import uy.carga.tse.entidades.enums.AccionInfraccion;
 import uy.carga.tse.entidades.enums.EstadoInfraccion;
@@ -52,6 +53,24 @@ public interface AuditoriaInfraccionRepositorio
         registro.setEstadoNuevo(nuevo);
         registro.setFundamento(fundamento);
         registro.setUsuario(usuario);
+        return insert(registro);
+    }
+
+    /**
+     * Registra la creacion de una infraccion recurrente. Es una accion del
+     * sistema: sin usuario y sin transicion de estado (la recurrente no tiene
+     * estados).
+     */
+    default AuditoriaInfraccion registrarRecurrente(
+        InfraccionRecurrente recurrente,
+        String fundamento,
+        Instant timestamp
+    ) {
+        AuditoriaInfraccion registro = new AuditoriaInfraccion();
+        registro.setTimestamp(timestamp);
+        registro.setInfraccionRecurrente(recurrente);
+        registro.setAccion(AccionInfraccion.DETECCION_RECURRENTE);
+        registro.setFundamento(fundamento);
         return insert(registro);
     }
 

@@ -17,7 +17,8 @@ import uy.carga.tse.entidades.enums.AccionInfraccion;
 import uy.carga.tse.entidades.enums.EstadoInfraccion;
 
 /**
- * Registro de la pista de auditoria de una infraccion. Es de solo agregado:
+ * Registro de la pista de auditoria de una infraccion o de una infraccion
+ * recurrente (exactamente una de las dos). Es de solo agregado:
  * Hibernate no la actualiza nunca (@Immutable) y en la base un trigger
  * rechaza cualquier UPDATE o DELETE (ver migracion V12).
  */
@@ -47,9 +48,15 @@ public class AuditoriaInfraccion extends EntidadBase {
     @Column(columnDefinition = "text", updatable = false)
     private String fundamento;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "infraccion_id", nullable = false, updatable = false)
+    // Null en los registros de una infraccion recurrente
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "infraccion_id", updatable = false)
     private Infraccion infraccion;
+
+    // Null en los registros de una infraccion
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "infraccion_recurrente_id", updatable = false)
+    private InfraccionRecurrente infraccionRecurrente;
 
     // Nullable: las acciones automaticas del sistema no tienen usuario
     @ManyToOne(fetch = FetchType.LAZY)

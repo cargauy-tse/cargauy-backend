@@ -22,6 +22,7 @@ import uy.carga.tse.entidades.EventoViaje;
 import uy.carga.tse.entidades.Guia;
 import uy.carga.tse.entidades.enums.EstadoGuia;
 import uy.carga.tse.entidades.enums.EtapaEvento;
+import uy.carga.tse.entidades.enums.Roles;
 import uy.carga.tse.logica.archivos.Adjuntos;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoSubido;
@@ -243,6 +244,7 @@ public class EventoViajeServicio implements EventoViajeServicioLocal {
     /** El chofer asignado y los encargados de la empresa de la guia. */
     private boolean puedeVer(Guia guia) {
         return (
+            contexto.isCallerInRole(Roles.FUNCIONARIO) ||
             esDelCaller(guia) ||
             accesoEmpresa.esEncargadoDe(guia.getEmpresa().getId())
         );

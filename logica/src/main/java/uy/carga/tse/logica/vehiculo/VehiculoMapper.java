@@ -32,6 +32,8 @@ public interface VehiculoMapper {
     void actualizar(ModificarVehiculoDto dto, @MappingTarget Vehiculo vehiculo);
 
     @Mapping(target = "empresaId", source = "empresa.id")
+    @Mapping(target = "vencimientoItv", source = "inspeccionTecnicaVehicular.fechaVencimiento")
+    @Mapping(target = "vencimientoPnc", source = "permisoNacionalDeCirculacion.fechaVencimiento")
     @Mapping(target = "viajesEseDia", ignore = true)
     ResumenVehiculoDto aResumen(Vehiculo vehiculo);
 

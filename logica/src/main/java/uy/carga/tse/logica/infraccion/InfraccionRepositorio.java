@@ -6,9 +6,13 @@ import jakarta.data.repository.CrudRepository;
 import jakarta.data.repository.Query;
 import jakarta.data.repository.Repository;
 import jakarta.transaction.Transactional;
+import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import uy.carga.tse.entidades.Infraccion;
+import uy.carga.tse.entidades.InfraccionRecurrente;
 import uy.carga.tse.entidades.enums.EstadoInfraccion;
 import uy.carga.tse.entidades.enums.TipoInfraccion;
 
@@ -70,4 +74,53 @@ public interface InfraccionRepositorio
             " order by i.creado desc, i.id"
     )
     Page<FilaInfraccion> deEmpresa(UUID empresaId, PageRequest pageRequest);
+
+    /**
+     * Ids de las infracciones de la empresa en ese estado, de alguno de esos
+     * tipos, detectadas desde esa fecha y que todavia no se contaron para
+     * ninguna recurrente, de la mas vieja a la mas reciente.
+     */
+    @Query(
+        "select i.id from Infraccion i" +
+            " where i.empresa.id = :empresaId and i.tipo in :tipos" +
+            " and i.estado = :estado and i.creado >= :desde" +
+            " and i.infraccionRecurrente is null" +
+            " order by i.creado, i.id"
+    )
+    List<UUID> idsSinRecurrente(
+        UUID empresaId,
+        Collection<TipoInfraccion> tipos,
+        EstadoInfraccion estado,
+        Instant desde
+    );
+
+    /**
+     * Asocia las infracciones a la recurrente, salvo las que ya tengan una.
+     * Incrementa la version, como cualquier otra modificacion del caso.
+     *
+     * @return cuantas se asociaron
+     */
+    @Query(
+        "update Infraccion i set i.infraccionRecurrente = :recurrente," +
+            " i.version = i.version + 1, i.actualizado = :ahora" +
+            " where i.id in :ids and i.infraccionRecurrente is null"
+    )
+    int asociarARecurrente(
+        InfraccionRecurrente recurrente,
+        Collection<UUID> ids,
+        Instant ahora
+    );
+
+    /**
+     * Infracciones contadas para esas recurrentes, de la mas vieja a la mas
+     * reciente.
+     */
+    @Query(
+        "select new uy.carga.tse.logica.infraccion.InfraccionDeRecurrente(" +
+            " i.infraccionRecurrente.id, i.id)" +
+            " from Infraccion i" +
+            " where i.infraccionRecurrente.id in :recurrenteIds" +
+            " order by i.creado, i.id"
+    )
+    List<InfraccionDeRecurrente> deRecurrentes(Collection<UUID> recurrenteIds);
 }

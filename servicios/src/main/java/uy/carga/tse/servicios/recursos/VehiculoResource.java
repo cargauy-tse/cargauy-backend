@@ -75,13 +75,14 @@ public class VehiculoResource {
 
     /**
      * Los encargados y choferes solo ven los vehiculos de sus empresas (se
-     * chequea en la logica).
+     * chequea en la logica). Los funcionarios, cualquiera.
      */
     @GET
     @Path("/{id}")
     @RolesAllowed({
         Roles.ADMINISTRADOR,
         Roles.AUTORIDAD,
+        Roles.FUNCIONARIO,
         Roles.ENCARGADO_EMPRESA,
         Roles.CHOFER,
     })

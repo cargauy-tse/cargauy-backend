@@ -99,6 +99,14 @@ public interface GuiaMapper {
     @Mapping(target = "modelo", source = "vehiculo.modelo")
     @Mapping(target = "capacidad", source = "vehiculo.capacidad")
     @Mapping(target = "empresaId", source = "vehiculo.empresa.id")
+    @Mapping(
+        target = "vencimientoItv",
+        source = "vehiculo.inspeccionTecnicaVehicular.fechaVencimiento"
+    )
+    @Mapping(
+        target = "vencimientoPnc",
+        source = "vehiculo.permisoNacionalDeCirculacion.fechaVencimiento"
+    )
     @Mapping(target = "viajesEseDia", source = "viajesEseDia")
     ResumenVehiculoDto aResumenVehiculo(Vehiculo vehiculo, int viajesEseDia);
 
