@@ -903,6 +903,7 @@ class GuiaServicioTest {
                 eq(USUARIO_ID),
                 eq(empresa.getId()),
                 eq(EnumSet.allOf(EstadoGuia.class)),
+                isNull(),
                 any(),
                 any()
             )
@@ -964,12 +965,14 @@ class GuiaServicioTest {
                 eq(USUARIO_ID),
                 isNull(),
                 eq(EnumSet.allOf(EstadoGuia.class)),
+                isNull(),
                 any(),
                 any()
             )
         ).thenReturn(pagina());
 
         Page<DetalleGuiaDto> resultado = servicio.listarMias(
+            null,
             null,
             null,
             PageRequest.ofPage(1),
@@ -990,6 +993,7 @@ class GuiaServicioTest {
                 eq(USUARIO_ID),
                 eq(empresa.getId()),
                 any(),
+                isNull(),
                 any(),
                 any()
             )
@@ -997,6 +1001,7 @@ class GuiaServicioTest {
 
         Page<DetalleGuiaDto> resultado = servicio.listarMias(
             empresa.getId(),
+            null,
             null,
             PageRequest.ofPage(1),
             List.of()
@@ -1020,6 +1025,7 @@ class GuiaServicioTest {
                         EstadoGuia.EN_CURSO
                     )
                 ),
+                isNull(),
                 any(),
                 any()
             )
@@ -1028,6 +1034,7 @@ class GuiaServicioTest {
         Page<DetalleGuiaDto> resultado = servicio.listarMias(
             null,
             true,
+            null,
             PageRequest.ofPage(1),
             List.of()
         );
@@ -1043,6 +1050,7 @@ class GuiaServicioTest {
                 eq(USUARIO_ID),
                 isNull(),
                 eq(EnumSet.of(EstadoGuia.FINALIZADA, EstadoGuia.NO_REALIZADA)),
+                isNull(),
                 any(),
                 any()
             )
@@ -1051,11 +1059,55 @@ class GuiaServicioTest {
         Page<DetalleGuiaDto> resultado = servicio.listarMias(
             null,
             false,
+            null,
             PageRequest.ofPage(1),
             List.of()
         );
 
         assertEquals(1, resultado.content().size());
+    }
+
+    @Test
+    void lasNoVigentesSeFiltranDesdeUnaFecha() {
+        comoRol(Roles.CHOFER);
+        when(
+            servicio.guiaRepositorio.deChofer(
+                eq(USUARIO_ID),
+                isNull(),
+                eq(EnumSet.of(EstadoGuia.FINALIZADA, EstadoGuia.NO_REALIZADA)),
+                eq(LocalDate.of(2026, 9, 27)),
+                any(),
+                any()
+            )
+        ).thenReturn(pagina());
+
+        Page<DetalleGuiaDto> resultado = servicio.listarMias(
+            null,
+            false,
+            "2026-09-27",
+            PageRequest.ofPage(1),
+            List.of()
+        );
+
+        assertEquals(1, resultado.content().size());
+    }
+
+    @Test
+    void rechazaUnaFechaDesdeInvalida() {
+        comoRol(Roles.CHOFER);
+
+        ExcepcionNegocio e = assertThrows(
+            ValidacionNegocioException.class,
+            () ->
+                servicio.listarMias(
+                    null,
+                    false,
+                    "27/09/2026",
+                    PageRequest.ofPage(1),
+                    List.of()
+                )
+        );
+        assertEquals(CodigoError.FECHA_INVALIDA, e.codigo());
     }
 
     @Test
@@ -1396,6 +1448,7 @@ class GuiaServicioTest {
                 eq(USUARIO_ID),
                 eq(empresa.getId()),
                 eq(EnumSet.of(EstadoGuia.PENDIENTE)),
+                isNull(),
                 any(),
                 any()
             )

@@ -94,11 +94,13 @@ public interface GuiaServicioLocal {
      * detalle completo. Si empresaId no es null, solo las de esa empresa (sin
      * chequear que trabaje para ella: solo se devuelven guias suyas). Si
      * vigentes es true, solo las que no estan finalizadas ni no realizadas; si
-     * es false, solo esas; si es null, todas.
+     * es false, solo esas; si es null, todas. Si fechaDesde (yyyy-MM-dd) no
+     * es null, solo las de ese dia en adelante.
      */
     Page<DetalleGuiaDto> listarMias(
         UUID empresaId,
         Boolean vigentes,
+        String fechaDesde,
         PageRequest pageRequest,
         List<Sort<Object>> sorts
     );

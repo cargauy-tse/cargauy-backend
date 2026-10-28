@@ -129,7 +129,8 @@ public class GuiaResource {
      * Guias asignadas al chofer, con el detalle completo, de todas sus
      * empresas o solo de {@code empresaId}. {@code vigentes=true}: las que no
      * estan finalizadas ni no realizadas; {@code false}: solo esas; sin el
-     * parametro: todas.
+     * parametro: todas. {@code fechaDesde} (yyyy-MM-dd): solo las de ese dia
+     * en adelante.
      */
     @GET
     @Path("/mias")
@@ -137,12 +138,14 @@ public class GuiaResource {
     public PaginaDto<DetalleGuiaDto> listarMias(
         @QueryParam("empresaId") UUID empresaId,
         @QueryParam("vigentes") Boolean vigentes,
+        @QueryParam("fechaDesde") String fechaDesde,
         @BeanParam @Valid PaginacionParams params
     ) {
         return PaginaDto.de(
             guiaServicio.listarMias(
                 empresaId,
                 vigentes,
+                fechaDesde,
                 params.toPageRequest(),
                 params.toSorts(CAMPOS_ORDENABLES)
             )
