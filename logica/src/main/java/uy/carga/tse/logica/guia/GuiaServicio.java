@@ -236,6 +236,7 @@ public class GuiaServicio implements GuiaServicioLocal {
                 caller(),
                 empresaId,
                 filtroEstados,
+                null,
                 pageRequest,
                 orden
             );
@@ -275,6 +276,7 @@ public class GuiaServicio implements GuiaServicioLocal {
     public Page<DetalleGuiaDto> listarMias(
         UUID empresaId,
         Boolean vigentes,
+        String fechaDesde,
         PageRequest pageRequest,
         List<Sort<Object>> sorts
     ) {
@@ -288,6 +290,7 @@ public class GuiaServicio implements GuiaServicioLocal {
             caller(),
             empresaId,
             estados,
+            fechaDesde == null ? null : Fechas.parsear(fechaDesde),
             pageRequest,
             Persistencia.orden(sorts)
         );

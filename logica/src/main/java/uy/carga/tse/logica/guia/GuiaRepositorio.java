@@ -77,19 +77,25 @@ public interface GuiaRepositorio extends CrudRepository<Guia, UUID> {
 
     /**
      * Guias asignadas al chofer con ese id de usuario, en alguno de esos
-     * estados. Si empresaId no es null, solo las de esa empresa. Sin alias en
-     * el join fetch: Hibernate corre con JPQL estricto y lo rechaza.
+     * estados. Si empresaId no es null, solo las de esa empresa; si
+     * fechaDesde no es null, solo las de ese dia en adelante. Sin alias en el
+     * join fetch: Hibernate corre con JPQL estricto y lo rechaza. El cast es
+     * para Postgres: el driver manda las fechas sin tipo y con null no puede
+     * deducirlo ("could not determine data type of parameter").
      */
     @Query(
         "from Guia g join fetch g.chofer" +
             " where g.chofer.usuario.id = :usuarioId" +
             " and (:empresaId is null or g.empresa.id = :empresaId)" +
-            " and g.estado in :estados"
+            " and g.estado in :estados" +
+            " and (cast(:fechaDesde as LocalDate) is null" +
+            " or g.fecha >= :fechaDesde)"
     )
     Page<Guia> deChofer(
         UUID usuarioId,
         UUID empresaId,
         Collection<EstadoGuia> estados,
+        LocalDate fechaDesde,
         PageRequest pageRequest,
         Order<Guia> orden
     );
