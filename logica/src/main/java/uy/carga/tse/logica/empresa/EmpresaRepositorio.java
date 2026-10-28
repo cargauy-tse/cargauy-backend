@@ -9,6 +9,7 @@ import jakarta.data.repository.Repository;
 import jakarta.transaction.Transactional;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.hibernate.annotations.processing.SQL;
 import uy.carga.tse.entidades.Empresa;
@@ -50,6 +51,10 @@ public interface EmpresaRepositorio extends CrudRepository<Empresa, UUID> {
             " order by e.nombre"
     )
     List<Empresa> sinPaginar(boolean soloActivas);
+
+    /** La empresa con ese numero (exacto), con su permiso. */
+    @Query("from Empresa e left join fetch e.permiso where e.numero = :numero")
+    Optional<Empresa> porNumero(String numero);
 
     /** Si ya hay una empresa con ese numero. */
     @Query("select count(e) > 0 from Empresa e where e.numero = :numero")

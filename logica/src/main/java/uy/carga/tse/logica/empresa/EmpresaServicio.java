@@ -7,10 +7,15 @@ import jakarta.data.page.PageRequest;
 import jakarta.ejb.SessionContext;
 import jakarta.ejb.Stateless;
 import jakarta.inject.Inject;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import uy.carga.tse.datatypes.empresa.CrearEmpresaDto;
@@ -20,6 +25,8 @@ import uy.carga.tse.datatypes.empresa.ResumenEmpresaDto;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.permiso.DetallePermisoDto;
 import uy.carga.tse.datatypes.permiso.ReemplazarPermisoDto;
+import uy.carga.tse.datatypes.permiso.ResultadoValidacionPermiso;
+import uy.carga.tse.datatypes.permiso.ValidacionPermisoDto;
 import uy.carga.tse.entidades.Archivo;
 import uy.carga.tse.entidades.Empresa;
 import uy.carga.tse.entidades.Permiso;
@@ -44,6 +51,9 @@ import uy.carga.tse.logica.usuario.UsuarioServicioLocal;
 public class EmpresaServicio implements EmpresaServicioLocal {
 
     static final String TIPO_MIME_PERMISO = "application/pdf";
+
+    /** Zona en la que se evalua la vigencia de los permisos. */
+    static final ZoneId ZONA = ZoneId.of("America/Montevideo");
 
     @Inject
     EmpresaRepositorio empresaRepositorio;
@@ -263,6 +273,60 @@ public class EmpresaServicio implements EmpresaServicioLocal {
                 servicioArchivos.url(archivo)
             )
         );
+    }
+
+    @Override
+    public ValidacionPermisoDto validarPermiso(String numero, String codigo) {
+        LocalDate hoy = LocalDate.now(reloj.withZone(ZONA));
+        Empresa empresa = empresaRepositorio
+            .porNumero(numero.trim())
+            .orElse(null);
+        Permiso permiso = empresa == null ? null : empresa.getPermiso();
+        if (
+            permiso == null ||
+            !codigoCoincide(permiso.getCodigoValidacion(), codigo)
+        ) {
+            return ValidacionPermisoDto.noEncontrado(hoy);
+        }
+
+        ResultadoValidacionPermiso resultado;
+        if (empresa.estaDeBaja()) {
+            resultado = ResultadoValidacionPermiso.EMPRESA_DADA_DE_BAJA;
+        } else if (permiso.getFechaVencimiento().isBefore(hoy)) {
+            resultado = ResultadoValidacionPermiso.VENCIDO;
+        } else {
+            resultado = ResultadoValidacionPermiso.VIGENTE;
+        }
+        return new ValidacionPermisoDto(
+            resultado,
+            empresa.getNombre(),
+            empresa.getNumero(),
+            empresa.getRubro().name(),
+            permiso.getFechaVencimiento(),
+            hoy
+        );
+    }
+
+    /**
+     * Sin distinguir mayusculas ni espacios en los extremos (se copia a mano
+     * del permiso). La comparacion es de tiempo constante para no dar pistas
+     * del codigo por el tiempo de respuesta.
+     */
+    static boolean codigoCoincide(String esperado, String ingresado) {
+        if (esperado == null || ingresado == null) {
+            return false;
+        }
+        return MessageDigest.isEqual(
+            normalizarCodigo(esperado),
+            normalizarCodigo(ingresado)
+        );
+    }
+
+    private static byte[] normalizarCodigo(String codigo) {
+        return codigo
+            .strip()
+            .toUpperCase(Locale.ROOT)
+            .getBytes(StandardCharsets.UTF_8);
     }
 
     /** Detalle de la empresa con su permiso, si tiene. */
