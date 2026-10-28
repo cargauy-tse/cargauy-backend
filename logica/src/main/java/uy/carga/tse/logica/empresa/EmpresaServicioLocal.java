@@ -12,6 +12,7 @@ import uy.carga.tse.datatypes.empresa.ModificarEmpresaDto;
 import uy.carga.tse.datatypes.empresa.ResumenEmpresaDto;
 import uy.carga.tse.datatypes.permiso.DetallePermisoDto;
 import uy.carga.tse.datatypes.permiso.ReemplazarPermisoDto;
+import uy.carga.tse.datatypes.permiso.ValidacionPermisoDto;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoSubido;
 import uy.carga.tse.logica.comun.excepciones.ConflictoException;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
@@ -76,4 +77,12 @@ public interface EmpresaServicioLocal {
         ReemplazarPermisoDto dto,
         ArchivoSubido archivo
     );
+
+    /**
+     * Caso de uso "Validar permiso de empresa": consulta publica (sin sesion)
+     * con los datos impresos en el permiso. Solo informa el estado de
+     * habilitacion (R17). Si el numero no existe o el codigo no coincide
+     * responde NO_ENCONTRADO, sin distinguir un caso del otro.
+     */
+    ValidacionPermisoDto validarPermiso(String numero, String codigo);
 }
