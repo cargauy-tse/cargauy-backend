@@ -376,12 +376,13 @@ public class VehiculoServicio implements VehiculoServicioLocal {
     }
 
     /**
-     * Administradores y autoridades ven cualquier vehiculo; encargados y
-     * choferes, los de las empresas que gestionan o para las que trabajan.
+     * Administradores, autoridades y funcionarios ven cualquier vehiculo;
+     * encargados y choferes, los de las empresas que gestionan o para las que
+     * trabajan.
      */
     private boolean puedeVer(Vehiculo vehiculo) {
         UUID empresaId = vehiculo.getEmpresa().getId();
-        if (esAdministracion()) {
+        if (esAdministracion() || contexto.isCallerInRole(Roles.FUNCIONARIO)) {
             return true;
         }
         if (contexto.isCallerInRole(Roles.CHOFER)) {

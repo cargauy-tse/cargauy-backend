@@ -39,6 +39,7 @@ public interface InfraccionMapper {
     @Mapping(target = "limiteDescargo", ignore = true)
     @Mapping(target = "empresa", ignore = true)
     @Mapping(target = "vehiculo", ignore = true)
+    @Mapping(target = "infraccionRecurrente", ignore = true)
     @Mapping(target = "descargo", ignore = true)
     @Mapping(target = "resolucion", ignore = true)
     @Mapping(target = "auditorias", ignore = true)

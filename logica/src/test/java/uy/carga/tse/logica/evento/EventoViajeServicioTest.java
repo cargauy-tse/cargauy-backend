@@ -50,6 +50,7 @@ import uy.carga.tse.entidades.EventoViaje;
 import uy.carga.tse.entidades.Guia;
 import uy.carga.tse.entidades.Usuario;
 import uy.carga.tse.entidades.enums.EstadoGuia;
+import uy.carga.tse.entidades.enums.Roles;
 import uy.carga.tse.logica.archivos.Adjuntos;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoSubido;
@@ -577,6 +578,25 @@ class EventoViajeServicioTest {
         when(
             servicio.accesoEmpresa.esEncargadoDe(guia.getEmpresa().getId())
         ).thenReturn(true);
+        when(servicio.eventoRepositorio.deGuia(guia.getId())).thenReturn(
+            List.of(evento(new EventoInicio()))
+        );
+        when(
+            servicio.servicioArchivos.adjuntos(
+                eq(EventoIncidente.ADJUNTO_ARCHIVOS),
+                any(EntidadBase[].class)
+            )
+        ).thenReturn(Adjuntos.vacio());
+
+        assertEquals(1, servicio.listar(guia.getId()).size());
+    }
+
+    @Test
+    void listaLosEventosAlFuncionario() {
+        guia.setChofer(null);
+        when(servicio.contexto.isCallerInRole(Roles.FUNCIONARIO)).thenReturn(
+            true
+        );
         when(servicio.eventoRepositorio.deGuia(guia.getId())).thenReturn(
             List.of(evento(new EventoInicio()))
         );

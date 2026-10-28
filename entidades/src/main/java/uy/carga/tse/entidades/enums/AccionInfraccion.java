@@ -10,4 +10,5 @@ public enum AccionInfraccion {
     // Un funcionario resuelve el caso
     CONFIRMACION,
     DESESTIMACION,
+    DETECCION_RECURRENTE,
 }

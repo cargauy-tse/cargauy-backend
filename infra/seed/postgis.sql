@@ -32,6 +32,10 @@
 --   VIAJE_SIN_GUIA                     SBN4821 hace 3 dias (Montevideo -> Minas sin guia), NOTIFICADA
 --   VEHICULO_SIN_HABILITACION_VIGENTE  G3, con descargo, CONFIRMADA
 --   DESVIO_DE_RUTA                     G4, con descargo, DESESTIMADA
+--   VIAJE_SIN_GUIA x5                  hace 75, 61, 47, 33 y 20 dias, CONFIRMADAS
+--                                      (dos sin descargo, tres con descargo)
+-- y la infraccion recurrente VIAJE_SIN_GUIA_RECURRENTE que se detecto hace
+-- 12 dias, al confirmarse la quinta, con esas cinco infracciones.
 -- Fletes Nortenos solo tiene su encargado y sus choferes.
 --
 --   infra/seed/seed.sh
@@ -229,32 +233,35 @@ join guias g on g.id = r.guia_id::uuid
 on conflict do nothing;
 
 -- Eventos de viaje de las guias finalizadas. Los inicios y fines delimitan
--- los puntos de tracking de cada viaje (mongodb.js)
-insert into eventos_viaje (id, tipo_evento, timestamp, peso, descripcion, autogenerado, guia_id) values
+-- los puntos de tracking de cada viaje (mongodb.js). La ubicacion es la del
+-- tracking a esa hora: el inicio y la carga en el origen de la guia, la
+-- descarga y el fin en el destino, y los incidentes donde el vehiculo estaba
+-- (G2 parado en Durazno, G4 en el empalme de Ruta 1 con Ruta 22)
+insert into eventos_viaje (id, tipo_evento, timestamp, peso, descripcion, autogenerado, guia_id, ubicacion) values
   -- G1: Montevideo -> Paysandu
-  ('41000000-0000-0000-0000-000000000011', 'INICIO',    pg_temp.ts(-18, '06:00'), null,      null,  null,  '40000000-0000-0000-0000-000000000001'),
-  ('41000000-0000-0000-0000-000000000012', 'CARGA',     pg_temp.ts(-18, '06:20'), 18500.000, null,  null,  '40000000-0000-0000-0000-000000000001'),
-  ('41000000-0000-0000-0000-000000000013', 'DESCARGA',  pg_temp.ts(-18, '12:10'), 18500.000, null,  null,  '40000000-0000-0000-0000-000000000001'),
-  ('41000000-0000-0000-0000-000000000014', 'FIN',       pg_temp.ts(-18, '12:40'), null,      null,  false, '40000000-0000-0000-0000-000000000001'),
+  ('41000000-0000-0000-0000-000000000011', 'INICIO',    pg_temp.ts(-18, '06:00'), null,      null,  null,  '40000000-0000-0000-0000-000000000001', 'SRID=4326;POINT(-56.2105 -34.8941)'),
+  ('41000000-0000-0000-0000-000000000012', 'CARGA',     pg_temp.ts(-18, '06:20'), 18500.000, null,  null,  '40000000-0000-0000-0000-000000000001', 'SRID=4326;POINT(-56.2105 -34.8941)'),
+  ('41000000-0000-0000-0000-000000000013', 'DESCARGA',  pg_temp.ts(-18, '12:10'), 18500.000, null,  null,  '40000000-0000-0000-0000-000000000001', 'SRID=4326;POINT(-58.0756 -32.3214)'),
+  ('41000000-0000-0000-0000-000000000014', 'FIN',       pg_temp.ts(-18, '12:40'), null,      null,  false, '40000000-0000-0000-0000-000000000001', 'SRID=4326;POINT(-58.0756 -32.3214)'),
   -- G2: Montevideo -> Rivera, con una pinchadura cerca de Durazno
-  ('41000000-0000-0000-0000-000000000021', 'INICIO',    pg_temp.ts(-12, '07:00'), null,      null,  null,  '40000000-0000-0000-0000-000000000002'),
-  ('41000000-0000-0000-0000-000000000022', 'CARGA',     pg_temp.ts(-12, '07:25'), 24000.000, null,  null,  '40000000-0000-0000-0000-000000000002'),
+  ('41000000-0000-0000-0000-000000000021', 'INICIO',    pg_temp.ts(-12, '07:00'), null,      null,  null,  '40000000-0000-0000-0000-000000000002', 'SRID=4326;POINT(-56.1645 -34.8695)'),
+  ('41000000-0000-0000-0000-000000000022', 'CARGA',     pg_temp.ts(-12, '07:25'), 24000.000, null,  null,  '40000000-0000-0000-0000-000000000002', 'SRID=4326;POINT(-56.1645 -34.8695)'),
   ('41000000-0000-0000-0000-000000000023', 'INCIDENTE', pg_temp.ts(-12, '10:40'), null,
-   'Pinchadura de neumático trasero en Ruta 5 km 183, a la altura de Durazno. Se cambió la rueda y se retomó el viaje 35 minutos después.', null, '40000000-0000-0000-0000-000000000002'),
-  ('41000000-0000-0000-0000-000000000024', 'DESCARGA',  pg_temp.ts(-12, '15:20'), 24000.000, null,  null,  '40000000-0000-0000-0000-000000000002'),
-  ('41000000-0000-0000-0000-000000000025', 'FIN',       pg_temp.ts(-12, '15:50'), null,      null,  false, '40000000-0000-0000-0000-000000000002'),
+   'Pinchadura de neumático trasero en Ruta 5 km 183, a la altura de Durazno. Se cambió la rueda y se retomó el viaje 35 minutos después.', null, '40000000-0000-0000-0000-000000000002', 'SRID=4326;POINT(-56.5236 -33.3806)'),
+  ('41000000-0000-0000-0000-000000000024', 'DESCARGA',  pg_temp.ts(-12, '15:20'), 24000.000, null,  null,  '40000000-0000-0000-0000-000000000002', 'SRID=4326;POINT(-55.5507 -30.9053)'),
+  ('41000000-0000-0000-0000-000000000025', 'FIN',       pg_temp.ts(-12, '15:50'), null,      null,  false, '40000000-0000-0000-0000-000000000002', 'SRID=4326;POINT(-55.5507 -30.9053)'),
   -- G3: Salto -> Montevideo, con IAD2196 (PNC vencido)
-  ('41000000-0000-0000-0000-000000000031', 'INICIO',    pg_temp.ts(-9, '05:30'),  null,      null,  null,  '40000000-0000-0000-0000-000000000003'),
-  ('41000000-0000-0000-0000-000000000032', 'CARGA',     pg_temp.ts(-9, '05:50'),  21000.000, null,  null,  '40000000-0000-0000-0000-000000000003'),
-  ('41000000-0000-0000-0000-000000000033', 'DESCARGA',  pg_temp.ts(-9, '13:30'),  21000.000, null,  null,  '40000000-0000-0000-0000-000000000003'),
-  ('41000000-0000-0000-0000-000000000034', 'FIN',       pg_temp.ts(-9, '14:00'),  null,      null,  false, '40000000-0000-0000-0000-000000000003'),
+  ('41000000-0000-0000-0000-000000000031', 'INICIO',    pg_temp.ts(-9, '05:30'),  null,      null,  null,  '40000000-0000-0000-0000-000000000003', 'SRID=4326;POINT(-57.9612 -31.3880)'),
+  ('41000000-0000-0000-0000-000000000032', 'CARGA',     pg_temp.ts(-9, '05:50'),  21000.000, null,  null,  '40000000-0000-0000-0000-000000000003', 'SRID=4326;POINT(-57.9612 -31.3880)'),
+  ('41000000-0000-0000-0000-000000000033', 'DESCARGA',  pg_temp.ts(-9, '13:30'),  21000.000, null,  null,  '40000000-0000-0000-0000-000000000003', 'SRID=4326;POINT(-56.2105 -34.8941)'),
+  ('41000000-0000-0000-0000-000000000034', 'FIN',       pg_temp.ts(-9, '14:00'),  null,      null,  false, '40000000-0000-0000-0000-000000000003', 'SRID=4326;POINT(-56.2105 -34.8941)'),
   -- G4: Montevideo -> Colonia, desviado por Ruta 22 y Ruta 50 (Tarariras)
-  ('41000000-0000-0000-0000-000000000041', 'INICIO',    pg_temp.ts(-5, '08:00'),  null,      null,  null,  '40000000-0000-0000-0000-000000000004'),
-  ('41000000-0000-0000-0000-000000000042', 'CARGA',     pg_temp.ts(-5, '08:20'),  15000.000, null,  null,  '40000000-0000-0000-0000-000000000004'),
+  ('41000000-0000-0000-0000-000000000041', 'INICIO',    pg_temp.ts(-5, '08:00'),  null,      null,  null,  '40000000-0000-0000-0000-000000000004', 'SRID=4326;POINT(-56.2105 -34.8941)'),
+  ('41000000-0000-0000-0000-000000000042', 'CARGA',     pg_temp.ts(-5, '08:20'),  15000.000, null,  null,  '40000000-0000-0000-0000-000000000004', 'SRID=4326;POINT(-56.2105 -34.8941)'),
   ('41000000-0000-0000-0000-000000000043', 'INCIDENTE', pg_temp.ts(-5, '10:05'),  null,
-   'Ruta 1 cortada a la altura del km 145 por obras de repavimentación. Policía Caminera desvía el tránsito por Ruta 22 hacia Tarariras.', null, '40000000-0000-0000-0000-000000000004'),
-  ('41000000-0000-0000-0000-000000000044', 'DESCARGA',  pg_temp.ts(-5, '11:45'),  15000.000, null,  null,  '40000000-0000-0000-0000-000000000004'),
-  ('41000000-0000-0000-0000-000000000045', 'FIN',       pg_temp.ts(-5, '12:10'),  null,      null,  false, '40000000-0000-0000-0000-000000000004')
+   'Ruta 1 cortada a la altura del km 145 por obras de repavimentación. Policía Caminera desvía el tránsito por Ruta 22 hacia Tarariras.', null, '40000000-0000-0000-0000-000000000004', 'SRID=4326;POINT(-57.2340 -34.3683)'),
+  ('41000000-0000-0000-0000-000000000044', 'DESCARGA',  pg_temp.ts(-5, '11:45'),  15000.000, null,  null,  '40000000-0000-0000-0000-000000000004', 'SRID=4326;POINT(-57.8400 -34.4626)'),
+  ('41000000-0000-0000-0000-000000000045', 'FIN',       pg_temp.ts(-5, '12:10'),  null,      null,  false, '40000000-0000-0000-0000-000000000004', 'SRID=4326;POINT(-57.8400 -34.4626)')
 on conflict do nothing;
 
 -- Infracciones de Transportes Rodo. Cada una con la pista de auditoria y el
@@ -334,6 +341,134 @@ insert into notificaciones (id, timestamp, leida, encargado_empresa_id, infracci
   ('84000000-0000-0000-0000-000000000004', pg_temp.ts(-2, '02:00'), false, '10000000-0000-0000-0000-000000000013', '80000000-0000-0000-0000-000000000001'),
   ('84000000-0000-0000-0000-000000000005', pg_temp.ts(-8, '02:00'), false, '10000000-0000-0000-0000-000000000013', '80000000-0000-0000-0000-000000000002'),
   ('84000000-0000-0000-0000-000000000006', pg_temp.ts(-5, '12:30'), false, '10000000-0000-0000-0000-000000000013', '80000000-0000-0000-0000-000000000003')
+on conflict do nothing;
+
+-- Infraccion recurrente de Transportes Rodo: cinco viajes sin guia
+-- confirmados dentro del periodo de 365 dias (configuracion de V11). La
+-- detecto InfraccionRecurrenteServicio unos segundos despues de que se
+-- confirmara la quinta. El viaje sin guia de hace 3 dias es posterior y queda
+-- libre para la proxima recurrente
+insert into infracciones_recurrentes (id, tipo, fecha, empresa_id, creado, actualizado) values
+  ('85000000-0000-0000-0000-000000000001', 'VIAJE_SIN_GUIA_RECURRENTE', pg_temp.ts(-12, '10:00:02'),
+   '20000000-0000-0000-0000-000000000001', pg_temp.ts(-12, '10:00:02'), pg_temp.ts(-12, '10:00:02'))
+on conflict do nothing;
+
+-- Los cinco viajes sin guia (tracking en mongodb.js). Cada uno lo detecto la
+-- auditoria de tracking de esa noche. La version cuenta la deteccion, el
+-- descargo (si hubo), la resolucion y la asociacion a la recurrente, que es
+-- tambien su ultima modificacion
+insert into infracciones (id, tipo, estado, clave_hecho, evidencia, limite_descargo, version, empresa_id, vehiculo_id, infraccion_recurrente_id, creado, actualizado) values
+  -- SCK7354 Montevideo -> Florida, sin descargo
+  ('80000000-0000-0000-0000-000000000004', 'VIAJE_SIN_GUIA', 'CONFIRMADA',
+   'VIAJE_SIN_GUIA:SCK7354:' || pg_temp.dia(-75),
+   jsonb_build_object('matricula', 'SCK7354', 'fecha', pg_temp.dia(-75)::text, 'cantidadEventosTracking', 25),
+   pg_temp.ts(-69, '02:00'), 2,
+   '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000002', '85000000-0000-0000-0000-000000000001',
+   pg_temp.ts(-74, '02:00'), pg_temp.ts(-12, '10:00:02')),
+  -- SBN4821 Montevideo -> San Jose de Mayo, con descargo
+  ('80000000-0000-0000-0000-000000000005', 'VIAJE_SIN_GUIA', 'CONFIRMADA',
+   'VIAJE_SIN_GUIA:SBN4821:' || pg_temp.dia(-61),
+   jsonb_build_object('matricula', 'SBN4821', 'fecha', pg_temp.dia(-61)::text, 'cantidadEventosTracking', 19),
+   pg_temp.ts(-55, '02:00'), 3,
+   '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '85000000-0000-0000-0000-000000000001',
+   pg_temp.ts(-60, '02:00'), pg_temp.ts(-12, '10:00:02')),
+  -- IAD2196 Montevideo -> Canelones, sin descargo
+  ('80000000-0000-0000-0000-000000000006', 'VIAJE_SIN_GUIA', 'CONFIRMADA',
+   'VIAJE_SIN_GUIA:IAD2196:' || pg_temp.dia(-47),
+   jsonb_build_object('matricula', 'IAD2196', 'fecha', pg_temp.dia(-47)::text, 'cantidadEventosTracking', 15),
+   pg_temp.ts(-41, '02:00'), 2,
+   '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000003', '85000000-0000-0000-0000-000000000001',
+   pg_temp.ts(-46, '02:00'), pg_temp.ts(-12, '10:00:02')),
+  -- SCK7354 Montevideo -> Durazno, con descargo
+  ('80000000-0000-0000-0000-000000000007', 'VIAJE_SIN_GUIA', 'CONFIRMADA',
+   'VIAJE_SIN_GUIA:SCK7354:' || pg_temp.dia(-33),
+   jsonb_build_object('matricula', 'SCK7354', 'fecha', pg_temp.dia(-33)::text, 'cantidadEventosTracking', 37),
+   pg_temp.ts(-27, '02:00'), 3,
+   '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000002', '85000000-0000-0000-0000-000000000001',
+   pg_temp.ts(-32, '02:00'), pg_temp.ts(-12, '10:00:02')),
+  -- SBN4821 Montevideo -> Mercedes, con descargo. Su confirmacion disparo la
+  -- recurrente
+  ('80000000-0000-0000-0000-000000000008', 'VIAJE_SIN_GUIA', 'CONFIRMADA',
+   'VIAJE_SIN_GUIA:SBN4821:' || pg_temp.dia(-20),
+   jsonb_build_object('matricula', 'SBN4821', 'fecha', pg_temp.dia(-20)::text, 'cantidadEventosTracking', 49),
+   pg_temp.ts(-14, '02:00'), 3,
+   '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '85000000-0000-0000-0000-000000000001',
+   pg_temp.ts(-19, '02:00'), pg_temp.ts(-12, '10:00:02'))
+on conflict do nothing;
+
+insert into descargos (id, fecha, descripcion, infraccion_id) values
+  ('81000000-0000-0000-0000-000000000005', pg_temp.dia(-58),
+   'El viaje a San José era un traslado de la unidad vacía al taller del concesionario para el service de los 300.000 km, no un transporte de carga. Adjuntamos la orden de trabajo del taller con fecha y hora de ingreso.',
+   '80000000-0000-0000-0000-000000000005'),
+  ('81000000-0000-0000-0000-000000000007', pg_temp.dia(-30),
+   'La guía del viaje a Durazno se cargó en el sistema al día siguiente porque el encargado de logística estaba de licencia. La carga y el cliente son los mismos que figuran en la guía G-2026-0412, que adjuntamos.',
+   '80000000-0000-0000-0000-000000000007'),
+  ('81000000-0000-0000-0000-000000000008', pg_temp.dia(-17),
+   'El chofer salió hacia Mercedes con la guía todavía en borrador por un error de comunicación con la oficina. Ya reforzamos el procedimiento interno: ningún vehículo sale sin la confirmación de la guía emitida.',
+   '80000000-0000-0000-0000-000000000008')
+on conflict do nothing;
+
+insert into resoluciones (id, fecha, fundamento, infraccion_id) values
+  ('82000000-0000-0000-0000-000000000004', pg_temp.dia(-68),
+   'Se confirma la infracción. Venció el plazo de descargo sin que la empresa se presentara y el tracking registra 25 posiciones de SCK7354 entre Montevideo y Florida sin ninguna guía emitida para ese día.',
+   '80000000-0000-0000-0000-000000000004'),
+  ('82000000-0000-0000-0000-000000000005', pg_temp.dia(-54),
+   'Se confirma la infracción. La orden de trabajo del taller tiene hora de ingreso 17:40, más de dos horas después de que la unidad llegara a San José, y la balanza de Ruta 1 registró carga en el eje trasero. No se acredita que el vehículo circulara vacío.',
+   '80000000-0000-0000-0000-000000000005'),
+  ('82000000-0000-0000-0000-000000000006', pg_temp.dia(-40),
+   'Se confirma la infracción. Venció el plazo de descargo sin que la empresa se presentara y no existe guía para IAD2196 en la fecha del viaje.',
+   '80000000-0000-0000-0000-000000000006'),
+  ('82000000-0000-0000-0000-000000000007', pg_temp.dia(-26),
+   'Se confirma la infracción. La guía debe estar emitida antes de iniciar el viaje: cargarla al día siguiente no regulariza el traslado. La guía G-2026-0412 adjunta corresponde además a otra fecha.',
+   '80000000-0000-0000-0000-000000000007'),
+  ('82000000-0000-0000-0000-000000000008', pg_temp.dia(-12),
+   'Se confirma la infracción. Una guía en borrador no habilita a circular y la propia empresa reconoce que el vehículo salió sin la guía emitida. Se toma nota de las medidas internas adoptadas.',
+   '80000000-0000-0000-0000-000000000008')
+on conflict do nothing;
+
+insert into auditorias_infraccion (id, timestamp, accion, estado_anterior, estado_nuevo, fundamento, infraccion_id, usuario_id) values
+  ('83000000-0000-0000-0000-000000000041', pg_temp.ts(-74, '02:00'), 'DETECCION', null, 'NOTIFICADA',
+   'Detectada automaticamente: VIAJE_SIN_GUIA. Se aviso a 1 encargado(s) de la empresa', '80000000-0000-0000-0000-000000000004', null),
+  ('83000000-0000-0000-0000-000000000042', pg_temp.ts(-68, '11:20'), 'CONFIRMACION', 'NOTIFICADA', 'CONFIRMADA',
+   (select fundamento from resoluciones where id = '82000000-0000-0000-0000-000000000004'), '80000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000003'),
+  ('83000000-0000-0000-0000-000000000051', pg_temp.ts(-60, '02:00'), 'DETECCION', null, 'NOTIFICADA',
+   'Detectada automaticamente: VIAJE_SIN_GUIA. Se aviso a 1 encargado(s) de la empresa', '80000000-0000-0000-0000-000000000005', null),
+  ('83000000-0000-0000-0000-000000000052', pg_temp.ts(-58, '15:05'), 'PRESENTACION_DESCARGO', 'NOTIFICADA', 'EN_DESCARGO',
+   (select descripcion from descargos where id = '81000000-0000-0000-0000-000000000005'), '80000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-000000000011'),
+  ('83000000-0000-0000-0000-000000000053', pg_temp.ts(-54, '09:50'), 'CONFIRMACION', 'EN_DESCARGO', 'CONFIRMADA',
+   (select fundamento from resoluciones where id = '82000000-0000-0000-0000-000000000005'), '80000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-000000000004'),
+  ('83000000-0000-0000-0000-000000000061', pg_temp.ts(-46, '02:00'), 'DETECCION', null, 'NOTIFICADA',
+   'Detectada automaticamente: VIAJE_SIN_GUIA. Se aviso a 1 encargado(s) de la empresa', '80000000-0000-0000-0000-000000000006', null),
+  ('83000000-0000-0000-0000-000000000062', pg_temp.ts(-40, '14:30'), 'CONFIRMACION', 'NOTIFICADA', 'CONFIRMADA',
+   (select fundamento from resoluciones where id = '82000000-0000-0000-0000-000000000006'), '80000000-0000-0000-0000-000000000006', '00000000-0000-0000-0000-000000000003'),
+  ('83000000-0000-0000-0000-000000000071', pg_temp.ts(-32, '02:00'), 'DETECCION', null, 'NOTIFICADA',
+   'Detectada automaticamente: VIAJE_SIN_GUIA. Se aviso a 1 encargado(s) de la empresa', '80000000-0000-0000-0000-000000000007', null),
+  ('83000000-0000-0000-0000-000000000072', pg_temp.ts(-30, '11:40'), 'PRESENTACION_DESCARGO', 'NOTIFICADA', 'EN_DESCARGO',
+   (select descripcion from descargos where id = '81000000-0000-0000-0000-000000000007'), '80000000-0000-0000-0000-000000000007', '00000000-0000-0000-0000-000000000011'),
+  ('83000000-0000-0000-0000-000000000073', pg_temp.ts(-26, '16:15'), 'CONFIRMACION', 'EN_DESCARGO', 'CONFIRMADA',
+   (select fundamento from resoluciones where id = '82000000-0000-0000-0000-000000000007'), '80000000-0000-0000-0000-000000000007', '00000000-0000-0000-0000-000000000004'),
+  ('83000000-0000-0000-0000-000000000081', pg_temp.ts(-19, '02:00'), 'DETECCION', null, 'NOTIFICADA',
+   'Detectada automaticamente: VIAJE_SIN_GUIA. Se aviso a 1 encargado(s) de la empresa', '80000000-0000-0000-0000-000000000008', null),
+  ('83000000-0000-0000-0000-000000000082', pg_temp.ts(-17, '10:25'), 'PRESENTACION_DESCARGO', 'NOTIFICADA', 'EN_DESCARGO',
+   (select descripcion from descargos where id = '81000000-0000-0000-0000-000000000008'), '80000000-0000-0000-0000-000000000008', '00000000-0000-0000-0000-000000000011'),
+  ('83000000-0000-0000-0000-000000000083', pg_temp.ts(-12, '10:00'), 'CONFIRMACION', 'EN_DESCARGO', 'CONFIRMADA',
+   (select fundamento from resoluciones where id = '82000000-0000-0000-0000-000000000008'), '80000000-0000-0000-0000-000000000008', '00000000-0000-0000-0000-000000000003')
+on conflict do nothing;
+
+insert into auditorias_infraccion (id, timestamp, accion, fundamento, infraccion_recurrente_id) values
+  ('83000000-0000-0000-0000-000000000091', pg_temp.ts(-12, '10:00:02'), 'DETECCION_RECURRENTE',
+   'Detectada automaticamente: VIAJE_SIN_GUIA_RECURRENTE. Se contaron 5 infracciones confirmadas de los ultimos 365 dias que no se habian contado para otra recurrente',
+   '85000000-0000-0000-0000-000000000001')
+on conflict do nothing;
+
+-- Avisos al encargado de los cinco viajes sin guia, ya leidos (la recurrente
+-- no genera aviso)
+insert into notificaciones (id, timestamp, leida, encargado_empresa_id, infraccion_id) values
+  ('84000000-0000-0000-0000-000000000004', pg_temp.ts(-74, '02:00'), true, '10000000-0000-0000-0000-000000000011', '80000000-0000-0000-0000-000000000004'),
+  ('84000000-0000-0000-0000-000000000005', pg_temp.ts(-60, '02:00'), true, '10000000-0000-0000-0000-000000000011', '80000000-0000-0000-0000-000000000005'),
+  ('84000000-0000-0000-0000-000000000006', pg_temp.ts(-46, '02:00'), true, '10000000-0000-0000-0000-000000000011', '80000000-0000-0000-0000-000000000006'),
+  ('84000000-0000-0000-0000-000000000007', pg_temp.ts(-32, '02:00'), true, '10000000-0000-0000-0000-000000000011', '80000000-0000-0000-0000-000000000007'),
+  ('84000000-0000-0000-0000-000000000008', pg_temp.ts(-19, '02:00'), true, '10000000-0000-0000-0000-000000000011', '80000000-0000-0000-0000-000000000008')
 on conflict do nothing;
 
 commit;

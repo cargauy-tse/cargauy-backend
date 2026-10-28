@@ -10,6 +10,7 @@ import jakarta.transaction.Transactional;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
+import org.hibernate.annotations.processing.SQL;
 import uy.carga.tse.entidades.Empresa;
 import uy.carga.tse.entidades.enums.Rubro;
 
@@ -60,4 +61,15 @@ public interface EmpresaRepositorio extends CrudRepository<Empresa, UUID> {
             " where e.numero = :numero and e.id <> :id"
     )
     boolean existeNumeroEnOtra(String numero, UUID id);
+
+    /**
+     * Bloquea la fila de la empresa hasta el fin de la transaccion, para
+     * serializar las operaciones de una misma empresa (ej. la verificacion de
+     * infracciones recurrentes). Va por SQL porque los repositorios no
+     * exponen el modo de bloqueo.
+     *
+     * @return el id si la empresa existe; vacia si no
+     */
+    @SQL("select id from empresas where id = :empresaId for update")
+    List<UUID> bloquear(UUID empresaId);
 }

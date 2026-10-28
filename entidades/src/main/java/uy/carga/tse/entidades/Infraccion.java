@@ -76,6 +76,12 @@ public class Infraccion extends EntidadBase {
     @JoinColumn(name = "vehiculo_id")
     private Vehiculo vehiculo;
 
+    // La recurrente para la que se conto; null mientras no se conto para
+    // ninguna (solo las confirmadas se cuentan)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "infraccion_recurrente_id")
+    private InfraccionRecurrente infraccionRecurrente;
+
     @OneToOne(mappedBy = "infraccion", cascade = CascadeType.ALL)
     private Descargo descargo;
 

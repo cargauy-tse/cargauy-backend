@@ -6,6 +6,7 @@ import jakarta.data.page.Page;
 import jakarta.data.page.PageRequest;
 import jakarta.ejb.SessionContext;
 import jakarta.ejb.Stateless;
+import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 import jakarta.persistence.OptimisticLockException;
 import java.time.Clock;
@@ -90,6 +91,11 @@ public class InfraccionServicio implements InfraccionServicioLocal {
 
     @Inject
     NotificacionServicioLocal notificacionServicio;
+
+    // Dispara la verificacion de recurrencias al confirmar (ver
+    // DisparoInfraccionesRecurrentes)
+    @Inject
+    Event<InfraccionConfirmada> infraccionConfirmada;
 
     // El caller es el id del usuario y su unico rol el activo (ver
     // IdentityStoreJwt)
@@ -288,6 +294,13 @@ public class InfraccionServicio implements InfraccionServicioLocal {
             caller(),
             reloj.instant()
         );
+        if (destino == EstadoInfraccion.CONFIRMADA) {
+            // Se observa al confirmar la transaccion: si la resolucion se
+            // deshace no se verifica nada
+            infraccionConfirmada.fire(
+                new InfraccionConfirmada(infraccion.getId())
+            );
+        }
         return detalle(infraccion);
     }
 

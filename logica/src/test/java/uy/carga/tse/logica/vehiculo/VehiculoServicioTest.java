@@ -478,6 +478,14 @@ class VehiculoServicioTest {
     }
 
     @Test
+    void elFuncionarioVeCualquierVehiculo() {
+        comoRol(Roles.FUNCIONARIO);
+
+        assertEquals(vehiculo.getId(), servicio.obtener(vehiculo.getId()).id());
+        verify(servicio.accesoEmpresa, never()).esEncargadoDe(any());
+    }
+
+    @Test
     void elChoferVeLosVehiculosDeLasEmpresasParaLasQueTrabaja() {
         comoRol(Roles.CHOFER);
         when(

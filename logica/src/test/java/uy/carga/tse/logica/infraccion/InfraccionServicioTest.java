@@ -19,6 +19,7 @@ import static uy.carga.tse.logica.testsupport.Entidades.conId;
 
 import jakarta.data.exceptions.OptimisticLockingFailureException;
 import jakarta.ejb.SessionContext;
+import jakarta.enterprise.event.Event;
 import java.math.BigDecimal;
 import java.security.Principal;
 import java.time.Duration;
@@ -89,6 +90,7 @@ class InfraccionServicioTest {
         servicio.infraccionMapper = new InfraccionMapperImpl();
         servicio.contexto = mock(SessionContext.class);
         servicio.notificacionServicio = mock(NotificacionServicioLocal.class);
+        servicio.infraccionConfirmada = mockEvento();
         servicio.reloj = reloj;
 
         empresa.setNombre("Transportes del Este");
@@ -445,6 +447,9 @@ class InfraccionServicioTest {
             usuario,
             AHORA
         );
+        verify(servicio.infraccionConfirmada).fire(
+            new InfraccionConfirmada(infraccion.getId())
+        );
     }
 
     @Test
@@ -467,6 +472,7 @@ class InfraccionServicioTest {
             usuario,
             AHORA
         );
+        verify(servicio.infraccionConfirmada, never()).fire(any());
     }
 
     @Test
@@ -647,5 +653,10 @@ class InfraccionServicioTest {
     ) {
         ExcepcionNegocio e = assertThrows(tipo, accion);
         assertEquals(codigo, e.codigo());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Event<InfraccionConfirmada> mockEvento() {
+        return mock(Event.class);
     }
 }
