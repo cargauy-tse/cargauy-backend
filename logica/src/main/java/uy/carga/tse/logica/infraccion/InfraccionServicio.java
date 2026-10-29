@@ -6,7 +6,6 @@ import jakarta.data.page.Page;
 import jakarta.data.page.PageRequest;
 import jakarta.ejb.SessionContext;
 import jakarta.ejb.Stateless;
-import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 import jakarta.persistence.OptimisticLockException;
 import java.time.Clock;
@@ -42,6 +41,8 @@ import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.configuracion.ConfiguracionRepositorio;
 import uy.carga.tse.logica.empresa.AccesoEmpresa;
 import uy.carga.tse.logica.empresa.EmpresaRepositorio;
+import uy.carga.tse.logica.mensajeria.ColaMensajes;
+import uy.carga.tse.logica.mensajeria.Topicos;
 import uy.carga.tse.logica.notificacion.NotificacionServicioLocal;
 import uy.carga.tse.logica.usuario.UsuarioRepositorio;
 import uy.carga.tse.logica.vehiculo.VehiculoRepositorio;
@@ -93,9 +94,9 @@ public class InfraccionServicio implements InfraccionServicioLocal {
     NotificacionServicioLocal notificacionServicio;
 
     // Dispara la verificacion de recurrencias al confirmar (ver
-    // DisparoInfraccionesRecurrentes)
+    // ConsumidorInfraccionesConfirmadas)
     @Inject
-    Event<InfraccionConfirmada> infraccionConfirmada;
+    ColaMensajes colaMensajes;
 
     // El caller es el id del usuario y su unico rol el activo (ver
     // IdentityStoreJwt)
@@ -295,10 +296,10 @@ public class InfraccionServicio implements InfraccionServicioLocal {
             reloj.instant()
         );
         if (destino == EstadoInfraccion.CONFIRMADA) {
-            // Se observa al confirmar la transaccion: si la resolucion se
-            // deshace no se verifica nada
-            infraccionConfirmada.fire(
-                new InfraccionConfirmada(infraccion.getId())
+            colaMensajes.encolar(
+                Topicos.INFRACCION_CONFIRMADA,
+                infraccion.getEmpresa().getId().toString(),
+                new InfraccionConfirmada(infraccion.getId()).aJson()
             );
         }
         return detalle(infraccion);

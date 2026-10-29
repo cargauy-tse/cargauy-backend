@@ -30,6 +30,9 @@ public interface GuiaRepositorio extends CrudRepository<Guia, UUID> {
     @Query("from Guia g left join fetch g.chofer where g.id = :id")
     Optional<Guia> conChofer(UUID id);
 
+    @Query("from Guia g left join fetch g.vehiculo where g.id = :id")
+    Optional<Guia> conVehiculo(UUID id);
+
     /**
      * Guias de la empresa en alguno de esos estados cuya matricula contiene el
      * patron (ver Busqueda#patron; "%" no filtra), con esos rubros y tipos

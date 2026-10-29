@@ -39,6 +39,7 @@ import uy.carga.tse.entidades.enums.Roles;
 import uy.carga.tse.entidades.enums.TipoInfraccion;
 import uy.carga.tse.entidades.enums.TipoInfraccionRecurrente;
 import uy.carga.tse.logica.comun.excepciones.AccesoDenegadoException;
+import uy.carga.tse.logica.comun.excepciones.ConflictoException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.configuracion.ConfiguracionRepositorio;
 import uy.carga.tse.logica.empresa.EmpresaRepositorio;
@@ -189,9 +190,10 @@ class InfraccionRecurrenteServicioTest {
             .when(servicio.infraccionRepositorio)
             .asociarARecurrente(any(), any(), any());
 
-        servicio.verificar(infraccion.getId());
+        assertThrows(ConflictoException.class, () ->
+            servicio.verificar(infraccion.getId())
+        );
 
-        verify(servicio.contexto).setRollbackOnly();
         verify(servicio.auditoriaRepositorio, never()).registrarRecurrente(
             any(),
             anyString(),
@@ -240,15 +242,16 @@ class InfraccionRecurrenteServicioTest {
     }
 
     @Test
-    void unErrorDeshaceLaVerificacionSinPropagarse() {
+    void propagaElErrorParaQueSeReintente() {
         sinRecurrente(MINIMO);
         doThrow(new IllegalStateException("base caida"))
             .when(servicio.recurrenteRepositorio)
             .insert(any());
 
-        servicio.verificar(infraccion.getId());
+        assertThrows(IllegalStateException.class, () ->
+            servicio.verificar(infraccion.getId())
+        );
 
-        verify(servicio.contexto).setRollbackOnly();
         verify(servicio.auditoriaRepositorio, never()).registrarRecurrente(
             any(),
             anyString(),

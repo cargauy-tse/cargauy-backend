@@ -3,7 +3,6 @@ package uy.carga.tse.logica.infraccion;
 import jakarta.annotation.Resource;
 import jakarta.data.page.Page;
 import jakarta.data.page.PageRequest;
-import jakarta.ejb.Asynchronous;
 import jakarta.ejb.SessionContext;
 import jakarta.ejb.Stateless;
 import jakarta.inject.Inject;
@@ -64,21 +63,11 @@ public class InfraccionRecurrenteServicio
 
     Clock reloj = Clock.systemUTC();
 
-    @Asynchronous
+    // Una excepcion deshace la verificacion y llega al consumidor, que
+    // reintenta el mensaje (ver ConsumidorInfraccionesConfirmadas)
     @Override
     public void verificar(UUID infraccionId) {
-        try {
-            verificarInfraccion(infraccionId);
-        } catch (RuntimeException e) {
-            contexto.setRollbackOnly();
-            log.warn(
-                "Fallo la verificacion de infracciones recurrentes de la" +
-                    " infraccion {}: {}",
-                infraccionId,
-                e.getMessage(),
-                e
-            );
-        }
+        verificarInfraccion(infraccionId);
     }
 
     @Override

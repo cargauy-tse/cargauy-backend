@@ -5,6 +5,8 @@ import com.mongodb.client.MongoCollection;
 import com.mongodb.client.model.Accumulators;
 import com.mongodb.client.model.Aggregates;
 import com.mongodb.client.model.Filters;
+import com.mongodb.client.model.Projections;
+import com.mongodb.client.model.Sorts;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.time.Instant;
@@ -18,12 +20,13 @@ import java.util.stream.Collectors;
 import org.bson.Document;
 
 /**
- * Lectura de solo-agregado de eventos_tracking (coleccion de Mongo escrita
- * por ingesta-tracking). No trae cada evento individual a la JVM: con
- * ~100-300 eventos/s eso serian millones de documentos por ventana, todos
- * repitiendo la misma matricula cada 30s. En cambio, Mongo devuelve
- * directamente las matriculas distintas con sus fechas distintas y cantidad
- * de eventos, agregadas del lado del servidor.
+ * Lectura de eventos_tracking (coleccion de Mongo escrita por
+ * ingesta-tracking). {@link #porMatricula} no trae cada evento individual a
+ * la JVM: con ~100-300 eventos/s eso serian millones de documentos por
+ * ventana, todos repitiendo la misma matricula cada 30s. En cambio, Mongo
+ * devuelve directamente las matriculas distintas con sus fechas distintas y
+ * cantidad de eventos, agregadas del lado del servidor. {@link #posiciones}
+ * si trae los eventos, pero de un solo vehiculo y viaje.
  */
 @ApplicationScoped
 public class EventosTrackingRepositorio {
@@ -74,6 +77,48 @@ public class EventosTrackingRepositorio {
             actividad.add(aActividad(documento));
         }
         return actividad;
+    }
+
+    /**
+     * Posiciones del vehiculo entre {@code desde} y {@code hasta} (inclusive)
+     * segun el timestamp propio del evento, en orden cronologico. A
+     * diferencia de {@link #porMatricula}, trae cada evento: esta acotado a
+     * un vehiculo y un viaje y usa el
+     * indice (matricula, timestamp).
+     */
+    public List<PosicionTracking> posiciones(
+        String matricula,
+        Instant desde,
+        Instant hasta
+    ) {
+        List<PosicionTracking> posiciones = new ArrayList<>();
+        for (Document documento : coleccionEventosTracking
+            .find(
+                Filters.and(
+                    Filters.eq("matricula", matricula),
+                    Filters.gte("timestamp", Date.from(desde)),
+                    Filters.lte("timestamp", Date.from(hasta))
+                )
+            )
+            .projection(
+                Projections.fields(
+                    Projections.include("timestamp", "geom"),
+                    Projections.excludeId()
+                )
+            )
+            .sort(Sorts.ascending("timestamp"))) {
+            List<Double> coordenadas = documento
+                .get("geom", Document.class)
+                .getList("coordinates", Double.class);
+            posiciones.add(
+                new PosicionTracking(
+                    documento.getDate("timestamp").toInstant(),
+                    coordenadas.get(0),
+                    coordenadas.get(1)
+                )
+            );
+        }
+        return posiciones;
     }
 
     private static MatriculaConActividad aActividad(Document documento) {
