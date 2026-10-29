@@ -21,12 +21,15 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
+import org.apache.kafka.clients.CommonClientConfigs;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.config.SaslConfigs;
+import org.apache.kafka.common.config.SslConfigs;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -88,6 +91,9 @@ public class ConsumidorTracking {
     void iniciar(Function<String, String> entorno) {
         String mongoUri = requerida(entorno, "MONGO_URI");
         String servidores = requerida(entorno, "KAFKA_BOOTSTRAP_SERVERS");
+        String usuario = requerida(entorno, "KAFKA_SASL_USER");
+        String contrasena = requerida(entorno, "KAFKA_SASL_PASSWORD");
+        String certificadoCA = requerida(entorno, "KAFKA_SSL_CA_LOCATION");
         topic = opcional(entorno, "KAFKA_TOPIC", TOPIC_POR_DEFECTO);
         String grupo = opcional(entorno, "KAFKA_GROUP_ID", GRUPO_POR_DEFECTO);
 
@@ -105,7 +111,7 @@ public class ConsumidorTracking {
         // Los deserializers se pasan como instancias y no por nombre de
         // clase: Kafka los buscaria con un classloader que no ve el WAR
         consumidor = new KafkaConsumer<>(
-            propiedades(servidores, grupo),
+            propiedades(servidores, grupo, usuario, contrasena, certificadoCA),
             new StringDeserializer(),
             new StringDeserializer()
         );
@@ -116,7 +122,13 @@ public class ConsumidorTracking {
         );
     }
 
-    static Properties propiedades(String servidores, String grupo) {
+    static Properties propiedades(
+        String servidores,
+        String grupo,
+        String usuario,
+        String contrasena,
+        String certificadoCA
+    ) {
         Properties propiedades = new Properties();
         propiedades.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, servidores);
         propiedades.put(ConsumerConfig.GROUP_ID_CONFIG, grupo);
@@ -125,6 +137,28 @@ public class ConsumidorTracking {
         // Un grupo sin offsets confirmados arranca desde lo mas viejo que
         // retiene el topic, y no solo desde lo que llegue despues
         propiedades.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+        // Listener INGESTA del broker: TLS + SCRAM con un usuario de solo
+        // lectura, distinto del que usa sistema-tracking para escribir
+        propiedades.put(
+            CommonClientConfigs.SECURITY_PROTOCOL_CONFIG,
+            "SASL_SSL"
+        );
+        propiedades.put(SaslConfigs.SASL_MECHANISM, "SCRAM-SHA-512");
+        propiedades.put(
+            SaslConfigs.SASL_JAAS_CONFIG,
+            "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"" +
+            usuario +
+            "\" password=\"" +
+            contrasena +
+            "\";"
+        );
+        // El cliente soporta el certificado en PEM directo desde la 4.3.1,
+        // sin convertirlo a un keystore Java como hace el broker
+        propiedades.put(SslConfigs.SSL_TRUSTSTORE_TYPE_CONFIG, "PEM");
+        propiedades.put(
+            SslConfigs.SSL_TRUSTSTORE_LOCATION_CONFIG,
+            certificadoCA
+        );
         return propiedades;
     }
 
