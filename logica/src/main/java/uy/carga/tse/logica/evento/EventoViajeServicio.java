@@ -31,6 +31,9 @@ import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.empresa.AccesoEmpresa;
 import uy.carga.tse.logica.guia.GuiaRepositorio;
+import uy.carga.tse.logica.mensajeria.ColaMensajes;
+import uy.carga.tse.logica.mensajeria.Topicos;
+import uy.carga.tse.logica.viaje.ViajeFinalizado;
 
 @Stateless
 public class EventoViajeServicio implements EventoViajeServicioLocal {
@@ -56,6 +59,9 @@ public class EventoViajeServicio implements EventoViajeServicioLocal {
 
     @Inject
     AccesoEmpresa accesoEmpresa;
+
+    @Inject
+    ColaMensajes colaMensajes;
 
     // El caller es el id del usuario (ver IdentityStoreJwt)
     @Resource
@@ -109,6 +115,11 @@ public class EventoViajeServicio implements EventoViajeServicioLocal {
         }
         EventoViaje registrado = eventoRepositorio.insert(evento);
         actualizarEstado(guia, registrado);
+        if (evento.etapa() == EtapaEvento.CIERRE) {
+            encolarAuditoria(guiaId, registrado.getId());
+        } else if (finActual != null) {
+            encolarAuditoria(guiaId, finActual.getId());
+        }
         Adjuntos adjuntos = adjuntarImagenes(registrado, archivos);
         return new EventoRegistrado(
             eventoMapper.aDetalle(registrado, adjuntos),
@@ -151,8 +162,21 @@ public class EventoViajeServicio implements EventoViajeServicioLocal {
         fin.setGuia(guia.get());
         fin.setTimestamp(reloj.instant());
         fin.setAutogenerado(true);
-        eventoRepositorio.insert(fin);
+        EventoViaje registrado = eventoRepositorio.insert(fin);
         actualizarEstado(guia.get(), fin);
+        encolarAuditoria(guiaId, registrado.getId());
+    }
+
+    /**
+     * En la misma transaccion que el evento: si se deshace, no se audita un
+     * viaje que no termino (3.4.3, paso 5).
+     */
+    private void encolarAuditoria(UUID guiaId, UUID finId) {
+        colaMensajes.encolar(
+            Topicos.VIAJE_FINALIZADO,
+            guiaId.toString(),
+            new ViajeFinalizado(guiaId, finId).aJson()
+        );
     }
 
     private EventoRegistrado reenviado(EventoViaje evento, UUID guiaId) {

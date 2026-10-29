@@ -154,6 +154,14 @@ services:
       timeout: 10s
       retries: 12
 
+  # Crea los topics, el usuario SCRAM del nodo de tracking y sus ACLs. Es
+  # idempotente: si ya existen, actualiza retencion, tope y contrasena (las
+  # particiones no se tocan).
+  #   tracking-eventos: 3 dias o 2 GiB por particion. El usuario de tracking
+  #     solo puede escribir en este topic
+  #   viaje-finalizado: lo publica y lo consume la logica (auditoria de
+  #     viajes), por INTERNAL. 7 dias: tiene que superar lo que un consumidor
+  #     puede pasar reintentando, o los mensajes vencen sin auditarse
   # Crea el topic de eventos de tracking y los usuarios SCRAM + ACLs del nodo
   # de tracking (solo escritura) y de wildfly-ingesta (solo lectura, topic y
   # grupo de consumidores). Es idempotente: si ya existen, actualiza
@@ -180,6 +188,18 @@ services:
         $$BIN/kafka-configs.sh --bootstrap-server kafka:9092 \
           --alter --entity-type topics --entity-name tracking-eventos \
           --add-config retention.ms=259200000,retention.bytes=2147483648
+        $$BIN/kafka-topics.sh --bootstrap-server kafka:9092 \
+          --create --if-not-exists --topic viaje-finalizado \
+          --partitions 3 --replication-factor 1
+        $$BIN/kafka-configs.sh --bootstrap-server kafka:9092 \
+          --alter --entity-type topics --entity-name viaje-finalizado \
+          --add-config retention.ms=604800000
+        $$BIN/kafka-topics.sh --bootstrap-server kafka:9092 \
+          --create --if-not-exists --topic infraccion-confirmada \
+          --partitions 3 --replication-factor 1
+        $$BIN/kafka-configs.sh --bootstrap-server kafka:9092 \
+          --alter --entity-type topics --entity-name infraccion-confirmada \
+          --add-config retention.ms=604800000
         $$BIN/kafka-configs.sh --bootstrap-server kafka:9092 \
           --alter --entity-type users --entity-name "$$TRACKING_USER" \
           --add-config "SCRAM-SHA-512=[password=$$TRACKING_PASSWORD]"
@@ -197,6 +217,10 @@ services:
           --operation Read --group ingesta-tracking
         $$BIN/kafka-topics.sh --bootstrap-server kafka:9092 \
           --describe --topic tracking-eventos
+        $$BIN/kafka-topics.sh --bootstrap-server kafka:9092 \
+          --describe --topic viaje-finalizado
+        $$BIN/kafka-topics.sh --bootstrap-server kafka:9092 \
+          --describe --topic infraccion-confirmada
 
   # WildFly con la logica de negocio (cargauy.ear: logica + servicios en /api)
   wildfly-logica:
@@ -209,6 +233,8 @@ services:
         condition: service_completed_successfully
       mongodb:
         condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
     ports:
       - "8080:8080"
       - "9990:9990"
@@ -269,6 +295,12 @@ services:
       BALANZAS_BREAKER_SEGUNDOS: ${BALANZAS_BREAKER_SEGUNDOS:-}
       AUDITORIA_PESAJE_MINUTOS: ${AUDITORIA_PESAJE_MINUTOS:-}
       AUDITORIA_PESAJE_DIAS_INICIALES: ${AUDITORIA_PESAJE_DIAS_INICIALES:-}
+      # Kafka por el listener INTERNAL: outbox de mensajes y auditoria de
+      # viajes. Sin KAFKA_BOOTSTRAP_SERVERS los mensajes quedan en la outbox y
+      # no se audita (ver KafkaConfig)
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_PUBLICACION_SEGUNDOS: ${KAFKA_PUBLICACION_SEGUNDOS:-}
+      KAFKA_REINTENTO_SEGUNDOS: ${KAFKA_REINTENTO_SEGUNDOS:-}
       # Origenes de los fronts permitidos por CORS (ver CorsFilter)
       FRONTOFFICE_URL: ${FRONTOFFICE_URL:-}
       BACKOFFICE_URL: ${BACKOFFICE_URL:-}

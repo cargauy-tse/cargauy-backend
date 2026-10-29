@@ -90,6 +90,51 @@ public final class Polilineas {
         return distanciaMetros(a, b.getCoordinate());
     }
 
+    /**
+     * Distancia minima del punto al trazado, en metros. Proyecta cada tramo
+     * en un plano tangente centrado en el punto (equirectangular), asi que es
+     * exacta a escala de un desvio de ruta (hasta decenas de km) y se
+     * subestima un poco a distancias mayores, que igual superan cualquier
+     * tolerancia razonable.
+     */
+    public static double distanciaMetros(Coordinate punto, LineString trazado) {
+        double escalaX =
+            Math.cos(Math.toRadians(punto.getY())) * RADIO_TIERRA_METROS;
+        Coordinate[] vertices = trazado.getCoordinates();
+        double minima = Double.POSITIVE_INFINITY;
+        for (int i = 1; i < vertices.length; i++) {
+            double ax =
+                Math.toRadians(vertices[i - 1].getX() - punto.getX()) * escalaX;
+            double ay =
+                Math.toRadians(vertices[i - 1].getY() - punto.getY()) *
+                RADIO_TIERRA_METROS;
+            double bx =
+                Math.toRadians(vertices[i].getX() - punto.getX()) * escalaX;
+            double by =
+                Math.toRadians(vertices[i].getY() - punto.getY()) *
+                RADIO_TIERRA_METROS;
+            minima = Math.min(minima, distanciaAlOrigen(ax, ay, bx, by));
+        }
+        return minima;
+    }
+
+    /** Distancia del origen al segmento AB, en el plano. */
+    private static double distanciaAlOrigen(
+        double ax,
+        double ay,
+        double bx,
+        double by
+    ) {
+        double dx = bx - ax;
+        double dy = by - ay;
+        double largo2 = dx * dx + dy * dy;
+        double t =
+            largo2 == 0
+                ? 0
+                : Math.max(0, Math.min(1, -(ax * dx + ay * dy) / largo2));
+        return Math.hypot(ax + t * dx, ay + t * dy);
+    }
+
     /** Valor del siguiente numero y la posicion donde termina. */
     private static long[] siguiente(String polilinea, int desde) {
         long resultado = 0;

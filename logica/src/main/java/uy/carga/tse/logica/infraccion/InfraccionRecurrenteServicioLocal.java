@@ -16,10 +16,13 @@ public interface InfraccionRecurrenteServicioLocal {
      * cantidad (las mas viejas) y la registra en la pista de auditoria. Asi
      * la siguiente recurrente del tipo necesita otras tantas infracciones.
      *
-     * Asincronico: vuelve enseguida y la verificacion corre en otro hilo, en
-     * su propia transaccion. Si la infraccion no existe o no esta CONFIRMADA
-     * no hace nada. Es idempotente: recalcula siempre desde el estado actual.
-     * Para la deteccion: no chequea el caller.
+     * La llama el consumidor del topico infraccion-confirmada (ver
+     * {@link ConsumidorInfraccionesConfirmadas}), en su propia transaccion.
+     * Si la infraccion no existe o no esta CONFIRMADA no hace nada. Si falla
+     * lanza la excepcion para que el mensaje se reintente. Es idempotente:
+     * recalcula siempre desde el estado actual, asi que procesar dos veces el
+     * mismo mensaje no cuenta dos veces una infraccion. Para la deteccion: no
+     * chequea el caller.
      */
     void verificar(UUID infraccionId);
 

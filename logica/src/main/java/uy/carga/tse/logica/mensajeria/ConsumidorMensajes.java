@@ -1,0 +1,208 @@
+package uy.carga.tse.logica.mensajeria;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.Properties;
+import java.util.function.BiConsumer;
+import org.apache.kafka.clients.consumer.Consumer;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.clients.consumer.ConsumerRecords;
+import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.serialization.StringDeserializer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Loop que consume un topico con un grupo de consumidores y le pasa cada
+ * mensaje (clave y valor) a un procesador. No es un bean: lo crea y lo corre
+ * en un hilo propio quien lo usa (ver viaje.ConsumidoresAuditoriaViaje).
+ * <p>
+ * Misma politica que ConsumidorTracking en ingesta-tracking:
+ * <ul>
+ *   <li>El offset se confirma recien despues de procesar todo el lote, asi
+ *       que la entrega es at-least-once y el procesador tiene que ser
+ *       idempotente.</li>
+ *   <li>Si el procesador lanza {@link MensajeInvalidoException}, el mensaje
+ *       se descarta con un warning: reintentarlo trancaria la particion para
+ *       siempre.</li>
+ *   <li>Cualquier otra excepcion (base, Sistema de Balanzas, ...) deja el
+ *       lote sin confirmar, vuelve al principio del lote y lo reintenta
+ *       despues de {@link KafkaConfig#esperaReintento()}. Los mensajes del
+ *       lote que ya se habian procesado se procesan de nuevo.</li>
+ * </ul>
+ */
+public class ConsumidorMensajes {
+
+    static final Duration ESPERA_POLL = Duration.ofSeconds(1);
+
+    // Cada mensaje puede consultar la base, Mongo y el Sistema de Balanzas:
+    // lotes chicos para no pasarse de max.poll.interval.ms (5 minutos) y que
+    // un reintento no repita mucho trabajo
+    static final int MENSAJES_POR_LOTE = 20;
+
+    private static final Logger log = LoggerFactory.getLogger(
+        ConsumidorMensajes.class
+    );
+
+    final Consumer<String, String> consumidor;
+    final String topico;
+    final String grupo;
+    final BiConsumer<String, String> procesador;
+    final Duration esperaReintento;
+
+    // volatile: lo cambia detener() y lo lee el hilo del loop
+    private volatile boolean activo = true;
+
+    ConsumidorMensajes(
+        Consumer<String, String> consumidor,
+        String topico,
+        String grupo,
+        BiConsumer<String, String> procesador,
+        Duration esperaReintento
+    ) {
+        this.consumidor = consumidor;
+        this.topico = topico;
+        this.grupo = grupo;
+        this.procesador = procesador;
+        this.esperaReintento = esperaReintento;
+    }
+
+    /**
+     * @param procesador recibe la clave y el valor de cada mensaje
+     */
+    public static ConsumidorMensajes crear(
+        KafkaConfig config,
+        String topico,
+        String grupo,
+        BiConsumer<String, String> procesador
+    ) {
+        // Los deserializers se pasan como instancias y no por nombre de
+        // clase: Kafka los buscaria con un classloader que no ve el EAR
+        return new ConsumidorMensajes(
+            new KafkaConsumer<>(
+                propiedades(config.servidores(), grupo),
+                new StringDeserializer(),
+                new StringDeserializer()
+            ),
+            topico,
+            grupo,
+            procesador,
+            config.esperaReintento()
+        );
+    }
+
+    static Properties propiedades(String servidores, String grupo) {
+        Properties propiedades = new Properties();
+        propiedades.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, servidores);
+        propiedades.put(ConsumerConfig.GROUP_ID_CONFIG, grupo);
+        // El offset se confirma a mano, despues de procesar el lote
+        propiedades.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
+        // Un grupo nuevo procesa tambien lo que se publico antes de que
+        // existiera, mientras el topico lo retenga
+        propiedades.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+        propiedades.put(
+            ConsumerConfig.MAX_POLL_RECORDS_CONFIG,
+            MENSAJES_POR_LOTE
+        );
+        return propiedades;
+    }
+
+    /** Corre hasta que {@link #detener()} lo corta. */
+    public void consumir() {
+        try {
+            consumidor.subscribe(List.of(topico));
+            log.info("Consumidor {} suscrito a {}", grupo, topico);
+            while (activo) {
+                try {
+                    procesarLote();
+                } catch (RuntimeException e) {
+                    log.error(
+                        "Error del consumidor {}; se reintenta en {}",
+                        grupo,
+                        esperaReintento,
+                        e
+                    );
+                    esperar(esperaReintento);
+                }
+            }
+        } finally {
+            consumidor.close();
+            log.info("Consumidor {} detenido", grupo);
+        }
+    }
+
+    /** El loop termina al volver del poll o de la espera en curso. */
+    public void detener() {
+        activo = false;
+    }
+
+    /**
+     * Lee un lote, lo procesa y confirma el offset. Si falla, lo deja sin
+     * confirmar y vuelve al principio del lote para leerlo de nuevo.
+     */
+    void procesarLote() {
+        ConsumerRecords<String, String> registros = consumidor.poll(
+            ESPERA_POLL
+        );
+        if (registros.isEmpty()) {
+            return;
+        }
+        try {
+            for (ConsumerRecord<String, String> registro : registros) {
+                procesar(registro);
+            }
+            consumidor.commitSync();
+        } catch (RuntimeException e) {
+            log.warn(
+                "El consumidor {} no pudo procesar un lote de {} mensajes;" +
+                    " se reintenta en {}: {}",
+                grupo,
+                registros.count(),
+                esperaReintento,
+                e.getMessage(),
+                e
+            );
+            rebobinar(registros);
+            esperar(esperaReintento);
+        }
+    }
+
+    private void procesar(ConsumerRecord<String, String> registro) {
+        try {
+            procesador.accept(registro.key(), registro.value());
+        } catch (MensajeInvalidoException e) {
+            log.warn(
+                "El consumidor {} descarta el mensaje {}-{} (clave {}): {}",
+                grupo,
+                registro.partition(),
+                registro.offset(),
+                registro.key(),
+                e.getMessage()
+            );
+        }
+    }
+
+    private void rebobinar(ConsumerRecords<String, String> registros) {
+        // Si hubo un rebalanceo, las particiones que ya no son nuestras las
+        // retoma otra instancia desde su ultimo offset confirmado
+        for (TopicPartition particion : registros.partitions()) {
+            if (consumidor.assignment().contains(particion)) {
+                consumidor.seek(
+                    particion,
+                    registros.records(particion).getFirst().offset()
+                );
+            }
+        }
+    }
+
+    private void esperar(Duration espera) {
+        try {
+            Thread.sleep(espera);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            activo = false;
+        }
+    }
+}

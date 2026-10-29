@@ -60,6 +60,8 @@ import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.empresa.AccesoEmpresa;
 import uy.carga.tse.logica.guia.GuiaRepositorio;
+import uy.carga.tse.logica.mensajeria.ColaMensajes;
+import uy.carga.tse.logica.mensajeria.Topicos;
 import uy.carga.tse.logica.testsupport.MutableClock;
 
 class EventoViajeServicioTest {
@@ -78,6 +80,7 @@ class EventoViajeServicioTest {
         servicio.eventoMapper = new EventoViajeMapperImpl();
         servicio.servicioArchivos = mock(ArchivoServicioLocal.class);
         servicio.accesoEmpresa = mock(AccesoEmpresa.class);
+        servicio.colaMensajes = mock(ColaMensajes.class);
         servicio.reloj = new MutableClock(AHORA);
 
         chofer.setUsuario(conId(new Usuario()));
@@ -125,6 +128,7 @@ class EventoViajeServicioTest {
         assertEquals(guia.getId(), registrado.evento().guiaId());
         assertEquals(EstadoGuia.EN_CURSO, guia.getEstado());
         verify(servicio.guiaRepositorio).update(guia);
+        verify(servicio.colaMensajes, never()).encolar(any(), any(), any());
     }
 
     @Test
@@ -188,7 +192,7 @@ class EventoViajeServicioTest {
 
     @Test
     void aceptaUnaCargaAtrasadaSiElFinEsAutogenerado() {
-        finalizada(true);
+        EventoFin autogenerado = finalizada(true);
 
         EventoRegistrado registrado = servicio.registrar(
             guia.getId(),
@@ -197,6 +201,8 @@ class EventoViajeServicioTest {
 
         assertTrue(registrado.nuevo());
         assertEquals(EstadoGuia.FINALIZADA, guia.getEstado());
+        // Se vuelve a auditar con el mismo fin
+        verificaQueEncola(autogenerado.getId());
     }
 
     @Test
@@ -223,6 +229,27 @@ class EventoViajeServicioTest {
         assertEquals(dto.id(), registrado.id());
         assertFalse(registrado.autogenerado());
         assertEquals(EstadoGuia.FINALIZADA, guia.getEstado());
+        verificaQueEncola(dto.id());
+    }
+
+    @Test
+    void encolaLaAuditoriaDelViajeAlRegistrarElFin() {
+        guia.setEstado(EstadoGuia.EN_CURSO);
+        CrearEventoFinDto dto = fin();
+
+        servicio.registrar(guia.getId(), dto);
+
+        assertEquals(EstadoGuia.FINALIZADA, guia.getEstado());
+        verificaQueEncola(dto.id());
+    }
+
+    @Test
+    void noEncolaLaAuditoriaPorUnEventoDeUnViajeEnCurso() {
+        guia.setEstado(EstadoGuia.EN_CURSO);
+
+        servicio.registrar(guia.getId(), carga(AHORA.minusSeconds(60)));
+
+        verify(servicio.colaMensajes, never()).encolar(any(), any(), any());
     }
 
     @Test
@@ -517,6 +544,11 @@ class EventoViajeServicioTest {
         when(servicio.guiaRepositorio.findById(guia.getId())).thenReturn(
             Optional.of(guia)
         );
+        // El id del fin lo asigna Hibernate al insertarlo
+        EventoFin conIdAsignado = conId(new EventoFin());
+        when(
+            servicio.eventoRepositorio.insert(any(EventoFin.class))
+        ).thenReturn(conIdAsignado);
 
         servicio.finalizarPorVencimiento(guia.getId());
 
@@ -530,6 +562,7 @@ class EventoViajeServicioTest {
         assertEquals(null, fin.getId());
         assertEquals(EstadoGuia.FINALIZADA, guia.getEstado());
         verify(servicio.guiaRepositorio).update(guia);
+        verificaQueEncola(conIdAsignado.getId());
     }
 
     @Test
@@ -669,6 +702,14 @@ class EventoViajeServicioTest {
         evento.setGuia(guia);
         evento.setTimestamp(AHORA.minusSeconds(60));
         return evento;
+    }
+
+    private void verificaQueEncola(UUID finId) {
+        verify(servicio.colaMensajes).encolar(
+            Topicos.VIAJE_FINALIZADO,
+            guia.getId().toString(),
+            "{\"guiaId\":\"" + guia.getId() + "\",\"finId\":\"" + finId + "\"}"
+        );
     }
 
     /** La guia queda FINALIZADA con un fin registrado una hora antes. */

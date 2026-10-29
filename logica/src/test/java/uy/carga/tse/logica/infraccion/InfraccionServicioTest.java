@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -19,7 +18,6 @@ import static uy.carga.tse.logica.testsupport.Entidades.conId;
 
 import jakarta.data.exceptions.OptimisticLockingFailureException;
 import jakarta.ejb.SessionContext;
-import jakarta.enterprise.event.Event;
 import java.math.BigDecimal;
 import java.security.Principal;
 import java.time.Duration;
@@ -53,6 +51,8 @@ import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.configuracion.ConfiguracionRepositorio;
 import uy.carga.tse.logica.empresa.AccesoEmpresa;
 import uy.carga.tse.logica.empresa.EmpresaRepositorio;
+import uy.carga.tse.logica.mensajeria.ColaMensajes;
+import uy.carga.tse.logica.mensajeria.Topicos;
 import uy.carga.tse.logica.notificacion.NotificacionServicioLocal;
 import uy.carga.tse.logica.testsupport.MutableClock;
 import uy.carga.tse.logica.usuario.UsuarioRepositorio;
@@ -90,7 +90,7 @@ class InfraccionServicioTest {
         servicio.infraccionMapper = new InfraccionMapperImpl();
         servicio.contexto = mock(SessionContext.class);
         servicio.notificacionServicio = mock(NotificacionServicioLocal.class);
-        servicio.infraccionConfirmada = mockEvento();
+        servicio.colaMensajes = mock(ColaMensajes.class);
         servicio.reloj = reloj;
 
         empresa.setNombre("Transportes del Este");
@@ -447,8 +447,10 @@ class InfraccionServicioTest {
             usuario,
             AHORA
         );
-        verify(servicio.infraccionConfirmada).fire(
-            new InfraccionConfirmada(infraccion.getId())
+        verify(servicio.colaMensajes).encolar(
+            Topicos.INFRACCION_CONFIRMADA,
+            infraccion.getEmpresa().getId().toString(),
+            new InfraccionConfirmada(infraccion.getId()).aJson()
         );
     }
 
@@ -472,7 +474,7 @@ class InfraccionServicioTest {
             usuario,
             AHORA
         );
-        verify(servicio.infraccionConfirmada, never()).fire(any());
+        verify(servicio.colaMensajes, never()).encolar(any(), any(), any());
     }
 
     @Test
@@ -653,10 +655,5 @@ class InfraccionServicioTest {
     ) {
         ExcepcionNegocio e = assertThrows(tipo, accion);
         assertEquals(codigo, e.codigo());
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Event<InfraccionConfirmada> mockEvento() {
-        return mock(Event.class);
     }
 }

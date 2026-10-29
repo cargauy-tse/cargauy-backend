@@ -49,6 +49,12 @@
       <artifactId>mongodb-driver-sync</artifactId>
     </dependency>
 
+    <!-- Kafka: publica y consume los mensajes de la auditoria de viajes -->
+    <dependency>
+      <groupId>org.apache.kafka</groupId>
+      <artifactId>kafka-clients</artifactId>
+    </dependency>
+
     <!-- Tika: deteccion del tipo MIME por el contenido de los archivos -->
     <dependency>
       <groupId>org.apache.tika</groupId>

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
 import org.locationtech.jts.geom.Coordinate;
+import org.locationtech.jts.geom.GeometryFactory;
 import org.locationtech.jts.geom.LineString;
 
 class PolilineasTest {
@@ -58,6 +59,37 @@ class PolilineasTest {
         );
 
         assertEquals(424_000, metros, 5_000);
+    }
+
+    @Test
+    void midenLaDistanciaAlTrazadoAlTramoMasCercano() {
+        // Un tramo sobre el meridiano 56 O y otro hacia el este
+        LineString trazado = new GeometryFactory().createLineString(
+            new Coordinate[] {
+                new Coordinate(-56.0, -34.0),
+                new Coordinate(-56.0, -35.0),
+                new Coordinate(-55.0, -35.0),
+            }
+        );
+
+        // Sobre el trazado
+        assertEquals(
+            0,
+            Polilineas.distanciaMetros(new Coordinate(-56.0, -34.5), trazado),
+            1e-6
+        );
+        // 0.01 grados de longitud a 34.5 S: ~916 m del primer tramo
+        assertEquals(
+            916,
+            Polilineas.distanciaMetros(new Coordinate(-56.01, -34.5), trazado),
+            2
+        );
+        // Mas alla del primer vertice: la distancia es a ese vertice
+        assertEquals(
+            11_119,
+            Polilineas.distanciaMetros(new Coordinate(-56.0, -33.9), trazado),
+            5
+        );
     }
 
     private static void assertPunto(double lat, double lng, Coordinate c) {
