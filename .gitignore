@@ -51,3 +51,5 @@ Thumbs.db
 
 # Script personal de redeploy manual (workaround Windows/WSL2, ver CLAUDE.md)
 /redeploy.ps1
+
+kafka-ca.pem

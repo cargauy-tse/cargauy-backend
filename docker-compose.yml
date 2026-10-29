@@ -47,35 +47,43 @@ services:
       timeout: 5s
       retries: 12
 
-  # Genera el certificado autofirmado del listener EXTERNAL de Kafka en el
-  # volumen kafka_secrets. El SAN siempre incluye host.docker.internal ademas
-  # de localhost/127.0.0.1, para que un nodo periferico que corre en su propio
-  # contenedor (otro docker run/compose en la misma maquina, como sistema-tracking
-  # en desarrollo) pueda llegar al broker publicado en el host; no afecta nada
-  # en un despliegue real, donde KAFKA_PUBLIC_HOST va a ser el hostname publico.
-  # Lo regenera solo si cambia KAFKA_PUBLIC_HOST o KAFKA_SSL_PASSWORD. Los
-  # clientes confian en kafka-ca.pem, que se saca con:
+  # Genera el certificado autofirmado de los listeners EXTERNAL e INGESTA de
+  # Kafka en el volumen kafka_secrets. El SAN siempre incluye host.docker.internal
+  # ademas de localhost/127.0.0.1, para que un nodo periferico que corre en su
+  # propio contenedor (otro docker run/compose en la misma maquina, como
+  # sistema-tracking en desarrollo) pueda llegar al broker publicado en el host;
+  # no afecta nada en un despliegue real, donde KAFKA_PUBLIC_HOST va a ser el
+  # hostname publico. Tambien incluye KAFKA_INGESTA_HOST (por defecto "kafka",
+  # el nombre del servicio Docker, que alcanza mientras wildfly-ingesta y el
+  # broker esten en la misma red/compose; si el despliegue real los separa,
+  # hay que ajustar esa variable al hostname real).
+  # Los clientes externos confian en kafka-ca.pem, que se saca con:
   # docker compose cp kafka:/etc/kafka/secrets/kafka-ca.pem .
   kafka-certs:
     image: apache/kafka:4.3.1
     entrypoint: ["/bin/sh", "-c"]
     environment:
       HOST_PUBLICO: ${KAFKA_PUBLIC_HOST:-localhost}
+      HOST_INGESTA: ${KAFKA_INGESTA_HOST:-kafka}
       PASSWORD: ${KAFKA_SSL_PASSWORD:?falta KAFKA_SSL_PASSWORD en .env}
     command:
       - |
         set -e
         cd /etc/kafka/secrets
         SAN="dns:localhost,dns:host.docker.internal,ip:127.0.0.1"
-        case "$$HOST_PUBLICO" in
-          localhost) ;;
-          *[!0-9.]*) SAN="$$SAN,dns:$$HOST_PUBLICO" ;;
-          *) SAN="$$SAN,ip:$$HOST_PUBLICO" ;;
-        esac
-        CLAVE_CACHE="$$HOST_PUBLICO:$$SAN"
+        agregar_san() {
+          case "$$1" in
+            localhost) ;;
+            *[!0-9.]*) SAN="$$SAN,dns:$$1" ;;
+            *) SAN="$$SAN,ip:$$1" ;;
+          esac
+        }
+        agregar_san "$$HOST_PUBLICO"
+        agregar_san "$$HOST_INGESTA"
+        CLAVE_CACHE="$$HOST_PUBLICO:$$HOST_INGESTA:$$SAN"
         if [ "$$(cat host 2>/dev/null)" = "$$CLAVE_CACHE" ] &&
           keytool -list -keystore kafka.p12 -storepass "$$PASSWORD" > /dev/null 2>&1; then
-          echo "Certificado vigente para $$HOST_PUBLICO"
+          echo "Certificado vigente para $$HOST_PUBLICO / $$HOST_INGESTA"
           exit 0
         fi
         rm -f kafka.p12 kafka-ca.pem host
@@ -97,12 +105,17 @@ services:
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
-      # INTERNAL: red interna (ingesta, kafka-init), sin TLS ni autenticacion.
+      # INTERNAL: solo para kafka-init (admin), sin TLS ni autenticacion.
       # Nunca se publica fuera de la red interna
       # EXTERNAL: por aca publica el nodo de tracking, con TLS + SCRAM
-      KAFKA_LISTENERS: INTERNAL://:9092,EXTERNAL://:29092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://${KAFKA_PUBLIC_HOST:-localhost}:${KAFKA_PUBLIC_PORT:-29092}
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,EXTERNAL:SASL_SSL
+      # INGESTA: por aca consume wildfly-ingesta, con TLS + SCRAM (usuario de
+      # solo lectura, distinto del de tracking). KAFKA_INGESTA_HOST/PORT son
+      # configurables porque todavia no esta decidido si, en el despliegue
+      # real, ingesta y el broker van a compartir red (ver docker-compose.yml
+      # del comentario de kafka-certs)
+      KAFKA_LISTENERS: INTERNAL://:9092,EXTERNAL://:29092,INGESTA://:9094,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://${KAFKA_PUBLIC_HOST:-localhost}:${KAFKA_PUBLIC_PORT:-29092},INGESTA://${KAFKA_INGESTA_HOST:-kafka}:${KAFKA_INGESTA_PORT:-9094}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,EXTERNAL:SASL_SSL,INGESTA:SASL_SSL
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
@@ -119,6 +132,7 @@ services:
       # listener.name.external.scram-sha-512.sasl.jaas.config
       KAFKA_SASL_ENABLED_MECHANISMS: SCRAM-SHA-512
       KAFKA_LISTENER_NAME_EXTERNAL_SCRAM___SHA___512_SASL_JAAS_CONFIG: "org.apache.kafka.common.security.scram.ScramLoginModule required;"
+      KAFKA_LISTENER_NAME_INGESTA_SCRAM___SHA___512_SASL_JAAS_CONFIG: "org.apache.kafka.common.security.scram.ScramLoginModule required;"
       KAFKA_SSL_KEYSTORE_TYPE: PKCS12
       KAFKA_SSL_KEYSTORE_LOCATION: /etc/kafka/secrets/kafka.p12
       KAFKA_SSL_KEYSTORE_PASSWORD: ${KAFKA_SSL_PASSWORD}
@@ -140,10 +154,11 @@ services:
       timeout: 10s
       retries: 12
 
-  # Crea el topic de eventos de tracking, el usuario SCRAM del nodo de
-  # tracking y sus ACLs. Es idempotente: si ya existen, actualiza retencion,
-  # tope y contrasena (las particiones no se tocan). Retencion: 3 dias o
-  # 2 GiB por particion. El usuario de tracking solo puede escribir en el topic
+  # Crea el topic de eventos de tracking y los usuarios SCRAM + ACLs del nodo
+  # de tracking (solo escritura) y de wildfly-ingesta (solo lectura, topic y
+  # grupo de consumidores). Es idempotente: si ya existen, actualiza
+  # retencion, tope y contrasenas (las particiones no se tocan). Retencion:
+  # 3 dias o 2 GiB por particion
   kafka-init:
     image: apache/kafka:4.3.1
     depends_on:
@@ -153,6 +168,8 @@ services:
     environment:
       TRACKING_USER: ${KAFKA_TRACKING_USER:-tracking}
       TRACKING_PASSWORD: ${KAFKA_TRACKING_PASSWORD:?falta KAFKA_TRACKING_PASSWORD en .env}
+      INGESTA_USER: ${KAFKA_INGESTA_USER:-ingesta}
+      INGESTA_PASSWORD: ${KAFKA_INGESTA_PASSWORD:?falta KAFKA_INGESTA_PASSWORD en .env}
     command:
       - |
         set -e
@@ -169,6 +186,15 @@ services:
         $$BIN/kafka-acls.sh --bootstrap-server kafka:9092 --add \
           --allow-principal "User:$$TRACKING_USER" \
           --operation Write --operation Describe --topic tracking-eventos
+        $$BIN/kafka-configs.sh --bootstrap-server kafka:9092 \
+          --alter --entity-type users --entity-name "$$INGESTA_USER" \
+          --add-config "SCRAM-SHA-512=[password=$$INGESTA_PASSWORD]"
+        $$BIN/kafka-acls.sh --bootstrap-server kafka:9092 --add \
+          --allow-principal "User:$$INGESTA_USER" \
+          --operation Read --operation Describe --topic tracking-eventos
+        $$BIN/kafka-acls.sh --bootstrap-server kafka:9092 --add \
+          --allow-principal "User:$$INGESTA_USER" \
+          --operation Read --group ingesta-tracking
         $$BIN/kafka-topics.sh --bootstrap-server kafka:9092 \
           --describe --topic tracking-eventos
 
@@ -270,9 +296,15 @@ services:
       DEBUG: "true"
       DEBUG_PORT: "*:8787"
       MONGO_URI: mongodb://${MONGO_INGESTA_USER}:${MONGO_INGESTA_PASSWORD}@mongodb:27017/${MONGO_INITDB_DATABASE}?authSource=${MONGO_INITDB_DATABASE}
-      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      # Listener INGESTA del broker (SASL_SSL): ver el comentario de
+      # KAFKA_INGESTA_HOST en el servicio kafka
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9094
+      KAFKA_SASL_USER: ${KAFKA_INGESTA_USER:-ingesta}
+      KAFKA_SASL_PASSWORD: ${KAFKA_INGESTA_PASSWORD:?falta KAFKA_INGESTA_PASSWORD en .env}
+      KAFKA_SSL_CA_LOCATION: /etc/kafka/secrets/kafka-ca.pem
     volumes:
       - ./ingesta-tracking/target:/opt/jboss/wildfly/standalone/deployments
+      - kafka_secrets:/etc/kafka/secrets:ro
 
 volumes:
   postgis_data:
