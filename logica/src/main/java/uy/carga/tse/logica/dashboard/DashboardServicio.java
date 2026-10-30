@@ -239,7 +239,7 @@ public class DashboardServicio implements DashboardServicioLocal {
             if (Double.isFinite(numero)) {
                 return numero;
             }
-        } catch (NumberFormatException e) {
+        } catch (NumberFormatException ignored) {
             // cae al error de abajo
         }
         throw zonaInvalida("Numero invalido en la zona: " + valor);

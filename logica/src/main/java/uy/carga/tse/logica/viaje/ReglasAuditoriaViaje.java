@@ -184,23 +184,21 @@ public final class ReglasAuditoriaViaje {
                 diferencia.signum() > 0
                     ? EventoCarga.class
                     : EventoDescarga.class;
-            if (entreMedio.stream().anyMatch(esperado::isInstance)) {
-                continue;
+            if (entreMedio.stream().noneMatch(esperado::isInstance)) {
+                Map<String, Object> evidencia = evidenciaBase(viaje);
+                evidencia.put("pesajeAnterior", pesaje(anterior));
+                evidencia.put("pesajeSiguiente", pesaje(siguiente));
+                evidencia.put("diferencia", diferencia);
+                evidencia.put("toleranciaKg", toleranciaKg);
+                evidencia.put("eventos", eventos(viaje, entreMedio));
+                return Optional.of(
+                    infraccion(
+                        TipoInfraccion.EVENTO_NO_NOTIFICADO,
+                        viaje,
+                        evidencia
+                    )
+                );
             }
-
-            Map<String, Object> evidencia = evidenciaBase(viaje);
-            evidencia.put("pesajeAnterior", pesaje(anterior));
-            evidencia.put("pesajeSiguiente", pesaje(siguiente));
-            evidencia.put("diferencia", diferencia);
-            evidencia.put("toleranciaKg", toleranciaKg);
-            evidencia.put("eventos", eventos(viaje, entreMedio));
-            return Optional.of(
-                infraccion(
-                    TipoInfraccion.EVENTO_NO_NOTIFICADO,
-                    viaje,
-                    evidencia
-                )
-            );
         }
         return Optional.empty();
     }

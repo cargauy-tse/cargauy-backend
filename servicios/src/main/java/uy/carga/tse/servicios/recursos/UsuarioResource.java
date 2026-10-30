@@ -152,7 +152,7 @@ public class UsuarioResource {
             if (rol == Rol.CHOFER || rol == Rol.ENCARGADO_EMPRESA) {
                 return rol;
             }
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException ignored) {
             // se informa abajo, igual que un rol de otro tipo
         }
         throw new ValidacionNegocioException(
