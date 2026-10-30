@@ -48,7 +48,7 @@ public class AccesoEmpresa {
     /**
      * Una empresa dada de baja se puede consultar (incluidas sus infracciones
      * y descargos) pero no genera actividad nueva: no se modifica, no carga
-     * permiso, ni da de alta vehiculos o guias.
+     * permisos, ni da de alta vehiculos o guias.
      *
      * @throws ConflictoException con EMPRESA_DADA_DE_BAJA
      */

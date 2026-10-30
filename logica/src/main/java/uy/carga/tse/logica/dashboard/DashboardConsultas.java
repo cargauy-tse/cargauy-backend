@@ -38,22 +38,15 @@ public class DashboardConsultas {
     @PersistenceContext
     EntityManager em;
 
-    /**
-     * Empresas activas y, de ellas, las que tienen el permiso vigente a esa
-     * fecha (vale hasta el dia de vencimiento inclusive).
-     */
-    public ConteoHabilitacion empresas(LocalDate fecha) {
-        Object[] fila = (Object[]) em
-            .createNativeQuery(
-                "select count(*), count(*) filter (" +
-                    " where p.fecha_vencimiento >= :fecha)" +
-                    " from empresas e" +
-                    " left join permisos p on p.empresa_id = e.id" +
-                    " where e.fecha_baja is null"
-            )
-            .setParameter("fecha", fecha)
-            .getSingleResult();
-        return new ConteoHabilitacion(entero(fila[0]), entero(fila[1]));
+    /** Empresas registradas, sin las dadas de baja. */
+    public long empresas() {
+        return entero(
+            em
+                .createNativeQuery(
+                    "select count(*) from empresas where fecha_baja is null"
+                )
+                .getSingleResult()
+        );
     }
 
     /**

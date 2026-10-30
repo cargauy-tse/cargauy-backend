@@ -39,7 +39,6 @@ public interface ChoferRepositorio extends CrudRepository<Chofer, UUID> {
      */
     @Query(
         "select emp from Chofer c join c.empresas emp" +
-            " left join fetch emp.permiso" +
             " where c.usuario.id = :usuarioId and emp.fechaBaja is null" +
             " order by emp.nombre"
     )

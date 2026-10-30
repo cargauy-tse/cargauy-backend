@@ -15,11 +15,6 @@ import org.hibernate.annotations.processing.SQL;
 import uy.carga.tse.entidades.Empresa;
 import uy.carga.tse.entidades.enums.Rubro;
 
-/**
- * El permiso es un @OneToOne inverso: se carga siempre. findById lo trae con
- * join; las consultas tienen que traerlo con join fetch para no hacer una
- * consulta extra por empresa.
- */
 @Transactional
 @Repository
 public interface EmpresaRepositorio extends CrudRepository<Empresa, UUID> {
@@ -28,7 +23,7 @@ public interface EmpresaRepositorio extends CrudRepository<Empresa, UUID> {
      * contiene el patron (ver Busqueda#patron; "%" no filtra).
      */
     @Query(
-        "from Empresa e left join fetch e.permiso" +
+        "from Empresa e" +
             " where e.rubro in :rubros" +
             " and (lower(e.nombre) like :patron escape '\\'" +
             " or lower(e.numero) like :patron escape '\\'" +
@@ -46,14 +41,14 @@ public interface EmpresaRepositorio extends CrudRepository<Empresa, UUID> {
      * las dadas de baja.
      */
     @Query(
-        "from Empresa e left join fetch e.permiso" +
+        "from Empresa e" +
             " where :soloActivas = false or e.fechaBaja is null" +
             " order by e.nombre"
     )
     List<Empresa> sinPaginar(boolean soloActivas);
 
-    /** La empresa con ese numero (exacto), con su permiso. */
-    @Query("from Empresa e left join fetch e.permiso where e.numero = :numero")
+    /** La empresa con ese numero (exacto). */
+    @Query("from Empresa e where e.numero = :numero")
     Optional<Empresa> porNumero(String numero);
 
     /** Si ya hay una empresa con ese numero. */

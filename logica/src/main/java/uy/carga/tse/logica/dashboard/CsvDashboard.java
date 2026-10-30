@@ -47,8 +47,7 @@ final class CsvDashboard {
         fila(csv, "filtros", "", "generado", d.generado().toString());
 
         String fecha = d.fechaHabilitacion().toString();
-        fila(csv, "empresas", fecha, "registradas", d.empresas().registrados());
-        fila(csv, "empresas", fecha, "habilitadas", d.empresas().habilitados());
+        fila(csv, "empresas", fecha, "registradas", d.empresas());
         fila(
             csv,
             "vehiculos",

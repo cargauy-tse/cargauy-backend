@@ -23,8 +23,8 @@ import uy.carga.tse.datatypes.empresa.DetalleEmpresaDto;
 import uy.carga.tse.datatypes.empresa.ModificarEmpresaDto;
 import uy.carga.tse.datatypes.empresa.ResumenEmpresaDto;
 import uy.carga.tse.datatypes.error.CodigoError;
+import uy.carga.tse.datatypes.permiso.DatosPermisoDto;
 import uy.carga.tse.datatypes.permiso.DetallePermisoDto;
-import uy.carga.tse.datatypes.permiso.ReemplazarPermisoDto;
 import uy.carga.tse.datatypes.permiso.ResultadoValidacionPermiso;
 import uy.carga.tse.datatypes.permiso.ValidacionPermisoDto;
 import uy.carga.tse.entidades.Archivo;
@@ -110,8 +110,8 @@ public class EmpresaServicio implements EmpresaServicioLocal {
         Empresa creada = empresaRepositorio.insert(empresa);
         usuarioServicio.agregarEncargado(ci, creada.getId());
 
-        // Recien creada no puede tener permiso
-        return empresaMapper.aDetalle(creada, Adjuntos.vacio());
+        // Recien creada no puede tener permisos
+        return empresaMapper.aDetalle(creada, List.of(), Adjuntos.vacio());
     }
 
     /**
@@ -150,7 +150,7 @@ public class EmpresaServicio implements EmpresaServicioLocal {
     }
 
     /**
-     * Baja logica: se conservan la empresa, su permiso, vehiculos, guias e
+     * Baja logica: se conservan la empresa, sus permisos, vehiculos, guias e
      * infracciones (la pista de auditoria no puede perderse). Es idempotente:
      * si ya estaba de baja conserva la fecha original.
      */
@@ -230,49 +230,42 @@ public class EmpresaServicio implements EmpresaServicioLocal {
     }
 
     @Override
-    public DetallePermisoDto reemplazarPermiso(
+    public DetallePermisoDto crearPermiso(
         UUID empresaId,
-        ReemplazarPermisoDto dto,
+        DatosPermisoDto dto,
         ArchivoSubido subido
     ) {
-        Empresa empresa = buscar(empresaId);
-        exigirEncargado(empresa);
-        AccesoEmpresa.exigirActiva(empresa);
+        Empresa empresa = buscarParaPermisos(empresaId);
+        exigirCodigoLibre(empresaId, dto.getCodigoValidacion(), null);
 
-        Permiso permiso = empresa.getPermiso();
-        if (permiso == null) {
-            permiso = new Permiso();
-            permiso.setEmpresa(empresa);
-        }
-        permiso.setCodigoValidacion(dto.getCodigoValidacion());
-        permiso.setFechaVencimiento(Fechas.parsear(dto.getFechaVencimiento()));
-        permiso =
-            permiso.getId() == null
-                ? permisoRepositorio.insert(permiso)
-                : permisoRepositorio.update(permiso);
+        Permiso permiso = new Permiso();
+        permiso.setEmpresa(empresa);
+        completar(permiso, dto);
+        return guardarArchivo(permisoRepositorio.insert(permiso), subido);
+    }
 
-        // El tipo se detecta por el contenido guardado. Si no es un PDF, el
-        // rollback borra el archivo nuevo y conserva el anterior
-        Archivo archivo = servicioArchivos.reemplazar(
-            permiso,
-            Permiso.ADJUNTO_ARCHIVO,
-            subido
-        );
-        if (!TIPO_MIME_PERMISO.equals(archivo.getTipoMime())) {
-            throw new ValidacionNegocioException(
-                CodigoError.PERMISO_NO_PDF,
-                "El permiso tiene que ser un PDF"
-            );
-        }
-        return empresaMapper.aDetallePermiso(
-            permiso,
-            Adjuntos.vacio().con(
-                permiso,
-                Permiso.ADJUNTO_ARCHIVO,
-                archivo,
-                servicioArchivos.url(archivo)
-            )
-        );
+    @Override
+    public DetallePermisoDto reemplazarPermiso(
+        UUID empresaId,
+        UUID permisoId,
+        DatosPermisoDto dto,
+        ArchivoSubido subido
+    ) {
+        buscarParaPermisos(empresaId);
+        Permiso permiso = buscarPermiso(empresaId, permisoId);
+        exigirCodigoLibre(empresaId, dto.getCodigoValidacion(), permisoId);
+
+        completar(permiso, dto);
+        return guardarArchivo(permisoRepositorio.update(permiso), subido);
+    }
+
+    @Override
+    public void eliminarPermiso(UUID empresaId, UUID permisoId) {
+        buscarParaPermisos(empresaId);
+        Permiso permiso = buscarPermiso(empresaId, permisoId);
+        // Los archivos se vinculan sin FK: hay que borrarlos a mano
+        servicioArchivos.eliminarTodos(permiso);
+        permisoRepositorio.delete(permiso);
     }
 
     @Override
@@ -281,11 +274,14 @@ public class EmpresaServicio implements EmpresaServicioLocal {
         Empresa empresa = empresaRepositorio
             .porNumero(numero.trim())
             .orElse(null);
-        Permiso permiso = empresa == null ? null : empresa.getPermiso();
-        if (
-            permiso == null ||
-            !codigoCoincide(permiso.getCodigoValidacion(), codigo)
-        ) {
+        Permiso permiso =
+            empresa == null
+                ? null
+                : conCodigo(
+                      permisoRepositorio.porEmpresa(empresa.getId()),
+                      codigo
+                  );
+        if (permiso == null) {
             return ValidacionPermisoDto.noEncontrado(hoy);
         }
 
@@ -305,6 +301,15 @@ public class EmpresaServicio implements EmpresaServicioLocal {
             permiso.getFechaVencimiento(),
             hoy
         );
+    }
+
+    /** El permiso con ese codigo (ver {@link #codigoCoincide}), si hay. */
+    static Permiso conCodigo(List<Permiso> permisos, String codigo) {
+        return permisos
+            .stream()
+            .filter(p -> codigoCoincide(p.getCodigoValidacion(), codigo))
+            .findFirst()
+            .orElse(null);
     }
 
     /**
@@ -329,13 +334,94 @@ public class EmpresaServicio implements EmpresaServicioLocal {
             .getBytes(StandardCharsets.UTF_8);
     }
 
-    /** Detalle de la empresa con su permiso, si tiene. */
+    /** Detalle de la empresa con sus permisos. */
     private DetalleEmpresaDto detalle(Empresa empresa) {
+        List<Permiso> permisos = permisoRepositorio.porEmpresa(empresa.getId());
         return empresaMapper.aDetalle(
             empresa,
+            permisos,
             servicioArchivos.adjuntos(
                 Permiso.ADJUNTO_ARCHIVO,
-                empresa.getPermiso()
+                permisos.toArray(Permiso[]::new)
+            )
+        );
+    }
+
+    /** Los permisos los gestionan solo los encargados, si esta activa. */
+    private Empresa buscarParaPermisos(UUID empresaId) {
+        Empresa empresa = buscar(empresaId);
+        exigirEncargado(empresa);
+        AccesoEmpresa.exigirActiva(empresa);
+        return empresa;
+    }
+
+    private Permiso buscarPermiso(UUID empresaId, UUID permisoId) {
+        return permisoRepositorio
+            .deEmpresa(permisoId, empresaId)
+            .orElseThrow(() ->
+                new RecursoNoEncontradoException(
+                    CodigoError.PERMISO_NO_ENCONTRADO,
+                    "Permiso no encontrado: " + permisoId
+                )
+            );
+    }
+
+    /**
+     * El codigo identifica al permiso en la validacion publica, asi que no se
+     * repite dentro de la empresa. La constraint unique sigue siendo la
+     * garantia ante altas concurrentes.
+     *
+     * @param permisoId el permiso que se reemplaza; null si es uno nuevo
+     */
+    private void exigirCodigoLibre(
+        UUID empresaId,
+        String codigo,
+        UUID permisoId
+    ) {
+        Permiso otro = conCodigo(
+            permisoRepositorio.porEmpresa(empresaId),
+            codigo
+        );
+        if (otro != null && !otro.getId().equals(permisoId)) {
+            throw new ConflictoException(
+                CodigoError.CODIGO_PERMISO_EN_USO,
+                "La empresa ya tiene un permiso con el codigo " + codigo
+            );
+        }
+    }
+
+    private static void completar(Permiso permiso, DatosPermisoDto dto) {
+        permiso.setCodigoValidacion(dto.getCodigoValidacion());
+        permiso.setFechaVencimiento(Fechas.parsear(dto.getFechaVencimiento()));
+    }
+
+    /**
+     * Reemplaza el archivo del permiso, ya persistido. El tipo se detecta por
+     * el contenido guardado. Si no es un PDF, el rollback borra el archivo
+     * nuevo y conserva el anterior.
+     */
+    private DetallePermisoDto guardarArchivo(
+        Permiso permiso,
+        ArchivoSubido subido
+    ) {
+        Archivo archivo = servicioArchivos.reemplazar(
+            permiso,
+            Permiso.ADJUNTO_ARCHIVO,
+            subido
+        );
+        if (!TIPO_MIME_PERMISO.equals(archivo.getTipoMime())) {
+            throw new ValidacionNegocioException(
+                CodigoError.PERMISO_NO_PDF,
+                "El permiso tiene que ser un PDF"
+            );
+        }
+        return empresaMapper.aDetallePermiso(
+            permiso,
+            Adjuntos.vacio().con(
+                permiso,
+                Permiso.ADJUNTO_ARCHIVO,
+                archivo,
+                servicioArchivos.url(archivo)
             )
         );
     }

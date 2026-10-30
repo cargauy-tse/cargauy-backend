@@ -8,14 +8,15 @@ import java.util.List;
 /**
  * Indicadores del dashboard de autoridades (CU 31). Los filtros de periodo,
  * tipo de carga y zonas de origen y destino aplican a los viajes y a las infracciones; la
- * habilitacion de empresas y vehiculos es la situacion a la fecha
- * {@code fechaHabilitacion} (hoy) y no depende de los filtros.
+ * cantidad de empresas y la habilitacion de vehiculos son la situacion a la
+ * fecha {@code fechaHabilitacion} (hoy) y no dependen de los filtros.
  */
 public record DashboardDto(
     FiltrosDashboardDto filtros,
     Instant generado,
     LocalDate fechaHabilitacion,
-    HabilitacionDto empresas,
+    // Empresas registradas (sin las dadas de baja)
+    long empresas,
     HabilitacionDto vehiculos,
     // DIA, SEMANA o MES, segun el largo del periodo
     String granularidad,

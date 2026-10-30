@@ -36,6 +36,7 @@ public enum CodigoError {
     ENCARGADO_NO_ENCONTRADO,
     CONFIGURACION_NO_ENCONTRADA,
     GUIA_NO_ENCONTRADA,
+    PERMISO_NO_ENCONTRADO,
 
     // Conflictos y permisos sobre los datos
     CI_EN_USO,
@@ -51,6 +52,7 @@ public enum CodigoError {
     VEHICULO_EN_USO,
     EMPRESA_DADA_DE_BAJA,
     YA_TIENE_ROL,
+    CODIGO_PERMISO_EN_USO,
 
     // Validaciones de negocio
     CI_INVALIDA,

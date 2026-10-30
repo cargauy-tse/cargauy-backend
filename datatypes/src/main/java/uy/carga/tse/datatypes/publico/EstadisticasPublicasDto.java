@@ -18,8 +18,6 @@ public record EstadisticasPublicasDto(
     // Empresas activas por rubro: cantidad = vehiculos, valor = capacidad de
     // carga total (kg)
     TablaEstadisticaDto empresasPorRubro,
-    // Empresas activas segun su permiso: VIGENTE, VENCIDO o SIN_PERMISO
-    TablaEstadisticaDto empresasPorPermiso,
     // Viajes finalizados por mes (clave yyyy-MM): cantidad = viajes, valor =
     // carga declarada (kg)
     TablaEstadisticaDto viajesPorMes,
