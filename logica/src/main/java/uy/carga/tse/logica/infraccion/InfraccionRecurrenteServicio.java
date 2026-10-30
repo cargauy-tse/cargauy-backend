@@ -194,17 +194,7 @@ public class InfraccionRecurrenteServicio
             );
         }
 
-        auditoriaRepositorio.registrarRecurrente(
-            recurrente,
-            "Detectada automaticamente: " +
-                tipo +
-                ". Se contaron " +
-                contadas.size() +
-                " infracciones confirmadas de los ultimos " +
-                periodo.toDays() +
-                " dias que no se habian contado para otra recurrente",
-            ahora
-        );
+        auditoriaRepositorio.registrarRecurrente(recurrente, ahora);
         log.info(
             "Infraccion recurrente {} detectada ({}, empresa {}, {}" +
                 " infracciones)",

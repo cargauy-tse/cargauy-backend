@@ -9,7 +9,6 @@ public record AuditoriaInfraccionDto(
     // null si la accion no cambio el estado
     String estadoAnterior,
     String estadoNuevo,
-    String fundamento,
     // null en las acciones automaticas del sistema
     UUID usuarioId,
     String usuarioNombre

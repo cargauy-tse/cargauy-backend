@@ -45,9 +45,6 @@ public class AuditoriaInfraccion extends EntidadBase {
     @Column(name = "estado_nuevo", updatable = false)
     private EstadoInfraccion estadoNuevo;
 
-    @Column(columnDefinition = "text", updatable = false)
-    private String fundamento;
-
     // Null en los registros de una infraccion recurrente
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "infraccion_id", updatable = false)

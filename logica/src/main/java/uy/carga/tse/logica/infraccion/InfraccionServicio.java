@@ -158,7 +158,7 @@ public class InfraccionServicio implements InfraccionServicioLocal {
         infraccion = infraccionRepositorio.insert(infraccion);
 
         // En la misma transaccion: el caso y sus avisos se guardan juntos
-        int avisados = notificacionServicio.notificarNueva(infraccion);
+        notificacionServicio.notificarNueva(infraccion);
         // Una sola entrada para deteccion y aviso: no hay dos filas con el
         // mismo instante que ordenar
         auditoriaRepositorio.registrar(
@@ -166,12 +166,6 @@ public class InfraccionServicio implements InfraccionServicioLocal {
             AccionInfraccion.DETECCION,
             null,
             EstadoInfraccion.NOTIFICADA,
-            "Detectada automaticamente: " +
-                nueva.tipo() +
-                ". " +
-                (avisados == 0
-                    ? "La empresa no tiene encargados activos a quienes avisar"
-                    : "Se aviso a " + avisados + " encargado(s) de la empresa"),
             null,
             ahora
         );
@@ -228,10 +222,7 @@ public class InfraccionServicio implements InfraccionServicioLocal {
         DatosActaInfraccion datos = infraccionRepositorio
             .paraActa(id)
             .orElseThrow(() -> noEncontrada(id));
-        if (
-            !contexto.isCallerInRole(Roles.FUNCIONARIO) &&
-            !accesoEmpresa.esEncargadoDe(datos.empresaId())
-        ) {
+        if (!veTodas() && !accesoEmpresa.esEncargadoDe(datos.empresaId())) {
             throw noEncontrada(id);
         }
         Instant emitida = reloj.instant();
@@ -281,7 +272,6 @@ public class InfraccionServicio implements InfraccionServicioLocal {
             AccionInfraccion.PRESENTACION_DESCARGO,
             anterior,
             infraccion.getEstado(),
-            descargo.getDescripcion(),
             autor,
             reloj.instant()
         );
@@ -323,7 +313,6 @@ public class InfraccionServicio implements InfraccionServicioLocal {
                 : AccionInfraccion.DESESTIMACION,
             anterior,
             destino,
-            resolucion.getFundamento(),
             autor,
             reloj.instant()
         );
@@ -377,18 +366,25 @@ public class InfraccionServicio implements InfraccionServicioLocal {
     }
 
     /**
-     * Funcionarios ven todas; encargados, las de sus empresas. Al resto se le
-     * responde como si no existiera, para no revelar que existe.
+     * Funcionarios y administradores ven todas; encargados, las de sus
+     * empresas. Al resto se le responde como si no existiera, para no revelar
+     * que existe.
      */
     private Infraccion buscarVisible(UUID id) {
         Infraccion infraccion = buscar(id);
-        if (
-            !contexto.isCallerInRole(Roles.FUNCIONARIO) &&
-            !esEncargadoDe(infraccion)
-        ) {
+        if (!veTodas() && !esEncargadoDe(infraccion)) {
             throw noEncontrada(id);
         }
         return infraccion;
+    }
+
+    // El administrador las consulta desde la pista de auditoria, solo para
+    // leer: no puede presentar descargos ni resolver
+    private boolean veTodas() {
+        return (
+            contexto.isCallerInRole(Roles.FUNCIONARIO) ||
+            contexto.isCallerInRole(Roles.ADMINISTRADOR)
+        );
     }
 
     private boolean esEncargadoDe(Infraccion infraccion) {

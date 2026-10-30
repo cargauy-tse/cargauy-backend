@@ -30,7 +30,8 @@ import uy.carga.tse.logica.infraccion.InfraccionServicioLocal;
 
 /**
  * Casos de fiscalizacion. Los de una empresa se listan en
- * {@link InfraccionEmpresaResource}. Que el encargado sea de la empresa de la
+ * {@link InfraccionEmpresaResource}. Los administradores solo pueden ver el
+ * detalle y el acta (desde la pista de auditoria). Que el encargado sea de la empresa de la
  * infraccion se chequea en la logica.
  */
 @RolesAllowed(Roles.FUNCIONARIO)
@@ -71,7 +72,11 @@ public class InfraccionResource {
 
     @GET
     @Path("/{id}")
-    @RolesAllowed({ Roles.FUNCIONARIO, Roles.ENCARGADO_EMPRESA })
+    @RolesAllowed({
+        Roles.FUNCIONARIO,
+        Roles.ENCARGADO_EMPRESA,
+        Roles.ADMINISTRADOR,
+    })
     public DetalleInfraccionDto obtener(@PathParam("id") UUID id) {
         return infraccionServicio.obtener(id);
     }
@@ -83,7 +88,11 @@ public class InfraccionResource {
     @GET
     @Path("/{id}/acta")
     @Produces("application/pdf")
-    @RolesAllowed({ Roles.FUNCIONARIO, Roles.ENCARGADO_EMPRESA })
+    @RolesAllowed({
+        Roles.FUNCIONARIO,
+        Roles.ENCARGADO_EMPRESA,
+        Roles.ADMINISTRADOR,
+    })
     public Response descargarActa(@PathParam("id") UUID id) {
         ActaInfraccion acta = infraccionServicio.acta(id);
         return Response.ok(acta.contenido())
