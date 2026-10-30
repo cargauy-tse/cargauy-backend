@@ -47,8 +47,9 @@ public interface InfraccionServicioLocal {
 
     /**
      * Detalle con la evidencia, el descargo y la resolucion. Funcionarios ven
-     * cualquiera, con la pista de auditoria; los encargados solo las de sus
-     * empresas y sin la auditoria.
+     * cualquiera, con la pista de auditoria; los administradores cualquiera,
+     * sin la auditoria (la consultan aparte) y sin poder actuar; los
+     * encargados solo las de sus empresas y sin la auditoria.
      */
     DetalleInfraccionDto obtener(UUID id);
 

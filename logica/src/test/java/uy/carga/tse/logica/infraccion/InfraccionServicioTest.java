@@ -184,7 +184,6 @@ class InfraccionServicioTest {
             eq(AccionInfraccion.DETECCION),
             isNull(),
             eq(EstadoInfraccion.NOTIFICADA),
-            argThat(f -> f.contains("no tiene encargados")),
             isNull(),
             eq(AHORA)
         );
@@ -364,7 +363,6 @@ class InfraccionServicioTest {
             AccionInfraccion.PRESENTACION_DESCARGO,
             EstadoInfraccion.NOTIFICADA,
             EstadoInfraccion.EN_DESCARGO,
-            "La balanza estaba mal calibrada",
             usuario,
             AHORA
         );
@@ -457,7 +455,6 @@ class InfraccionServicioTest {
             AccionInfraccion.CONFIRMACION,
             EstadoInfraccion.EN_DESCARGO,
             EstadoInfraccion.CONFIRMADA,
-            "Pesaje oficial valido",
             usuario,
             AHORA
         );
@@ -484,7 +481,6 @@ class InfraccionServicioTest {
             AccionInfraccion.DESESTIMACION,
             EstadoInfraccion.NOTIFICADA,
             EstadoInfraccion.DESESTIMADA,
-            "Error de la balanza",
             usuario,
             AHORA
         );
@@ -611,6 +607,29 @@ class InfraccionServicioTest {
     }
 
     @Test
+    void elAdministradorVeCualquieraSinAuditoriaNiAcciones() {
+        comoAdministrador();
+        notificada(AHORA.minus(PLAZO));
+
+        DetalleInfraccionDto detalle = servicio.obtener(infraccion.getId());
+
+        assertTrue(detalle.auditoria().isEmpty());
+        assertFalse(detalle.puedePresentarDescargo());
+        assertFalse(detalle.puedeResolver());
+        verify(servicio.auditoriaRepositorio, never()).deInfraccion(any());
+    }
+
+    @Test
+    void elAdministradorDescargaElActaDeCualquiera() {
+        comoAdministrador();
+        when(
+            servicio.infraccionRepositorio.paraActa(infraccion.getId())
+        ).thenReturn(Optional.of(datosActa()));
+
+        assertNotNull(servicio.acta(infraccion.getId()).contenido());
+    }
+
+    @Test
     void laInfraccionDeOtraEmpresaSeRespondeComoInexistente() {
         assertCodigo(
             RecursoNoEncontradoException.class,
@@ -726,6 +745,12 @@ class InfraccionServicioTest {
             servicio.contexto.isCallerInRole(Roles.ENCARGADO_EMPRESA)
         ).thenReturn(true);
         when(servicio.accesoEmpresa.esEncargadoDe(empresa.getId())).thenReturn(
+            true
+        );
+    }
+
+    private void comoAdministrador() {
+        when(servicio.contexto.isCallerInRole(Roles.ADMINISTRADOR)).thenReturn(
             true
         );
     }

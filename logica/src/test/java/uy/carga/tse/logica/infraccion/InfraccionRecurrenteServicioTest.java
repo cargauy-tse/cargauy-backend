@@ -3,7 +3,6 @@ package uy.carga.tse.logica.infraccion;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
@@ -121,11 +120,6 @@ class InfraccionRecurrenteServicioTest {
         );
         verify(servicio.auditoriaRepositorio).registrarRecurrente(
             any(InfraccionRecurrente.class),
-            eq(
-                "Detectada automaticamente: EXCESO_DE_CARGA_RECURRENTE. Se" +
-                    " contaron 5 infracciones confirmadas de los ultimos 365" +
-                    " dias que no se habian contado para otra recurrente"
-            ),
             eq(AHORA)
         );
     }
@@ -178,7 +172,6 @@ class InfraccionRecurrenteServicioTest {
         );
         verify(servicio.auditoriaRepositorio, never()).registrarRecurrente(
             any(),
-            anyString(),
             any()
         );
     }
@@ -196,7 +189,6 @@ class InfraccionRecurrenteServicioTest {
 
         verify(servicio.auditoriaRepositorio, never()).registrarRecurrente(
             any(),
-            anyString(),
             any()
         );
     }
@@ -254,7 +246,6 @@ class InfraccionRecurrenteServicioTest {
 
         verify(servicio.auditoriaRepositorio, never()).registrarRecurrente(
             any(),
-            anyString(),
             any()
         );
     }
