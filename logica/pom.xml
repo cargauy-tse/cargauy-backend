@@ -101,6 +101,34 @@
       <artifactId>slf4j-api</artifactId>
     </dependency>
 
+    <!-- Cliente SOAP de la PDI (stubs generados desde el WSDL, ver build) -->
+    <dependency>
+      <groupId>jakarta.xml.ws</groupId>
+      <artifactId>jakarta.xml.ws-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>jakarta.xml.bind</groupId>
+      <artifactId>jakarta.xml.bind-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>jakarta.xml.soap</groupId>
+      <artifactId>jakarta.xml.soap-api</artifactId>
+    </dependency>
+    <!-- Runtime JAX-WS de los tests del cliente de la PDI (en WildFly lo da el servidor) -->
+    <dependency>
+      <groupId>org.apache.cxf</groupId>
+      <artifactId>cxf-rt-frontend-jaxws</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.cxf</groupId>
+      <artifactId>cxf-rt-transports-http</artifactId>
+    </dependency>
+    <!-- Implementacion de SAAJ para EncabezadoUsernameToken en los tests -->
+    <dependency>
+      <groupId>com.sun.xml.messaging.saaj</groupId>
+      <artifactId>saaj-impl</artifactId>
+    </dependency>
+
     <!-- Mockito: dobles de los repositorios y del contexto del EJB en los tests -->
     <dependency>
       <groupId>org.mockito</groupId>
@@ -117,4 +145,39 @@
       <scope>test</scope>
     </dependency>
   </dependencies>
+
+  <build>
+    <plugins>
+      <!-- Stubs JAX-WS del Servicio Basico de Informacion de la PDI. El WSDL es el
+           contrato del repo sistema-pdi (copiado en src/main/resources/wsdl): si
+           cambia, se copia de nuevo y el build regenera los stubs. wsdlLocation
+           classpath: hace que el cliente lea el WSDL del jar y no de la red -->
+      <plugin>
+        <groupId>org.apache.cxf</groupId>
+        <artifactId>cxf-codegen-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>pdi-servicio-basico-informacion</id>
+            <phase>generate-sources</phase>
+            <goals>
+              <goal>wsdl2java</goal>
+            </goals>
+            <configuration>
+              <wsdlOptions>
+                <wsdlOption>
+                  <wsdl>${project.basedir}/src/main/resources/wsdl/ServicioBasicoInformacion.wsdl</wsdl>
+                  <wsdlLocation>classpath:wsdl/ServicioBasicoInformacion.wsdl</wsdlLocation>
+                  <extraargs>
+                    <extraarg>-p</extraarg>
+                    <extraarg>uy.carga.tse.logica.autenticacion.gubuy.pdi</extraarg>
+                    <extraarg>-suppress-generated-date</extraarg>
+                  </extraargs>
+                </wsdlOption>
+              </wsdlOptions>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>

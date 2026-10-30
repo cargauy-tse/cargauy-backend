@@ -317,6 +317,9 @@ services:
       PDI_INTENTOS: ${PDI_INTENTOS:-}
       PDI_BREAKER_FALLAS: ${PDI_BREAKER_FALLAS:-}
       PDI_BREAKER_SEGUNDOS: ${PDI_BREAKER_SEGUNDOS:-}
+      PDI_USUARIO: ${PDI_USUARIO:-}
+      PDI_CLAVE: ${PDI_CLAVE:-}
+      PDI_PERMITIR_HTTP: ${PDI_PERMITIR_HTTP:-}
       # Firma digital (PAdES) de las actas de infraccion. Sin
       # ACTAS_FIRMA_KEYSTORE las actas salen sin firma; si esta definida y el
       # keystore no se puede usar, el despliegue falla (ver FirmaActas)
