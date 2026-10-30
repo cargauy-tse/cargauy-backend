@@ -61,6 +61,18 @@
       <artifactId>tika-core</artifactId>
     </dependency>
 
+    <!-- openhtmltopdf: genera las actas de infraccion (XHTML + CSS a PDF) -->
+    <dependency>
+      <groupId>io.github.openhtmltopdf</groupId>
+      <artifactId>openhtmltopdf-pdfbox</artifactId>
+    </dependency>
+
+    <!-- BouncyCastle: arma la firma CMS (PAdES) de las actas de infraccion -->
+    <dependency>
+      <groupId>org.bouncycastle</groupId>
+      <artifactId>bcpkix-jdk18on</artifactId>
+    </dependency>
+
     <!-- JWT -->
     <dependency>
       <groupId>io.jsonwebtoken</groupId>

@@ -7,6 +7,7 @@ import org.mapstruct.Mapping;
 import org.mapstruct.Named;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.infraccion.AuditoriaInfraccionDto;
+import uy.carga.tse.datatypes.infraccion.AutorDto;
 import uy.carga.tse.datatypes.infraccion.CrearDescargoDto;
 import uy.carga.tse.datatypes.infraccion.DetalleDescargoDto;
 import uy.carga.tse.datatypes.infraccion.DetalleInfraccionDto;
@@ -46,16 +47,18 @@ public interface InfraccionMapper {
     @Mapping(target = "notificaciones", ignore = true)
     Infraccion aEntidad(NuevaInfraccion nueva);
 
-    /** Sin fecha ni infraccion: las asigna el servicio. */
+    /** Sin fecha, infraccion ni autor: los asigna el servicio. */
     @Mapping(target = "descripcion", qualifiedByName = "recortar")
     @Mapping(target = "fecha", ignore = true)
     @Mapping(target = "infraccion", ignore = true)
+    @Mapping(target = "autor", ignore = true)
     Descargo aDescargo(CrearDescargoDto dto);
 
-    /** Sin fecha ni infraccion: las asigna el servicio. */
+    /** Sin fecha, infraccion ni autor: los asigna el servicio. */
     @Mapping(target = "fundamento", qualifiedByName = "recortar")
     @Mapping(target = "fecha", ignore = true)
     @Mapping(target = "infraccion", ignore = true)
+    @Mapping(target = "autor", ignore = true)
     Resolucion aResolucion(ResolverInfraccionDto dto);
 
     ResumenInfraccionDto aResumen(FilaInfraccion fila);
@@ -91,6 +94,8 @@ public interface InfraccionMapper {
     @Mapping(target = "presentado", source = "creado")
     DetalleDescargoDto aDetalleDescargo(Descargo descargo);
 
+    AutorDto aAutor(Usuario usuario);
+
     /** El usuario tiene que venir cargado (ver deInfraccion). */
     @Mapping(target = "usuarioId", source = "usuario.id")
     @Mapping(
@@ -112,7 +117,8 @@ public interface InfraccionMapper {
                 ? CONFIRMAR
                 : DESESTIMAR,
             r.getFundamento(),
-            r.getCreado()
+            r.getCreado(),
+            aAutor(r.getAutor())
         );
     }
 

@@ -6,6 +6,8 @@ import jakarta.data.page.Page;
 import jakarta.data.page.PageRequest;
 import jakarta.ejb.SessionContext;
 import jakarta.ejb.Stateless;
+import jakarta.ejb.TransactionAttribute;
+import jakarta.ejb.TransactionAttributeType;
 import jakarta.inject.Inject;
 import jakarta.persistence.OptimisticLockException;
 import java.time.Clock;
@@ -97,6 +99,9 @@ public class InfraccionServicio implements InfraccionServicioLocal {
     // ConsumidorInfraccionesConfirmadas)
     @Inject
     ColaMensajes colaMensajes;
+
+    @Inject
+    FirmaActas firmaActas;
 
     // El caller es el id del usuario y su unico rol el activo (ver
     // IdentityStoreJwt)
@@ -215,6 +220,29 @@ public class InfraccionServicio implements InfraccionServicioLocal {
         return detalle(buscarVisible(id));
     }
 
+    // Sin transaccion propia: la consulta y el chequeo de acceso abren la suya
+    // y la conexion no queda tomada mientras se arma el PDF
+    @Override
+    @TransactionAttribute(TransactionAttributeType.NOT_SUPPORTED)
+    public ActaInfraccion acta(UUID id) {
+        DatosActaInfraccion datos = infraccionRepositorio
+            .paraActa(id)
+            .orElseThrow(() -> noEncontrada(id));
+        if (
+            !contexto.isCallerInRole(Roles.FUNCIONARIO) &&
+            !accesoEmpresa.esEncargadoDe(datos.empresaId())
+        ) {
+            throw noEncontrada(id);
+        }
+        Instant emitida = reloj.instant();
+        byte[] pdf = firmaActas.firmar(
+            ActaInfraccionPdf.generar(datos, emitida),
+            "Acta de infracción Nº " + ActaInfraccionPdf.numero(id),
+            emitida
+        );
+        return new ActaInfraccion(ActaInfraccionPdf.nombreArchivo(id), pdf);
+    }
+
     @Override
     public DetalleInfraccionDto presentarDescargo(
         UUID id,
@@ -239,9 +267,11 @@ public class InfraccionServicio implements InfraccionServicioLocal {
             );
         }
 
+        Usuario autor = caller();
         Descargo descargo = infraccionMapper.aDescargo(dto);
         descargo.setFecha(LocalDate.ofInstant(ahora, ZONA));
         descargo.setInfraccion(infraccion);
+        descargo.setAutor(autor);
         // En memoria tambien, para el detalle que se devuelve
         infraccion.setDescargo(descargoRepositorio.insert(descargo));
 
@@ -252,7 +282,7 @@ public class InfraccionServicio implements InfraccionServicioLocal {
             anterior,
             infraccion.getEstado(),
             descargo.getDescripcion(),
-            caller(),
+            autor,
             reloj.instant()
         );
         return detalle(infraccion);
@@ -278,9 +308,11 @@ public class InfraccionServicio implements InfraccionServicioLocal {
         }
         ReglasInfraccion.transicionar(infraccion, destino);
 
+        Usuario autor = caller();
         Resolucion resolucion = infraccionMapper.aResolucion(dto);
         resolucion.setFecha(LocalDate.ofInstant(reloj.instant(), ZONA));
         resolucion.setInfraccion(infraccion);
+        resolucion.setAutor(autor);
         infraccion.setResolucion(resolucionRepositorio.insert(resolucion));
 
         actualizar(infraccion);
@@ -292,7 +324,7 @@ public class InfraccionServicio implements InfraccionServicioLocal {
             anterior,
             destino,
             resolucion.getFundamento(),
-            caller(),
+            autor,
             reloj.instant()
         );
         if (destino == EstadoInfraccion.CONFIRMADA) {

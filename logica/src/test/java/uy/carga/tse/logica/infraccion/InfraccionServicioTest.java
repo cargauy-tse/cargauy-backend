@@ -29,6 +29,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import uy.carga.tse.datatypes.error.CodigoError;
+import uy.carga.tse.datatypes.infraccion.AutorDto;
 import uy.carga.tse.datatypes.infraccion.CrearDescargoDto;
 import uy.carga.tse.datatypes.infraccion.DetalleInfraccionDto;
 import uy.carga.tse.datatypes.infraccion.ResolverInfraccionDto;
@@ -91,6 +92,8 @@ class InfraccionServicioTest {
         servicio.contexto = mock(SessionContext.class);
         servicio.notificacionServicio = mock(NotificacionServicioLocal.class);
         servicio.colaMensajes = mock(ColaMensajes.class);
+        // Sin iniciar: sin certificado, las actas salen sin firma
+        servicio.firmaActas = new FirmaActas();
         servicio.reloj = reloj;
 
         empresa.setNombre("Transportes del Este");
@@ -99,6 +102,7 @@ class InfraccionServicioTest {
         vehiculo.setCapacidad(new BigDecimal("28000"));
         usuario.setNombre("Ana");
         usuario.setApellido("Perez");
+        usuario.setCi("12345678");
 
         infraccion = conId(new Infraccion());
         infraccion.setTipo(TipoInfraccion.EXCESO_DE_CARGA_EXPLICITO);
@@ -339,10 +343,15 @@ class InfraccionServicioTest {
             "La balanza estaba mal calibrada",
             detalle.descargo().descripcion()
         );
+        assertEquals(
+            new AutorDto(usuario.getId(), "Ana", "Perez", "12345678"),
+            detalle.descargo().autor()
+        );
         verify(servicio.descargoRepositorio).insert(
             argThat(
                 (Descargo d) ->
                     d.getInfraccion() == infraccion &&
+                    d.getAutor() == usuario &&
                     "La balanza estaba mal calibrada".equals(
                         d.getDescripcion()
                     ) &&
@@ -431,10 +440,15 @@ class InfraccionServicioTest {
             "Pesaje oficial valido",
             detalle.resolucion().fundamento()
         );
+        assertEquals(
+            new AutorDto(usuario.getId(), "Ana", "Perez", "12345678"),
+            detalle.resolucion().autor()
+        );
         verify(servicio.resolucionRepositorio).insert(
             argThat(
                 (Resolucion r) ->
                     r.getInfraccion() == infraccion &&
+                    r.getAutor() == usuario &&
                     "Pesaje oficial valido".equals(r.getFundamento())
             )
         );
@@ -627,7 +641,85 @@ class InfraccionServicioTest {
         );
     }
 
+    @Test
+    void elFuncionarioDescargaElActaEnPdf() {
+        comoFuncionario();
+        when(
+            servicio.infraccionRepositorio.paraActa(infraccion.getId())
+        ).thenReturn(Optional.of(datosActa()));
+
+        ActaInfraccion acta = servicio.acta(infraccion.getId());
+
+        assertTrue(new String(acta.contenido(), 0, 5).startsWith("%PDF-"));
+        assertEquals(
+            "acta-infraccion-" +
+                infraccion.getId().toString().substring(0, 8) +
+                ".pdf",
+            acta.nombreArchivo()
+        );
+    }
+
+    @Test
+    void elEncargadoDescargaElActaDeSuEmpresa() {
+        comoEncargado();
+        when(
+            servicio.infraccionRepositorio.paraActa(infraccion.getId())
+        ).thenReturn(Optional.of(datosActa()));
+
+        assertNotNull(servicio.acta(infraccion.getId()).contenido());
+    }
+
+    @Test
+    void elActaDeOtraEmpresaSeRespondeComoInexistente() {
+        when(
+            servicio.infraccionRepositorio.paraActa(infraccion.getId())
+        ).thenReturn(Optional.of(datosActa()));
+
+        assertCodigo(
+            RecursoNoEncontradoException.class,
+            CodigoError.INFRACCION_NO_ENCONTRADA,
+            () -> servicio.acta(infraccion.getId())
+        );
+    }
+
+    @Test
+    void elActaDeUnaInfraccionInexistenteNoSeEncuentra() {
+        comoFuncionario();
+        when(servicio.infraccionRepositorio.paraActa(any())).thenReturn(
+            Optional.empty()
+        );
+
+        assertCodigo(
+            RecursoNoEncontradoException.class,
+            CodigoError.INFRACCION_NO_ENCONTRADA,
+            () -> servicio.acta(UUID.randomUUID())
+        );
+    }
+
     // ---- ayudas ----
+
+    private DatosActaInfraccion datosActa() {
+        return new DatosActaInfraccion(
+            infraccion.getId(),
+            TipoInfraccion.EXCESO_DE_CARGA_EXPLICITO,
+            EstadoInfraccion.NOTIFICADA,
+            Map.of("matricula", "SAB1234", "pesoRegistrado", 31000),
+            AHORA,
+            AHORA.plus(PLAZO),
+            empresa.getId(),
+            "Transportes del Este",
+            "Transportes del Este S.A.",
+            "1234",
+            "Ruta 8 km 20",
+            "SAB1234",
+            "Volvo",
+            "FH 540",
+            null,
+            null,
+            null,
+            null
+        );
+    }
 
     private void comoEncargado() {
         when(

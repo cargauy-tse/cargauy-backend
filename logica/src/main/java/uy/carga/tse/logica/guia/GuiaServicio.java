@@ -523,8 +523,7 @@ public class GuiaServicio implements GuiaServicioLocal {
             Polilineas.distanciaMetros(
                 trazado.getCoordinateN(0),
                 Coordenadas.aPunto(origen)
-            ) >
-            TOLERANCIA_EXTREMOS_RUTA_METROS
+            ) > TOLERANCIA_EXTREMOS_RUTA_METROS
         ) {
             throw rutaInvalida("La ruta no empieza en el origen de la guia");
         }
@@ -532,8 +531,7 @@ public class GuiaServicio implements GuiaServicioLocal {
             Polilineas.distanciaMetros(
                 trazado.getCoordinateN(trazado.getNumPoints() - 1),
                 Coordenadas.aPunto(destino)
-            ) >
-            TOLERANCIA_EXTREMOS_RUTA_METROS
+            ) > TOLERANCIA_EXTREMOS_RUTA_METROS
         ) {
             throw rutaInvalida("La ruta no termina en el destino de la guia");
         }

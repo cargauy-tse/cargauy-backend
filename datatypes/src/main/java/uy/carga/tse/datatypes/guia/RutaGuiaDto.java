@@ -17,6 +17,9 @@ import java.math.BigDecimal;
  */
 public record RutaGuiaDto(
     @NotBlank @Size(max = 500_000) String polilinea,
-    @NotNull @PositiveOrZero @Digits(integer = 7, fraction = 3) BigDecimal distanciaKm,
+    @NotNull
+    @PositiveOrZero
+    @Digits(integer = 7, fraction = 3)
+    BigDecimal distanciaKm,
     @NotNull @PositiveOrZero Integer duracionSegundos
 ) {}

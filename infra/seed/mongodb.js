@@ -115,6 +115,10 @@ const DURAZNO = [-56.5236, -33.3806];
 const RIVERA = [-55.5507, -30.9053];
 const EMPALME_RUTA_22 = [-57.234, -34.3683];
 const COLONIA = [-57.84, -34.4626];
+const LIBERTAD = [-56.6195, -34.6331];
+const MERCEDES = [-58.0306, -33.2524];
+const FLORIDA = [-56.215, -34.0956];
+const SAN_JOSE = [-56.7134, -34.3375];
 
 const viajes = [
   // G1: Montevideo -> Paysandu por Ruta 1 y Ruta 3. Carga en el puerto y
@@ -219,6 +223,80 @@ const viajes = [
         ]
       },
       { hasta: ts(-5, "12:10"), recorrido: [COLONIA] }
+    ]
+  },
+  // G7: Montevideo -> Mercedes por Ruta 1 y Ruta 2, con una segunda carga en
+  // Libertad (excesos de carga explicito e implicito)
+  {
+    matricula: "SBN4821",
+    desde: ts(-4, "07:00"),
+    etapas: [
+      { hasta: ts(-4, "07:20"), recorrido: [MONTEVIDEO_PUERTO] },
+      {
+        hasta: ts(-4, "08:15"),
+        recorrido: [MONTEVIDEO_PUERTO, SANTIAGO_VAZQUEZ, LIBERTAD]
+      },
+      { hasta: ts(-4, "08:35"), recorrido: [LIBERTAD] },
+      {
+        hasta: ts(-4, "11:30"),
+        recorrido: [
+          LIBERTAD,
+          [-57.3519, -34.3133], // Rosario
+          [-57.3769, -33.8935], // Cardona
+          MERCEDES
+        ]
+      },
+      { hasta: ts(-4, "12:00"), recorrido: [MERCEDES] }
+    ]
+  },
+  // G8: Montevideo -> Durazno por Ruta 5, parado 40 minutos en Florida
+  // (evento no notificado)
+  {
+    matricula: "SCK7354",
+    desde: ts(-15, "07:00"),
+    etapas: [
+      { hasta: ts(-15, "07:25"), recorrido: [MONTEVIDEO_TRES_CRUCES] },
+      {
+        hasta: ts(-15, "09:10"),
+        recorrido: [
+          MONTEVIDEO_TRES_CRUCES,
+          [-56.2215, -34.7262], // Las Piedras
+          [-56.284, -34.5228], // Canelones
+          FLORIDA
+        ]
+      },
+      { hasta: ts(-15, "09:50"), recorrido: [FLORIDA] },
+      { hasta: ts(-15, "11:00"), recorrido: [FLORIDA, DURAZNO] },
+      { hasta: ts(-15, "11:30"), recorrido: [DURAZNO] }
+    ]
+  },
+  // G9: Paysandu -> Montevideo por Ruta 3 y Ruta 1, descarga en San Jose y
+  // en el puerto (secuencia de eventos imposible)
+  {
+    matricula: "IAD2196",
+    desde: ts(-25, "05:30"),
+    etapas: [
+      { hasta: ts(-25, "05:50"), recorrido: [PAYSANDU] },
+      {
+        hasta: ts(-25, "10:10"),
+        recorrido: [
+          PAYSANDU,
+          [-57.6343, -32.6917], // Young
+          [-56.8994, -33.5165], // Trinidad
+          SAN_JOSE
+        ]
+      },
+      { hasta: ts(-25, "10:40"), recorrido: [SAN_JOSE] },
+      {
+        hasta: ts(-25, "11:50"),
+        recorrido: [
+          SAN_JOSE,
+          [-56.6977, -34.5832], // Puntas de Valdez
+          SANTIAGO_VAZQUEZ,
+          MONTEVIDEO_PUERTO
+        ]
+      },
+      { hasta: ts(-25, "12:20"), recorrido: [MONTEVIDEO_PUERTO] }
     ]
   },
   // Sin guia: SBN4821 de Montevideo a Minas por Ruta 8 (infraccion

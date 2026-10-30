@@ -97,6 +97,36 @@ services:
     volumes:
       - kafka_secrets:/etc/kafka/secrets
 
+  # Certificado autofirmado con el que wildfly-logica firma las actas de
+  # infraccion en desarrollo (ver FirmaActas). La firma es valida pero los
+  # visores la muestran como de identidad desconocida: en produccion
+  # ACTAS_FIRMA_KEYSTORE apunta al certificado de un prestador acreditado.
+  # Usa la imagen de Kafka solo por el keytool
+  actas-certificado:
+    image: apache/kafka:4.3.1
+    user: root
+    entrypoint: ["/bin/sh", "-c"]
+    environment:
+      PASSWORD: ${ACTAS_FIRMA_CLAVE:?falta ACTAS_FIRMA_CLAVE en .env}
+    command:
+      - |
+        set -e
+        cd /etc/cargauy/firma
+        if keytool -list -keystore actas.p12 -storepass "$$PASSWORD" > /dev/null 2>&1; then
+          echo "Certificado de actas vigente"
+          exit 0
+        fi
+        rm -f actas.p12
+        keytool -genkeypair -alias actas -keyalg RSA -keysize 3072 \
+          -validity 825 -dname "CN=CargaUY Actas (desarrollo), O=CargaUY, C=UY" \
+          -ext "KU:critical=digitalSignature,nonRepudiation" \
+          -storetype PKCS12 -keystore actas.p12 -storepass "$$PASSWORD"
+        # Lo lee el usuario de WildFly (solo desarrollo)
+        chmod 644 actas.p12
+        echo "Certificado de actas generado"
+    volumes:
+      - actas_firma:/etc/cargauy/firma
+
   kafka:
     image: apache/kafka:4.3.1
     depends_on:
@@ -235,6 +265,8 @@ services:
         condition: service_healthy
       kafka-init:
         condition: service_completed_successfully
+      actas-certificado:
+        condition: service_completed_successfully
     ports:
       - "8080:8080"
       - "9990:9990"
@@ -285,6 +317,12 @@ services:
       PDI_INTENTOS: ${PDI_INTENTOS:-}
       PDI_BREAKER_FALLAS: ${PDI_BREAKER_FALLAS:-}
       PDI_BREAKER_SEGUNDOS: ${PDI_BREAKER_SEGUNDOS:-}
+      # Firma digital (PAdES) de las actas de infraccion. Sin
+      # ACTAS_FIRMA_KEYSTORE las actas salen sin firma; si esta definida y el
+      # keystore no se puede usar, el despliegue falla (ver FirmaActas)
+      ACTAS_FIRMA_KEYSTORE: /etc/cargauy/firma/actas.p12
+      ACTAS_FIRMA_CLAVE: ${ACTAS_FIRMA_CLAVE:-}
+      ACTAS_FIRMA_ALIAS: ${ACTAS_FIRMA_ALIAS:-}
       # Sistema de balanzas (repo sistema-balanzas) y auditoria periodica de
       # pesajes. Sin BALANZAS_URL la auditoria no se programa (ver BalanzasConfig)
       BALANZAS_URL: ${BALANZAS_URL:-}
@@ -308,6 +346,7 @@ services:
       - ./ear/target:/opt/jboss/wildfly/standalone/deployments
       # En desarrollo los archivos quedan en ./archivos para poder inspeccionarlos
       - ./archivos:${ARCHIVOS_DIRECTORIO:-/var/lib/cargauy/archivos}
+      - actas_firma:/etc/cargauy/firma:ro
 
   # WildFly de ingesta: consume eventos de tracking de Kafka y los guarda en Mongo
   wildfly-ingesta:
@@ -343,3 +382,4 @@ volumes:
   mongodb_data:
   kafka_data:
   kafka_secrets:
+  actas_firma:

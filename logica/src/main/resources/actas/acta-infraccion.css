@@ -1,0 +1,381 @@
+/* Estilos del acta de infraccion (ver ActaInfraccionPdf). Colores de la
+   identidad visual del Estado uruguayo (gub.uy): azul institucional, el
+   dorado del Sol de Mayo y las franjas de la bandera. Solo fuentes estandar
+   del PDF (Helvetica): no se embebe nada y el render es mas rapido. */
+
+@page {
+    size: A4;
+    margin: 16mm 16mm 20mm 16mm;
+
+    @bottom-center {
+        content: element(pie);
+    }
+}
+
+body {
+    font-family: sans-serif;
+    font-size: 9pt;
+    line-height: 1.4;
+    color: #1f2933;
+    margin: 0;
+}
+
+/* Encabezado institucional */
+
+.encabezado {
+    width: 100%;
+    border-collapse: collapse;
+    background-color: #0b2d6b;
+    color: #ffffff;
+}
+
+.encabezado td {
+    padding: 10pt 12pt;
+    vertical-align: middle;
+}
+
+.encabezado .pais {
+    font-size: 7pt;
+    letter-spacing: 1.5pt;
+    text-transform: uppercase;
+    color: #c9d6ee;
+}
+
+.encabezado .ministerio {
+    font-size: 12pt;
+    font-weight: bold;
+    margin-top: 2pt;
+}
+
+.encabezado .direccion {
+    font-size: 8.5pt;
+    color: #dbe4f4;
+}
+
+.encabezado .sistema {
+    text-align: right;
+}
+
+.encabezado .marca {
+    font-size: 15pt;
+    font-weight: bold;
+    letter-spacing: 0.5pt;
+}
+
+.encabezado .marca span {
+    color: #f5b800;
+}
+
+.encabezado .bajada {
+    font-size: 7.5pt;
+    color: #c9d6ee;
+}
+
+.sol {
+    height: 2.5pt;
+    background-color: #f5b800;
+}
+
+/* Las nueve franjas de la bandera, en miniatura */
+.franjas {
+    height: 9pt;
+    margin-bottom: 10pt;
+}
+
+.franjas div {
+    height: 1pt;
+}
+
+.franjas .azul {
+    background-color: #0038a8;
+}
+
+/* Titulo */
+
+.titulo {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 4pt;
+}
+
+.titulo td {
+    vertical-align: bottom;
+    padding: 0;
+}
+
+.titulo h1 {
+    font-size: 18pt;
+    color: #0b2d6b;
+    margin: 0;
+    letter-spacing: 0.5pt;
+}
+
+.titulo .numero {
+    font-size: 10pt;
+    color: #52606d;
+    margin-top: 2pt;
+}
+
+.titulo .derecha {
+    text-align: right;
+}
+
+.emitida {
+    font-size: 7.5pt;
+    color: #52606d;
+    margin-top: 4pt;
+}
+
+.estado {
+    display: inline-block;
+    padding: 3pt 9pt;
+    border-radius: 9pt;
+    font-size: 8pt;
+    font-weight: bold;
+    letter-spacing: 0.6pt;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.estado-NOTIFICADA {
+    background-color: #fff4d6;
+    color: #8a5a00;
+    border: 0.75pt solid #f0c75e;
+}
+
+.estado-EN_DESCARGO {
+    background-color: #e3ecfb;
+    color: #0b2d6b;
+    border: 0.75pt solid #8fb0e6;
+}
+
+.estado-CONFIRMADA {
+    background-color: #fde8e8;
+    color: #9b1c1c;
+    border: 0.75pt solid #f0a3a3;
+}
+
+.estado-DESESTIMADA {
+    background-color: #e3f5ea;
+    color: #1d6b3a;
+    border: 0.75pt solid #94d3ab;
+}
+
+.resumen {
+    margin: 8pt 0 2pt 0;
+    padding: 7pt 10pt;
+    background-color: #f3f6fb;
+    border-left: 3pt solid #0b2d6b;
+    color: #323f4b;
+}
+
+/* Secciones */
+
+h2 {
+    font-size: 11pt;
+    color: #0b2d6b;
+    margin: 13pt 0 5pt 0;
+    padding-bottom: 3pt;
+    border-bottom: 1pt solid #c9d6ee;
+    page-break-after: avoid;
+}
+
+h2 .indice {
+    color: #f5b800;
+    margin-right: 4pt;
+}
+
+h3 {
+    font-size: 9.5pt;
+    color: #243b6b;
+    margin: 10pt 0 4pt 0;
+    page-break-after: avoid;
+}
+
+h3 .cantidad {
+    font-weight: normal;
+    color: #7b8794;
+}
+
+/* Fichas de datos: pares etiqueta / valor en dos columnas */
+
+.ficha {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+}
+
+.ficha td {
+    padding: 4pt 6pt;
+    border-bottom: 0.5pt solid #e4e7eb;
+    vertical-align: top;
+    word-wrap: break-word;
+}
+
+.ficha .etiqueta {
+    width: 19%;
+    color: #616e7c;
+    font-size: 8pt;
+}
+
+.ficha .valor {
+    width: 31%;
+    font-weight: bold;
+    color: #1f2933;
+}
+
+.ficha .valor-ancho {
+    font-weight: bold;
+    color: #1f2933;
+}
+
+.mono {
+    font-family: monospace;
+    font-weight: normal;
+    font-size: 8pt;
+}
+
+/* Tablas de la evidencia */
+
+.datos {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 7.5pt;
+    -fs-table-paginate: paginate;
+    margin-bottom: 4pt;
+}
+
+.datos thead {
+    display: table-header-group;
+}
+
+.datos th {
+    background-color: #0b2d6b;
+    color: #ffffff;
+    font-weight: bold;
+    text-align: left;
+    padding: 4pt 5pt;
+}
+
+.datos td {
+    padding: 3pt 5pt;
+    border-bottom: 0.5pt solid #e4e7eb;
+    vertical-align: top;
+}
+
+.datos tr {
+    page-break-inside: avoid;
+}
+
+.datos tbody tr.par td {
+    background-color: #f7f9fc;
+}
+
+.datos tbody tr.alerta td {
+    background-color: #fdecec;
+    color: #9b1c1c;
+}
+
+.datos .num {
+    text-align: right;
+}
+
+.datos tbody tr.pesaje td {
+    font-weight: bold;
+    background-color: #eef3fb;
+}
+
+/* Explicacion de la evidencia, debajo de la ficha */
+.explicacion {
+    margin: 8pt 0 6pt 0;
+    padding: 7pt 10pt;
+    background-color: #f3f6fb;
+    border-left: 3pt solid #f5b800;
+    color: #323f4b;
+    text-align: justify;
+}
+
+.bloque {
+    margin: 6pt 0 10pt 0;
+    padding: 6pt 8pt;
+    border: 0.75pt solid #d9e2f1;
+    border-radius: 3pt;
+    page-break-inside: avoid;
+}
+
+.bloque h4 {
+    font-size: 8.5pt;
+    margin: 0 0 4pt 0;
+    color: #243b6b;
+}
+
+.nota {
+    font-size: 7.5pt;
+    color: #7b8794;
+    font-style: italic;
+    margin: 2pt 0 6pt 0;
+}
+
+/* Descargo y resolucion */
+
+.texto {
+    padding: 8pt 10pt;
+    background-color: #fafbfc;
+    border: 0.75pt solid #e4e7eb;
+    border-radius: 3pt;
+    margin-top: 6pt;
+    text-align: justify;
+}
+
+.vacio {
+    padding: 8pt 10pt;
+    background-color: #f5f7fa;
+    border: 0.75pt dashed #9aa5b1;
+    border-radius: 3pt;
+    color: #52606d;
+}
+
+.vacio .aclaracion {
+    font-size: 8pt;
+    color: #7b8794;
+    margin-top: 2pt;
+}
+
+/* Cierre */
+
+.cierre {
+    margin-top: 14pt;
+    padding-top: 6pt;
+    border-top: 0.75pt solid #c9d6ee;
+    font-size: 7.5pt;
+    color: #616e7c;
+    page-break-inside: avoid;
+}
+
+.pie {
+    position: running(pie);
+}
+
+.pie table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 7pt;
+    color: #7b8794;
+    border-top: 0.75pt solid #c9d6ee;
+}
+
+.pie td {
+    padding-top: 4pt;
+}
+
+.pie .derecha {
+    text-align: right;
+}
+
+.pagina::after {
+    content: counter(page);
+}
+
+.paginas::after {
+    content: counter(pages);
+}

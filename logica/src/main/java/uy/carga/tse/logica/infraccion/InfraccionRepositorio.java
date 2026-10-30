@@ -30,8 +30,9 @@ public interface InfraccionRepositorio
      * descargo y resolucion. Sin alias en los join fetch: Hibernate corre con
      * JPQL estricto y los rechaza ("aliased fetch join"), asi que lo que
      * cuelga de la empresa y del vehiculo (@OneToOne inversos: permiso, ITV y
-     * PNC) lo carga aparte, con una consulta por cada uno. Es un unico
-     * registro, asi que son tres consultas chicas.
+     * PNC) y el autor del descargo y de la resolucion (eager) lo carga
+     * aparte, con una consulta por cada uno. Es un unico registro, asi que
+     * son pocas consultas chicas.
      */
     @Query(
         "select i from Infraccion i" +
@@ -42,6 +43,22 @@ public interface InfraccionRepositorio
             " where i.id = :id"
     )
     Optional<Infraccion> conDetalle(UUID id);
+
+    /**
+     * Lo que muestra el acta, en una sola consulta: al ser una proyeccion no
+     * carga los @OneToOne inversos que conDetalle trae aparte.
+     */
+    @Query(
+        "select new uy.carga.tse.logica.infraccion.DatosActaInfraccion(" +
+            " i.id, i.tipo, i.estado, i.evidencia, i.creado," +
+            " i.limiteDescargo, e.id, e.nombre, e.razonSocial, e.numero," +
+            " e.direccion, v.matricula, v.marca, v.modelo," +
+            " d.descripcion, d.creado, r.fundamento, r.creado)" +
+            " from Infraccion i join i.empresa e left join i.vehiculo v" +
+            " left join i.descargo d left join i.resolucion r" +
+            " where i.id = :id"
+    )
+    Optional<DatosActaInfraccion> paraActa(UUID id);
 
     /**
      * Bandeja de los funcionarios, de la mas reciente a la mas vieja. Los

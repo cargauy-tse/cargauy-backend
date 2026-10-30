@@ -6,5 +6,7 @@ public record DetalleResolucionDto(
     // CONFIRMAR o DESESTIMAR
     String decision,
     String fundamento,
-    Instant resuelto
+    Instant resuelto,
+    // El funcionario que resolvio; null en las resoluciones anteriores a V26
+    AutorDto autor
 ) {}

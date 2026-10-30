@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
@@ -27,4 +28,12 @@ public class Descargo extends EntidadBase {
     @OneToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "infraccion_id", nullable = false, unique = true)
     private Infraccion infraccion;
+
+    // El encargado que lo presento. Nullable: los registros anteriores a V26 sin
+    // auditoria no lo tienen. Eager porque los repositorios usan una
+    // StatelessSession (un proxy lazy no se puede inicializar despues) y el
+    // JPQL estricto no permite traerlo con join fetch desde la infraccion
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "autor_id")
+    private Usuario autor;
 }

@@ -63,6 +63,10 @@ public class CorsFilter
             "Access-Control-Allow-Headers",
             "Content-Type, Authorization, X-Requested-With"
         );
+        headers.putSingle(
+            "Access-Control-Expose-Headers",
+            "Content-Disposition"
+        );
         headers.putSingle("Access-Control-Max-Age", "3600");
     }
 }

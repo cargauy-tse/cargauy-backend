@@ -1,11 +1,13 @@
 package uy.carga.tse.logica.viaje;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static uy.carga.tse.logica.testsupport.Entidades.conId;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +26,7 @@ import uy.carga.tse.entidades.EventoViaje;
 import uy.carga.tse.entidades.Guia;
 import uy.carga.tse.entidades.Vehiculo;
 import uy.carga.tse.entidades.enums.TipoInfraccion;
+import uy.carga.tse.logica.comun.Polilineas;
 import uy.carga.tse.logica.infraccion.NuevaInfraccion;
 import uy.carga.tse.logica.pesaje.Pesaje;
 import uy.carga.tse.logica.tracking.PosicionTracking;
@@ -50,6 +53,8 @@ class ReglasAuditoriaViajeTest {
         guia.setEmpresa(conId(new Empresa()));
         vehiculo.setMatricula("SAB1234");
         vehiculo.setCapacidad(new BigDecimal("10000"));
+        vehiculo.setPeso(new BigDecimal("8000"));
+        guia.setFecha(LocalDate.of(2026, 10, 20));
     }
 
     private static <T extends EventoViaje> T evento(T evento, Instant cuando) {
@@ -114,43 +119,52 @@ class ReglasAuditoriaViajeTest {
         assertEquals(guia.getEmpresa().getId(), infraccion.empresaId());
         assertEquals(vehiculo.getId(), infraccion.vehiculoId());
         Map<?, ?> inconsistencia = inconsistencias(infraccion).getFirst();
-        assertEquals("DESCARGA_MAYOR_A_LA_CARGA", inconsistencia.get("motivo"));
+        assertFalse(inconsistencia.containsKey("motivo"));
+        assertEquals(new BigDecimal("1000"), inconsistencia.get("cargaAntes"));
         assertEquals(
             List.of(carga.getId().toString(), descarga.getId().toString()),
-            inconsistencia.get("eventos")
+            ids(inconsistencia.get("eventos"))
         );
     }
 
     @Test
-    void detectaUnEventoRegistradoFueraDelViaje() {
+    void cadaEventoDeLaEvidenciaLlevaSuGuiaUbicacionYPeso() {
+        EventoDescarga descarga = descarga("13:00", "2000");
+        descarga.setUbicacion(
+            new GeometryFactory().createPoint(new Coordinate(-56.2, -34.8))
+        );
+
+        NuevaInfraccion infraccion = ReglasAuditoriaViaje.secuenciaImposible(
+            viaje(descarga)
+        ).orElseThrow();
+
+        @SuppressWarnings("unchecked")
+        Map<?, ?> evento = (
+            (List<Map<?, ?>>) inconsistencias(infraccion)
+                .getFirst()
+                .get("eventos")
+        ).getFirst();
+        assertEquals("DESCARGA", evento.get("tipo"));
+        assertEquals(hora("13:00").toString(), evento.get("timestamp"));
+        assertEquals(guia.getId().toString(), evento.get("guiaId"));
+        assertEquals("2026-10-20", evento.get("fechaGuia"));
+        assertEquals(
+            Map.of("latitud", -34.8, "longitud", -56.2),
+            evento.get("ubicacion")
+        );
+        assertEquals(new BigDecimal("2000"), evento.get("peso"));
+    }
+
+    @Test
+    void unFinAnteriorAlInicioOUnEventoFueraDelViajeNoSonSecuenciaImposible() {
+        fin.setTimestamp(hora("09:00"));
         EventoIncidente incidente = evento(
             new EventoIncidente(),
             hora("19:00")
         );
 
-        NuevaInfraccion infraccion = ReglasAuditoriaViaje.secuenciaImposible(
-            viaje(incidente)
-        ).orElseThrow();
-
-        Map<?, ?> inconsistencia = inconsistencias(infraccion).getFirst();
-        assertEquals("FUERA_DEL_VIAJE", inconsistencia.get("motivo"));
-        assertEquals(
-            List.of(incidente.getId().toString()),
-            inconsistencia.get("eventos")
-        );
-    }
-
-    @Test
-    void detectaUnFinAnteriorAlInicio() {
-        fin.setTimestamp(hora("09:00"));
-
-        NuevaInfraccion infraccion = ReglasAuditoriaViaje.secuenciaImposible(
-            viaje()
-        ).orElseThrow();
-
-        assertEquals(
-            "FIN_ANTERIOR_AL_INICIO",
-            inconsistencias(infraccion).getFirst().get("motivo")
+        assertTrue(
+            ReglasAuditoriaViaje.secuenciaImposible(viaje(incidente)).isEmpty()
         );
     }
 
@@ -195,8 +209,12 @@ class ReglasAuditoriaViajeTest {
             infraccion.evidencia().get("exceso")
         );
         assertEquals(
+            new BigDecimal("8000"),
+            infraccion.evidencia().get("pesoVehiculo")
+        );
+        assertEquals(
             List.of(primera.getId().toString(), segunda.getId().toString()),
-            infraccion.evidencia().get("eventos")
+            ids(infraccion.evidencia().get("eventos"))
         );
     }
 
@@ -240,7 +258,7 @@ class ReglasAuditoriaViajeTest {
         );
         assertEquals(
             List.of(carga.getId().toString()),
-            infraccion.evidencia().get("eventos")
+            ids(infraccion.evidencia().get("eventos"))
         );
     }
 
@@ -280,7 +298,7 @@ class ReglasAuditoriaViajeTest {
     }
 
     @Test
-    void detectaElDesvioConLaPosicionMasLejana() {
+    void detectaElDesvioConTodosLosEventosDeTracking() {
         List<PosicionTracking> posiciones = List.of(
             posicion("11:00", -56.1645, -34.9011),
             // ~1 km al este de la ruta
@@ -299,20 +317,47 @@ class ReglasAuditoriaViajeTest {
         assertEquals(TipoInfraccion.DESVIO_DE_RUTA, infraccion.tipo());
         assertEquals("DESVIO_DE_RUTA:" + guia.getId(), infraccion.claveHecho());
         assertEquals(
-            hora("13:00").toString(),
-            infraccion.evidencia().get("timestamp")
-        );
-        assertEquals(
             2,
             infraccion.evidencia().get("posicionesFueraDeTolerancia")
         );
+        assertEquals(3, infraccion.evidencia().get("posicionesAuditadas"));
+        @SuppressWarnings("unchecked")
+        List<Map<?, ?>> eventos = (List<Map<?, ?>>) infraccion
+            .evidencia()
+            .get("eventosTracking");
+        assertEquals(
+            List.of(false, true, true),
+            eventos
+                .stream()
+                .map(e -> e.get("fueraDeTolerancia"))
+                .toList()
+        );
+        assertEquals(
+            Map.of(
+                "matricula",
+                "SAB1234",
+                "timestamp",
+                hora("13:00").toString(),
+                "ubicacion",
+                Map.of("latitud", -34.7120, "longitud", -56.1150),
+                "fueraDeTolerancia",
+                true
+            ),
+            eventos.get(2)
+        );
         BigDecimal distancia = (BigDecimal) infraccion
             .evidencia()
-            .get("distanciaMetros");
+            .get("mayorDesvioMetros");
         assertTrue(
             distancia.compareTo(new BigDecimal("9000")) > 0 &&
                 distancia.compareTo(new BigDecimal("11000")) < 0,
             "distancia " + distancia
+        );
+        assertEquals(
+            RUTA,
+            Polilineas.decodificar(
+                (String) infraccion.evidencia().get("rutaEsperada")
+            )
         );
     }
 
@@ -326,6 +371,14 @@ class ReglasAuditoriaViajeTest {
         double latitud
     ) {
         return new PosicionTracking(hora(hora), longitud, latitud);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Object> ids(Object eventos) {
+        return ((List<Map<?, ?>>) eventos)
+            .stream()
+            .map(e -> (Object) e.get("id"))
+            .toList();
     }
 
     @SuppressWarnings("unchecked")

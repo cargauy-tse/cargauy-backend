@@ -13,7 +13,9 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
 import java.util.Set;
 import java.util.UUID;
 import uy.carga.tse.datatypes.infraccion.CrearDescargoDto;
@@ -23,6 +25,7 @@ import uy.carga.tse.datatypes.infraccion.ResumenInfraccionDto;
 import uy.carga.tse.datatypes.paginacion.PaginaDto;
 import uy.carga.tse.datatypes.paginacion.PaginacionParams;
 import uy.carga.tse.entidades.enums.Roles;
+import uy.carga.tse.logica.infraccion.ActaInfraccion;
 import uy.carga.tse.logica.infraccion.InfraccionServicioLocal;
 
 /**
@@ -71,6 +74,25 @@ public class InfraccionResource {
     @RolesAllowed({ Roles.FUNCIONARIO, Roles.ENCARGADO_EMPRESA })
     public DetalleInfraccionDto obtener(@PathParam("id") UUID id) {
         return infraccionServicio.obtener(id);
+    }
+
+    /**
+     * Acta de la infraccion en PDF, para descargar: datos del caso,
+     * evidencia, descargo y resolucion.
+     */
+    @GET
+    @Path("/{id}/acta")
+    @Produces("application/pdf")
+    @RolesAllowed({ Roles.FUNCIONARIO, Roles.ENCARGADO_EMPRESA })
+    public Response descargarActa(@PathParam("id") UUID id) {
+        ActaInfraccion acta = infraccionServicio.acta(id);
+        return Response.ok(acta.contenido())
+            .header(
+                HttpHeaders.CONTENT_DISPOSITION,
+                "attachment; filename=\"" + acta.nombreArchivo() + "\""
+            )
+            .header(HttpHeaders.CACHE_CONTROL, "no-store")
+            .build();
     }
 
     /** Solo para los encargados de la empresa, dentro del plazo. */
