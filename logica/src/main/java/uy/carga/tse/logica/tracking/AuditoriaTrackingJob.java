@@ -11,7 +11,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -321,6 +321,14 @@ public class AuditoriaTrackingJob {
         Optional<Guia> guiaValida = guias.stream().findFirst();
 
         if (guiaValida.isEmpty()) {
+            Map<String, Object> evidencia = new LinkedHashMap<>();
+            evidencia.put("matricula", vehiculo.getMatricula());
+            evidencia.put("fecha", fecha.toString());
+            evidencia.put("cantidadEventosTracking", cantidadEventos);
+            evidencia.put(
+                "eventosTracking",
+                eventosTracking(vehiculo, inicioDia, finDia)
+            );
             ResultadoInfraccion resultado = infraccionServicio.registrar(
                 new NuevaInfraccion(
                     TipoInfraccion.VIAJE_SIN_GUIA,
@@ -331,14 +339,7 @@ public class AuditoriaTrackingJob {
                         vehiculo.getMatricula(),
                         fecha
                     ),
-                    Map.of(
-                        "matricula",
-                        vehiculo.getMatricula(),
-                        "fecha",
-                        fecha.toString(),
-                        "cantidadEventosTracking",
-                        cantidadEventos
-                    )
+                    evidencia
                 )
             );
             return resultado.nueva() ? TipoInfraccion.VIAJE_SIN_GUIA : null;
@@ -366,19 +367,27 @@ public class AuditoriaTrackingJob {
             return null;
         }
 
-        Map<String, Object> evidencia = new HashMap<>();
+        // Las dos fechas de vencimiento, esten vencidas o no; null si el
+        // vehiculo no tiene el permiso cargado. Las posiciones son las del
+        // dia auditado, no las de todo el viaje de la guia
+        Map<String, Object> evidencia = new LinkedHashMap<>();
         evidencia.put("matricula", vehiculo.getMatricula());
         evidencia.put("fecha", fecha.toString());
-        evidencia.put("guiaId", guia.getId().toString());
-        if (pncVencido) {
-            evidencia.put(
-                "permisoNacionalDeCirculacionVencido",
-                vencimientoPnc
-            );
-        }
-        if (itvVencida) {
-            evidencia.put("inspeccionTecnicaVehicularVencida", vencimientoItv);
-        }
+        evidencia.put(
+            "vencimientoPermisoNacionalDeCirculacion",
+            texto(vencimientoPnc)
+        );
+        evidencia.put("permisoNacionalDeCirculacionVigente", !pncVencido);
+        evidencia.put(
+            "vencimientoInspeccionTecnicaVehicular",
+            texto(vencimientoItv)
+        );
+        evidencia.put("inspeccionTecnicaVehicularVigente", !itvVencida);
+        evidencia.put("cantidadEventosTracking", cantidadEventos);
+        evidencia.put(
+            "eventosTracking",
+            eventosTracking(vehiculo, inicioDia, finDia)
+        );
         ResultadoInfraccion resultado = infraccionServicio.registrar(
             new NuevaInfraccion(
                 TipoInfraccion.VEHICULO_SIN_HABILITACION_VIGENTE,
@@ -394,5 +403,26 @@ public class AuditoriaTrackingJob {
         return resultado.nueva()
             ? TipoInfraccion.VEHICULO_SIN_HABILITACION_VIGENTE
             : null;
+    }
+
+    private List<Map<String, Object>> eventosTracking(
+        Vehiculo vehiculo,
+        Instant inicioDia,
+        Instant finDia
+    ) {
+        // Mongo guarda milisegundos: el ultimo instante del dia
+        return eventosTrackingRepositorio
+            .posiciones(
+                vehiculo.getMatricula(),
+                inicioDia,
+                finDia.minusMillis(1)
+            )
+            .stream()
+            .map(posicion -> posicion.aEvidencia(vehiculo.getMatricula()))
+            .toList();
+    }
+
+    private static String texto(LocalDate fecha) {
+        return fecha == null ? null : fecha.toString();
     }
 }

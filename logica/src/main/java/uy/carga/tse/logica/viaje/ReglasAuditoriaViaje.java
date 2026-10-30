@@ -9,13 +9,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.LineString;
+import org.locationtech.jts.geom.Point;
 import uy.carga.tse.entidades.EventoCarga;
 import uy.carga.tse.entidades.EventoDescarga;
+import uy.carga.tse.entidades.EventoFin;
+import uy.carga.tse.entidades.EventoIncidente;
+import uy.carga.tse.entidades.EventoInicio;
 import uy.carga.tse.entidades.EventoViaje;
-import uy.carga.tse.entidades.enums.EtapaEvento;
 import uy.carga.tse.entidades.enums.TipoInfraccion;
 import uy.carga.tse.logica.comun.Polilineas;
 import uy.carga.tse.logica.infraccion.NuevaInfraccion;
@@ -37,57 +39,33 @@ public final class ReglasAuditoriaViaje {
     private ReglasAuditoriaViaje() {}
 
     /**
-     * Secuencia de eventos imposible: el fin es anterior al inicio, hay
-     * eventos fuera del viaje (antes del inicio o despues del fin; el alta no
-     * valida el orden de los timestamps, ver ReglasEvento) o una descarga
-     * supera lo que el vehiculo llevaba.
+     * Secuencia de eventos imposible: una descarga supera lo que el vehiculo
+     * llevaba. Cada inconsistencia lleva las cargas y descargas que la
+     * forman: desde la anterior (o el inicio) hasta la descarga.
      */
     public static Optional<NuevaInfraccion> secuenciaImposible(
         ViajeAuditable viaje
     ) {
-        Instant inicio = viaje.inicio().getTimestamp();
-        Instant fin = viaje.fin().getTimestamp();
         List<Map<String, Object>> inconsistencias = new ArrayList<>();
-        if (fin.isBefore(inicio)) {
-            inconsistencias.add(
-                inconsistencia(
-                    "FIN_ANTERIOR_AL_INICIO",
-                    List.of(viaje.inicio().getId(), viaje.fin().getId())
-                )
-            );
-        }
-
         BigDecimal carga = BigDecimal.ZERO;
-        List<UUID> movimientos = new ArrayList<>();
+        List<EventoViaje> movimientos = new ArrayList<>();
         for (EventoViaje evento : viaje.eventos()) {
-            if (evento.etapa() != EtapaEvento.DURANTE) {
-                continue;
-            }
-            if (
-                evento.getTimestamp().isBefore(inicio) ||
-                evento.getTimestamp().isAfter(fin)
-            ) {
-                inconsistencias.add(
-                    inconsistencia("FUERA_DEL_VIAJE", List.of(evento.getId()))
-                );
-            }
             BigDecimal peso = pesoDe(evento);
             if (peso == null) {
                 continue;
             }
-            movimientos.add(evento.getId());
+            movimientos.add(evento);
             if (evento instanceof EventoCarga) {
                 carga = carga.add(peso);
             } else if (peso.compareTo(carga) > 0) {
-                Map<String, Object> descarga = inconsistencia(
-                    "DESCARGA_MAYOR_A_LA_CARGA",
-                    List.copyOf(movimientos)
-                );
-                descarga.put("cargaAntes", carga);
-                descarga.put("pesoDescargado", peso);
-                inconsistencias.add(descarga);
+                Map<String, Object> inconsistencia = new LinkedHashMap<>();
+                inconsistencia.put("cargaAntes", carga);
+                inconsistencia.put("pesoDescargado", peso);
+                inconsistencia.put("eventos", eventos(viaje, movimientos));
+                inconsistencias.add(inconsistencia);
                 // Se sigue como si hubiera descargado todo
                 carga = BigDecimal.ZERO;
+                movimientos.clear();
             } else {
                 carga = carga.subtract(peso);
             }
@@ -122,14 +100,14 @@ public final class ReglasAuditoriaViaje {
 
         BigDecimal carga = BigDecimal.ZERO;
         BigDecimal mayor = BigDecimal.ZERO;
-        List<UUID> movimientos = new ArrayList<>();
-        List<UUID> hastaElMayor = List.of();
+        List<EventoViaje> movimientos = new ArrayList<>();
+        List<EventoViaje> hastaElMayor = List.of();
         for (EventoViaje evento : viaje.eventos()) {
             BigDecimal peso = pesoDe(evento);
             if (peso == null) {
                 continue;
             }
-            movimientos.add(evento.getId());
+            movimientos.add(evento);
             carga =
                 evento instanceof EventoCarga
                     ? carga.add(peso)
@@ -144,8 +122,9 @@ public final class ReglasAuditoriaViaje {
         }
 
         Map<String, Object> evidencia = evidenciaBase(viaje);
-        evidencia.put("eventos", textos(hastaElMayor));
+        evidencia.put("eventos", eventos(viaje, hastaElMayor));
         evidencia.put("cargaAcumulada", mayor);
+        evidencia.put("pesoVehiculo", viaje.vehiculo().getPeso());
         evidencia.put("capacidad", capacidad);
         evidencia.put("toleranciaKg", toleranciaKg);
         evidencia.put("cargaMaximaPermitida", maximoPermitido);
@@ -214,10 +193,7 @@ public final class ReglasAuditoriaViaje {
             evidencia.put("pesajeSiguiente", pesaje(siguiente));
             evidencia.put("diferencia", diferencia);
             evidencia.put("toleranciaKg", toleranciaKg);
-            evidencia.put(
-                "eventos",
-                textos(entreMedio.stream().map(EventoViaje::getId).toList())
-            );
+            evidencia.put("eventos", eventos(viaje, entreMedio));
             return Optional.of(
                 infraccion(
                     TipoInfraccion.EVENTO_NO_NOTIFICADO,
@@ -231,7 +207,10 @@ public final class ReglasAuditoriaViaje {
 
     /**
      * Desvio de ruta (DA011): alguna posicion del viaje esta mas lejos de la
-     * ruta esperada que la tolerancia. La evidencia es la posicion mas lejana.
+     * ruta esperada que la tolerancia. La evidencia lleva la ruta esperada
+     * (Encoded Polyline, como la devuelve GET /guias/{id}/ruta) y todos los
+     * eventos de tracking del viaje, cada uno marcando si quedo fuera de
+     * tolerancia.
      */
     public static Optional<NuevaInfraccion> desvioDeRuta(
         ViajeAuditable viaje,
@@ -239,40 +218,39 @@ public final class ReglasAuditoriaViaje {
         List<PosicionTracking> posiciones,
         BigDecimal toleranciaMetros
     ) {
+        String matricula = viaje.vehiculo().getMatricula();
         double tolerancia = toleranciaMetros.doubleValue();
-        PosicionTracking masLejana = null;
-        double mayorDistancia = -1;
+        double mayorDistancia = 0;
         int fueraDeTolerancia = 0;
+        List<Map<String, Object>> eventosTracking = new ArrayList<>();
         for (PosicionTracking posicion : posiciones) {
             double distancia = Polilineas.distanciaMetros(
                 new Coordinate(posicion.longitud(), posicion.latitud()),
                 rutaEsperada
             );
-            if (distancia > tolerancia) {
+            boolean fuera = distancia > tolerancia;
+            if (fuera) {
                 fueraDeTolerancia++;
             }
-            if (distancia > mayorDistancia) {
-                mayorDistancia = distancia;
-                masLejana = posicion;
-            }
+            mayorDistancia = Math.max(mayorDistancia, distancia);
+            Map<String, Object> evento = posicion.aEvidencia(matricula);
+            evento.put("fueraDeTolerancia", fuera);
+            eventosTracking.add(evento);
         }
         if (fueraDeTolerancia == 0) {
             return Optional.empty();
         }
 
-        Map<String, Object> ubicacion = new LinkedHashMap<>();
-        ubicacion.put("latitud", masLejana.latitud());
-        ubicacion.put("longitud", masLejana.longitud());
         Map<String, Object> evidencia = evidenciaBase(viaje);
-        evidencia.put("timestamp", masLejana.timestamp().toString());
-        evidencia.put("ubicacion", ubicacion);
+        evidencia.put("toleranciaMetros", toleranciaMetros);
         evidencia.put(
-            "distanciaMetros",
+            "mayorDesvioMetros",
             BigDecimal.valueOf(mayorDistancia).setScale(2, RoundingMode.HALF_UP)
         );
-        evidencia.put("toleranciaMetros", toleranciaMetros);
         evidencia.put("posicionesFueraDeTolerancia", fueraDeTolerancia);
         evidencia.put("posicionesAuditadas", posiciones.size());
+        evidencia.put("rutaEsperada", Polilineas.codificar(rutaEsperada));
+        evidencia.put("eventosTracking", eventosTracking);
         return Optional.of(
             infraccion(TipoInfraccion.DESVIO_DE_RUTA, viaje, evidencia)
         );
@@ -287,19 +265,58 @@ public final class ReglasAuditoriaViaje {
         };
     }
 
-    private static Map<String, Object> inconsistencia(
-        String motivo,
-        List<UUID> eventos
+    // La evidencia es JSON: ids, fechas e instantes van como texto
+    private static List<Map<String, Object>> eventos(
+        ViajeAuditable viaje,
+        List<EventoViaje> eventos
     ) {
-        Map<String, Object> inconsistencia = new LinkedHashMap<>();
-        inconsistencia.put("motivo", motivo);
-        inconsistencia.put("eventos", textos(eventos));
-        return inconsistencia;
+        return eventos
+            .stream()
+            .map(evento -> evento(viaje, evento))
+            .toList();
     }
 
-    // La evidencia es JSON: los ids van como texto
-    private static List<String> textos(List<UUID> ids) {
-        return ids.stream().map(UUID::toString).toList();
+    private static Map<String, Object> evento(
+        ViajeAuditable viaje,
+        EventoViaje evento
+    ) {
+        Map<String, Object> datos = new LinkedHashMap<>();
+        datos.put("id", evento.getId().toString());
+        datos.put("tipo", tipoDe(evento));
+        datos.put("timestamp", evento.getTimestamp().toString());
+        // Todos los eventos son de la guia auditada
+        datos.put("guiaId", viaje.guia().getId().toString());
+        datos.put(
+            "fechaGuia",
+            viaje.guia().getFecha() == null
+                ? null
+                : viaje.guia().getFecha().toString()
+        );
+        datos.put("ubicacion", ubicacion(evento.getUbicacion()));
+        datos.put("peso", pesoDe(evento));
+        return datos;
+    }
+
+    private static String tipoDe(EventoViaje evento) {
+        return switch (evento) {
+            case EventoInicio inicio -> "INICIO";
+            case EventoCarga carga -> "CARGA";
+            case EventoDescarga descarga -> "DESCARGA";
+            case EventoIncidente incidente -> "INCIDENTE";
+            case EventoFin fin -> "FIN";
+            default -> evento.getClass().getSimpleName();
+        };
+    }
+
+    /** Null si el evento no tiene ubicacion. */
+    private static Map<String, Object> ubicacion(Point punto) {
+        if (punto == null) {
+            return null;
+        }
+        Map<String, Object> ubicacion = new LinkedHashMap<>();
+        ubicacion.put("latitud", punto.getY());
+        ubicacion.put("longitud", punto.getX());
+        return ubicacion;
     }
 
     private static Map<String, Object> pesaje(Pesaje pesaje) {

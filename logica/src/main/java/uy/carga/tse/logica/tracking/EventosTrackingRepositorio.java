@@ -26,7 +26,7 @@ import org.bson.Document;
  * ventana, todos repitiendo la misma matricula cada 30s. En cambio, Mongo
  * devuelve directamente las matriculas distintas con sus fechas distintas y
  * cantidad de eventos, agregadas del lado del servidor. {@link #posiciones}
- * si trae los eventos, pero de un solo vehiculo y viaje.
+ * si trae los eventos, pero de un solo vehiculo y viaje (o dia).
  */
 @ApplicationScoped
 public class EventosTrackingRepositorio {
@@ -83,7 +83,7 @@ public class EventosTrackingRepositorio {
      * Posiciones del vehiculo entre {@code desde} y {@code hasta} (inclusive)
      * segun el timestamp propio del evento, en orden cronologico. A
      * diferencia de {@link #porMatricula}, trae cada evento: esta acotado a
-     * un vehiculo y un viaje y usa el
+     * un vehiculo y un viaje (o un dia) y usa el
      * indice (matricula, timestamp).
      */
     public List<PosicionTracking> posiciones(

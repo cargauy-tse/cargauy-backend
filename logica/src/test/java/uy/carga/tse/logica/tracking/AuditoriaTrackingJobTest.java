@@ -150,7 +150,9 @@ class AuditoriaTrackingJobTest {
                     "fecha",
                     FECHA.toString(),
                     "cantidadEventosTracking",
-                    10L
+                    10L,
+                    "eventosTracking",
+                    List.of()
                 )
             )
         );
@@ -160,6 +162,7 @@ class AuditoriaTrackingJobTest {
     void vehiculoConGuiaYPermisoVencidoGeneraSinHabilitacion() {
         Guia guia = conId(new Guia());
         guia.setEstado(EstadoGuia.EN_CURSO);
+        guia.setFecha(FECHA);
         PermisoNacionalDeCirculacion permiso =
             new PermisoNacionalDeCirculacion();
         permiso.setFechaVencimiento(FECHA.minusDays(1));
@@ -190,6 +193,105 @@ class AuditoriaTrackingJobTest {
                 guia.getId()
             ),
             captor.getValue().claveHecho()
+        );
+        Map<String, Object> evidencia = captor.getValue().evidencia();
+        assertEquals(
+            FECHA.minusDays(1).toString(),
+            evidencia.get("vencimientoPermisoNacionalDeCirculacion")
+        );
+        assertEquals(
+            false,
+            evidencia.get("permisoNacionalDeCirculacionVigente")
+        );
+        assertEquals(
+            FECHA.plusDays(30).toString(),
+            evidencia.get("vencimientoInspeccionTecnicaVehicular")
+        );
+        assertEquals(true, evidencia.get("inspeccionTecnicaVehicularVigente"));
+        assertEquals(false, evidencia.containsKey("guiaId"));
+        assertEquals(false, evidencia.containsKey("fechaGuia"));
+        assertEquals(5L, evidencia.get("cantidadEventosTracking"));
+        assertEquals(List.of(), evidencia.get("eventosTracking"));
+    }
+
+    @Test
+    void sinHabilitacionGuardaLosEventosDeTrackingDelDia() {
+        Guia guia = conId(new Guia());
+        guia.setEstado(EstadoGuia.EN_CURSO);
+        guia.setFecha(FECHA);
+        Instant cuando = Instant.parse("2026-10-15T15:00:00Z");
+        when(
+            job.eventosTrackingRepositorio.posiciones(
+                MATRICULA,
+                FECHA.atStartOfDay(ZONA).toInstant(),
+                FECHA.plusDays(1).atStartOfDay(ZONA).toInstant().minusMillis(1)
+            )
+        ).thenReturn(List.of(new PosicionTracking(cuando, -56.2, -34.8)));
+        conActividad(new MatriculaConActividad(MATRICULA, Set.of(FECHA), 1));
+        when(job.vehiculoRepositorio.porMatricula(MATRICULA)).thenReturn(
+            Optional.of(vehiculo)
+        );
+        conGuia(vehiculo.getId(), guia);
+
+        job.auditar();
+
+        ArgumentCaptor<NuevaInfraccion> captor = ArgumentCaptor.forClass(
+            NuevaInfraccion.class
+        );
+        verify(job.infraccionServicio).registrar(captor.capture());
+        assertEquals(
+            TipoInfraccion.VEHICULO_SIN_HABILITACION_VIGENTE,
+            captor.getValue().tipo()
+        );
+        assertEquals(
+            List.of(
+                Map.of(
+                    "matricula",
+                    MATRICULA,
+                    "timestamp",
+                    cuando.toString(),
+                    "ubicacion",
+                    Map.of("latitud", -34.8, "longitud", -56.2)
+                )
+            ),
+            captor.getValue().evidencia().get("eventosTracking")
+        );
+    }
+
+    @Test
+    void viajeSinGuiaGuardaLosEventosDeTrackingDelDia() {
+        Instant cuando = Instant.parse("2026-10-15T15:00:00Z");
+        when(
+            job.eventosTrackingRepositorio.posiciones(
+                MATRICULA,
+                FECHA.atStartOfDay(ZONA).toInstant(),
+                FECHA.plusDays(1).atStartOfDay(ZONA).toInstant().minusMillis(1)
+            )
+        ).thenReturn(List.of(new PosicionTracking(cuando, -56.2, -34.8)));
+        conActividad(new MatriculaConActividad(MATRICULA, Set.of(FECHA), 1));
+        when(job.vehiculoRepositorio.porMatricula(MATRICULA)).thenReturn(
+            Optional.of(vehiculo)
+        );
+        conGuia(vehiculo.getId());
+
+        job.auditar();
+
+        ArgumentCaptor<NuevaInfraccion> captor = ArgumentCaptor.forClass(
+            NuevaInfraccion.class
+        );
+        verify(job.infraccionServicio).registrar(captor.capture());
+        assertEquals(
+            List.of(
+                Map.of(
+                    "matricula",
+                    MATRICULA,
+                    "timestamp",
+                    cuando.toString(),
+                    "ubicacion",
+                    Map.of("latitud", -34.8, "longitud", -56.2)
+                )
+            ),
+            captor.getValue().evidencia().get("eventosTracking")
         );
     }
 
@@ -295,7 +397,9 @@ class AuditoriaTrackingJobTest {
                     "fecha",
                     FECHA.toString(),
                     "cantidadEventosTracking",
-                    1L
+                    1L,
+                    "eventosTracking",
+                    List.of()
                 )
             )
         );

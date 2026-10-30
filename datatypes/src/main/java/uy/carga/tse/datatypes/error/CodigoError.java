@@ -119,5 +119,5 @@ public enum CodigoError {
     ZONA_INVALIDA,
     // Ruta esperada de la guia
     RUTA_INVALIDA,
-    RUTA_NO_ENCONTRADA
+    RUTA_NO_ENCONTRADA,
 }

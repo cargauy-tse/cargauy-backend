@@ -147,10 +147,10 @@ public class ConsumidorTracking {
         propiedades.put(
             SaslConfigs.SASL_JAAS_CONFIG,
             "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"" +
-            usuario +
-            "\" password=\"" +
-            contrasena +
-            "\";"
+                usuario +
+                "\" password=\"" +
+                contrasena +
+                "\";"
         );
         // El cliente soporta el certificado en PEM directo desde la 4.3.1,
         // sin convertirlo a un keystore Java como hace el broker

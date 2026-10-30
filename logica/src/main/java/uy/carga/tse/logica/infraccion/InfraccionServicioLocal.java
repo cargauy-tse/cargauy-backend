@@ -53,6 +53,13 @@ public interface InfraccionServicioLocal {
     DetalleInfraccionDto obtener(UUID id);
 
     /**
+     * Acta de la infraccion en PDF: los datos del caso, la evidencia, el
+     * descargo y la resolucion (o que todavia no los hay). La ven los mismos
+     * que el detalle; la pista de auditoria no se incluye.
+     */
+    ActaInfraccion acta(UUID id);
+
+    /**
      * Descargo de la empresa: solo los encargados de la empresa, con la
      * infraccion NOTIFICADA y dentro del plazo. Pasa a EN_DESCARGO.
      */
