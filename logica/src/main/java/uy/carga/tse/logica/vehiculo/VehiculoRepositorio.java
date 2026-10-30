@@ -74,6 +74,14 @@ public interface VehiculoRepositorio extends CrudRepository<Vehiculo, UUID> {
     )
     boolean existeMatriculaEnOtro(String matricula, UUID id);
 
+    /** Si el vehiculo esta asignado a alguna guia, en cualquier estado. */
+    @Query("select count(g) > 0 from Guia g where g.vehiculo.id = :id")
+    boolean tieneGuias(UUID id);
+
+    /** Si el vehiculo tiene alguna infraccion, en cualquier estado. */
+    @Query("select count(i) > 0 from Infraccion i where i.vehiculo.id = :id")
+    boolean tieneInfracciones(UUID id);
+
     /** Todos los vehiculos de la empresa, con su ITV y PNC. */
     @Query(
         "from Vehiculo v" +

@@ -15,6 +15,7 @@ import uy.carga.tse.datatypes.vehiculo.ReemplazarItvDto;
 import uy.carga.tse.datatypes.vehiculo.ReemplazarPncDto;
 import uy.carga.tse.datatypes.vehiculo.ResumenVehiculoDto;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoSubido;
+import uy.carga.tse.logica.comun.excepciones.ConflictoException;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 
 @Local
@@ -23,6 +24,10 @@ public interface VehiculoServicioLocal {
 
     DetalleVehiculoDto modificarVehiculo(UUID id, ModificarVehiculoDto dto);
 
+    /**
+     * @throws ConflictoException con VEHICULO_EN_USO si el vehiculo tiene
+     *     guias o infracciones asociadas
+     */
     void eliminarVehiculo(UUID id);
 
     DetalleVehiculoDto obtener(UUID id) throws RecursoNoEncontradoException;

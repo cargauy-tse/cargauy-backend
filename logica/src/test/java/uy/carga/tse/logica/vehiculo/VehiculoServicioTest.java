@@ -531,6 +531,35 @@ class VehiculoServicioTest {
     }
 
     @Test
+    void noSeEliminaUnVehiculoConGuias() {
+        comoEncargado(true);
+        when(
+            servicio.vehiculoRepositorio.tieneGuias(vehiculo.getId())
+        ).thenReturn(true);
+
+        ConflictoException e = assertThrows(ConflictoException.class, () ->
+            servicio.eliminarVehiculo(vehiculo.getId())
+        );
+        assertEquals(CodigoError.VEHICULO_EN_USO, e.codigo());
+        verify(servicio.vehiculoRepositorio, never()).delete(any());
+    }
+
+    @Test
+    void noSeEliminaUnVehiculoConInfracciones() {
+        comoEncargado(true);
+        when(
+            servicio.vehiculoRepositorio.tieneInfracciones(vehiculo.getId())
+        ).thenReturn(true);
+
+        ConflictoException e = assertThrows(ConflictoException.class, () ->
+            servicio.eliminarVehiculo(vehiculo.getId())
+        );
+        assertEquals(CodigoError.VEHICULO_EN_USO, e.codigo());
+        verify(servicio.itvRepositorio, never()).delete(any());
+        verify(servicio.vehiculoRepositorio, never()).delete(any());
+    }
+
+    @Test
     void soloElEncargadoDeLaEmpresaEliminaElVehiculo() {
         comoEncargado(false);
 
