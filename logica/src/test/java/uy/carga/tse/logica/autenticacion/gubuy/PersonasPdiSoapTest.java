@@ -3,6 +3,7 @@ package uy.carga.tse.logica.autenticacion.gubuy;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sun.net.httpserver.HttpServer;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -12,9 +13,13 @@ import java.time.LocalDate;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import javax.xml.parsers.DocumentBuilderFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.logica.autenticacion.gubuy.PersonasPdi.DatosPersona;
 import uy.carga.tse.logica.comun.excepciones.ServicioNoDisponibleException;
@@ -24,6 +29,8 @@ import uy.carga.tse.logica.testsupport.MutableClock;
 class PersonasPdiSoapTest {
 
     private static final String NS = "http://pdi.carga.uy/dnic/sbi/v1";
+    private static final String SOAP_ENV =
+        "http://schemas.xmlsoap.org/soap/envelope/";
 
     private HttpServer server;
     private String url;
@@ -86,7 +93,9 @@ class PersonasPdiSoapTest {
     private PersonasPdiSoap cliente(
         int intentos,
         int fallasBreaker,
-        long requestMs
+        long requestMs,
+        String usuario,
+        String clave
     ) {
         PdiConfig c = new PdiConfig(
             url,
@@ -94,9 +103,19 @@ class PersonasPdiSoapTest {
             Duration.ofMillis(requestMs),
             intentos,
             fallasBreaker,
-            Duration.ofSeconds(30)
+            Duration.ofSeconds(30),
+            usuario,
+            clave
         );
         return new PersonasPdiSoap(c, ci -> Optional.empty(), reloj, ms -> {});
+    }
+
+    private PersonasPdiSoap cliente(
+        int intentos,
+        int fallasBreaker,
+        long requestMs
+    ) {
+        return cliente(intentos, fallasBreaker, requestMs, null, null);
     }
 
     private PersonasPdiSoap cliente() {
@@ -159,14 +178,127 @@ class PersonasPdiSoapTest {
         assertEquals(LocalDate.of(1990, 5, 17), r.get().fechaNacimiento());
     }
 
+    /** El pedido que llego al servidor, parseado (el prefijo de cada elemento lo elige CXF). */
+    private Document pedidoRecibido() {
+        try {
+            DocumentBuilderFactory f = DocumentBuilderFactory.newInstance();
+            f.setNamespaceAware(true);
+            return f
+                .newDocumentBuilder()
+                .parse(
+                    new ByteArrayInputStream(
+                        cuerpo.get().getBytes(StandardCharsets.UTF_8)
+                    )
+                );
+        } catch (Exception e) {
+            throw new AssertionError("el pedido no es XML: " + cuerpo.get(), e);
+        }
+    }
+
+    private static Element unico(Document xml, String ns, String local) {
+        NodeList nodos = xml.getElementsByTagNameNS(ns, local);
+        assertEquals(1, nodos.getLength(), "cantidad de " + local);
+        return (Element) nodos.item(0);
+    }
+
     @Test
     void enviaSoapActionYCedulaNormalizada() {
         cliente().obtener("1.234.567-8");
         assertEquals("\"" + NS + "/ObtenerPersona\"", soapAction.get());
-        assertTrue(
-            cuerpo.get().contains("<NroDocumento>12345678</NroDocumento>")
+        Document xml = pedidoRecibido();
+        unico(xml, NS, "ObtenerPersona");
+        assertEquals(
+            "12345678",
+            unico(xml, NS, "NroDocumento").getTextContent()
         );
-        assertTrue(cuerpo.get().contains("xmlns=\"" + NS + "\""));
+    }
+
+    @Test
+    void sinCredencialesNoMandaEncabezadoDeSeguridad() {
+        cliente().obtener("1");
+        assertEquals(
+            0,
+            pedidoRecibido()
+                .getElementsByTagNameNS(
+                    EncabezadoUsernameToken.WSSE,
+                    "Security"
+                )
+                .getLength()
+        );
+    }
+
+    @Test
+    void conCredencialesMandaUsernameTokenConPasswordText() {
+        cliente(1, 5, 2000, "cargauy", "s3cr3t").obtener("1");
+        Document xml = pedidoRecibido();
+        Element seguridad = unico(
+            xml,
+            EncabezadoUsernameToken.WSSE,
+            "Security"
+        );
+        assertEquals(SOAP_ENV, seguridad.getParentNode().getNamespaceURI());
+        assertEquals("Header", seguridad.getParentNode().getLocalName());
+        assertEquals("1", seguridad.getAttributeNS(SOAP_ENV, "mustUnderstand"));
+        assertEquals(
+            "cargauy",
+            unico(
+                xml,
+                EncabezadoUsernameToken.WSSE,
+                "Username"
+            ).getTextContent()
+        );
+        Element password = unico(xml, EncabezadoUsernameToken.WSSE, "Password");
+        assertEquals("s3cr3t", password.getTextContent());
+        assertEquals(
+            EncabezadoUsernameToken.PASSWORD_TEXT,
+            password.getAttribute("Type")
+        );
+    }
+
+    @Test
+    void lasCredencialesSeEscapanEnElXml() {
+        cliente(1, 5, 2000, "a&b", "<x>&\"'").obtener("1");
+        Document xml = pedidoRecibido();
+        assertEquals(
+            "a&b",
+            unico(
+                xml,
+                EncabezadoUsernameToken.WSSE,
+                "Username"
+            ).getTextContent()
+        );
+        assertEquals(
+            "<x>&\"'",
+            unico(
+                xml,
+                EncabezadoUsernameToken.WSSE,
+                "Password"
+            ).getTextContent()
+        );
+    }
+
+    @Test
+    void cadaReintentoLlevaElEncabezadoUnaSolaVez() {
+        estado = 503;
+        respuesta = "oops";
+        assertThrows(ServicioNoDisponibleException.class, () ->
+            cliente(2, 5, 2000, "cargauy", "s3cr3t").obtener("1")
+        );
+        assertEquals(2, pedidos.get());
+        unico(pedidoRecibido(), EncabezadoUsernameToken.WSSE, "UsernameToken");
+    }
+
+    @Test
+    void credencialesRechazadasNoSeReintentan() {
+        estado = 500;
+        respuesta = fault("Client", "NO_AUTORIZADO");
+        ServicioNoDisponibleException e = assertThrows(
+            ServicioNoDisponibleException.class,
+            () -> cliente(3, 10, 2000, "cargauy", "mal").obtener("1")
+        );
+        assertEquals(CodigoError.PDI_NO_DISPONIBLE, e.codigo());
+        assertTrue(e.getMessage().contains("credenciales"));
+        assertEquals(1, pedidos.get());
     }
 
     @Test
@@ -331,7 +463,9 @@ class PersonasPdiSoapTest {
             Duration.ofSeconds(1),
             1,
             5,
-            Duration.ofSeconds(30)
+            Duration.ofSeconds(30),
+            null,
+            null
         );
         DatosPersona d = new DatosPersona(
             "Sim",

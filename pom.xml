@@ -48,6 +48,14 @@
 		<!-- La que trae WildFly; solo para los tests de la serializacion JSON -->
 		<yasson.version>3.0.4</yasson.version>
 		<lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
+		<!-- Cliente SOAP de la PDI. Jakarta EE 11 ya no incluye XML Web Services,
+		JAXB ni SAAJ en jakartaee-api: se compila contra las APIs sueltas y en
+		runtime las da WildFly (JBossWS-CXF). cxf.version es la de WildFly 41 -->
+		<cxf.version>4.1.8</cxf.version>
+		<jakarta.xml.ws-api.version>4.0.3</jakarta.xml.ws-api.version>
+		<jakarta.xml.bind-api.version>4.0.5</jakarta.xml.bind-api.version>
+		<jakarta.xml.soap-api.version>3.0.2</jakarta.xml.soap-api.version>
+		<saaj-impl.version>3.0.4</saaj-impl.version>
 	</properties>
 
 	<dependencyManagement>
@@ -170,6 +178,45 @@
 				<version>${yasson.version}</version>
 				<scope>test</scope>
 			</dependency>
+
+			<!-- Cliente SOAP de la PDI: APIs provided (las da WildFly) y CXF solo
+			para los tests, que corren sin contenedor -->
+			<dependency>
+				<groupId>jakarta.xml.ws</groupId>
+				<artifactId>jakarta.xml.ws-api</artifactId>
+				<version>${jakarta.xml.ws-api.version}</version>
+				<scope>provided</scope>
+			</dependency>
+			<dependency>
+				<groupId>jakarta.xml.bind</groupId>
+				<artifactId>jakarta.xml.bind-api</artifactId>
+				<version>${jakarta.xml.bind-api.version}</version>
+				<scope>provided</scope>
+			</dependency>
+			<dependency>
+				<groupId>jakarta.xml.soap</groupId>
+				<artifactId>jakarta.xml.soap-api</artifactId>
+				<version>${jakarta.xml.soap-api.version}</version>
+				<scope>provided</scope>
+			</dependency>
+			<dependency>
+				<groupId>org.apache.cxf</groupId>
+				<artifactId>cxf-rt-frontend-jaxws</artifactId>
+				<version>${cxf.version}</version>
+				<scope>test</scope>
+			</dependency>
+			<dependency>
+				<groupId>org.apache.cxf</groupId>
+				<artifactId>cxf-rt-transports-http</artifactId>
+				<version>${cxf.version}</version>
+				<scope>test</scope>
+			</dependency>
+			<dependency>
+				<groupId>com.sun.xml.messaging.saaj</groupId>
+				<artifactId>saaj-impl</artifactId>
+				<version>${saaj-impl.version}</version>
+				<scope>test</scope>
+			</dependency>
 			<!-- Modulos propios -->
 			<dependency>
 				<groupId>uy.carga.tse.datatypes</groupId>
@@ -266,6 +313,12 @@
 					<artifactId>maven-antrun-plugin</artifactId>
 					<version>${maven-antrun-plugin.version}</version>
 				</plugin>
+				<!-- Genera los stubs JAX-WS desde un WSDL (wsdl2java) -->
+				<plugin>
+					<groupId>org.apache.cxf</groupId>
+					<artifactId>cxf-codegen-plugin</artifactId>
+					<version>${cxf.version}</version>
+				</plugin>
 			</plugins>
 		</pluginManagement>
 		<plugins>
@@ -294,6 +347,9 @@
 					<excludeRoots>
 						<excludeRoot
                         >${project.build.directory}/generated-sources/annotations</excludeRoot>
+						<!-- Stubs JAX-WS que genera cxf-codegen-plugin (cliente de la PDI) -->
+						<excludeRoot
+                        >${project.build.directory}/generated-sources/cxf</excludeRoot>
 					</excludeRoots>
 				</configuration>
 				<executions>
