@@ -1,4 +1,5 @@
-# Compila, corre los tests y aplica las migraciones en una base limpia en cada
+# Compila, corre los tests (con cobertura de JaCoCo), hace el analisis estatico
+# con PMD y aplica las migraciones en una base limpia en cada
 # MR hacia main y en cada push a main
 workflow:
   rules:
@@ -7,7 +8,7 @@ workflow:
 
 stages: [build, migraciones]
 
-build-y-tests:
+build-tests-y-calidad:
   stage: build
   # Misma imagen que el stage build de infra/wildfly/*/Dockerfile
   image: maven:3.9-eclipse-temurin-25
@@ -22,8 +23,18 @@ build-y-tests:
       - .m2/repository
   script:
     - mvn -B -ntp verify
+    # Cobertura de lineas sumando todos los modulos; GitLab la toma del log con
+    # la regex de coverage y la muestra en el pipeline y en el MR
+    - >
+      cat */target/site/jacoco/jacoco.csv | awk -F, '$1 != "GROUP"
+      { perdidas += $8; cubiertas += $9 }
+      END { printf "Cobertura total: %.1f%%\n", 100 * cubiertas / (perdidas + cubiertas) }'
+  coverage: '/Cobertura total: \d+\.\d+%/'
   artifacts:
     when: always
+    paths:
+      - "*/target/site/jacoco/"
+      - "*/target/reports/pmd.html"
     reports:
       junit: "*/target/surefire-reports/TEST-*.xml"
 

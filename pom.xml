@@ -1,6 +1,8 @@
-<project xmlns="http://maven.apache.org/POM/4.0.0"
-	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+<project
+    xmlns="http://maven.apache.org/POM/4.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd"
+>
 	<modelVersion>4.0.0</modelVersion>
 
 	<groupId>uy.carga.tse</groupId>
@@ -32,6 +34,8 @@
 		<maven-ear-plugin.version>3.4.0</maven-ear-plugin.version>
 		<maven-antrun-plugin.version>3.1.0</maven-antrun-plugin.version>
 		<spotless-maven-plugin.version>3.10.4</spotless-maven-plugin.version>
+		<jacoco-maven-plugin.version>0.8.14</jacoco-maven-plugin.version>
+		<maven-pmd-plugin.version>3.28.0</maven-pmd-plugin.version>
 		<graphhopper.version>11.1</graphhopper.version>
 		<mongodb-driver.version>5.12.0</mongodb-driver.version>
 		<kafka-clients.version>4.3.1</kafka-clients.version>
@@ -65,7 +69,7 @@
 				<scope>import</scope>
 			</dependency>
 
-			<!-- API de jakarta EE y de hibernate: las da Wildfly en runtime, por 
+			<!-- API de jakarta EE y de hibernate: las da Wildfly en runtime, por
       		eso se usa provided (se usan para compilar pero no se empaquetan en los WAR) -->
 			<dependency>
 				<groupId>jakarta.platform</groupId>
@@ -102,7 +106,7 @@
 				<scope>provided</scope>
 			</dependency>
 
-			<!-- Librerias que Wildfly no trae: 
+			<!-- Librerias que Wildfly no trae:
       		estas se empaquetan dentro de los WAR  -->
 			<dependency>
 				<groupId>com.graphhopper</groupId>
@@ -265,6 +269,41 @@
 			</plugins>
 		</pluginManagement>
 		<plugins>
+			<plugin>
+				<groupId>org.jacoco</groupId>
+				<artifactId>jacoco-maven-plugin</artifactId>
+				<version>${jacoco-maven-plugin.version}</version>
+				<executions>
+					<execution>
+						<goals>
+							<goal>prepare-agent</goal>
+							<goal>report</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-pmd-plugin</artifactId>
+				<version>${maven-pmd-plugin.version}</version>
+				<configuration>
+					<printFailingErrors>true</printFailingErrors>
+					<rulesets>
+						<ruleset>${maven.multiModuleProjectDirectory}/pmd-reglas.xml</ruleset>
+					</rulesets>
+					<excludeRoots>
+						<excludeRoot
+                        >${project.build.directory}/generated-sources/annotations</excludeRoot>
+					</excludeRoots>
+				</configuration>
+				<executions>
+					<execution>
+						<goals>
+							<goal>check</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
 			<!-- Formato con prettier-java (mvn spotless:apply / spotless:check). No se
 			engancha a ninguna fase porque necesita Node y la imagen de build no lo tiene -->
 			<plugin>
