@@ -143,6 +143,15 @@ public class VehiculoServicio implements VehiculoServicioLocal {
     public void eliminarVehiculo(UUID id) {
         Vehiculo vehiculo = buscar(id);
         exigirEncargado(vehiculo);
+        if (
+            vehiculoRepositorio.tieneGuias(id) ||
+            vehiculoRepositorio.tieneInfracciones(id)
+        ) {
+            throw new ConflictoException(
+                CodigoError.VEHICULO_EN_USO,
+                "El vehiculo tiene guias o infracciones asociadas: " + id
+            );
+        }
         // Los archivos se vinculan sin FK: hay que borrarlos a mano
         InspeccionTecnicaVehicular itv =
             vehiculo.getInspeccionTecnicaVehicular();
