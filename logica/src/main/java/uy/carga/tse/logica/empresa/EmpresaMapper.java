@@ -1,6 +1,7 @@
 package uy.carga.tse.logica.empresa;
 
 import java.util.Arrays;
+import java.util.List;
 import org.mapstruct.Context;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -28,7 +29,7 @@ public abstract class EmpresaMapper {
     @Mapping(target = "vehiculos", ignore = true)
     @Mapping(target = "guias", ignore = true)
     @Mapping(target = "infracciones", ignore = true)
-    @Mapping(target = "permiso", ignore = true)
+    @Mapping(target = "permisos", ignore = true)
     @Mapping(target = "fechaBaja", ignore = true)
     public abstract Empresa aEntidad(CrearEmpresaDto dto);
 
@@ -38,7 +39,7 @@ public abstract class EmpresaMapper {
     @Mapping(target = "vehiculos", ignore = true)
     @Mapping(target = "guias", ignore = true)
     @Mapping(target = "infracciones", ignore = true)
-    @Mapping(target = "permiso", ignore = true)
+    @Mapping(target = "permisos", ignore = true)
     @Mapping(target = "fechaBaja", ignore = true)
     public abstract void actualizar(
         ModificarEmpresaDto dto,
@@ -47,9 +48,16 @@ public abstract class EmpresaMapper {
 
     public abstract ResumenEmpresaDto aResumen(Empresa empresa);
 
-    /** El permiso viene con la empresa (@OneToOne inverso, siempre cargado). */
+    /** Los permisos los trae aparte quien llama (la coleccion es lazy). */
+    @Mapping(target = "permisos", source = "permisos")
     public abstract DetalleEmpresaDto aDetalle(
         Empresa empresa,
+        List<Permiso> permisos,
+        @Context Adjuntos adjuntos
+    );
+
+    public abstract List<DetallePermisoDto> aDetallePermisos(
+        List<Permiso> permisos,
         @Context Adjuntos adjuntos
     );
 

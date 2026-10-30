@@ -29,10 +29,9 @@ public interface InfraccionRepositorio
      * Con todo lo que lee InfraccionMapper#aDetalle: empresa, vehiculo,
      * descargo y resolucion. Sin alias en los join fetch: Hibernate corre con
      * JPQL estricto y los rechaza ("aliased fetch join"), asi que lo que
-     * cuelga de la empresa y del vehiculo (@OneToOne inversos: permiso, ITV y
-     * PNC) y el autor del descargo y de la resolucion (eager) lo carga
-     * aparte, con una consulta por cada uno. Es un unico registro, asi que
-     * son pocas consultas chicas.
+     * cuelga del vehiculo (@OneToOne inversos: ITV y PNC) y el autor del
+     * descargo y de la resolucion (eager) lo carga aparte, con una consulta
+     * por cada uno. Es un unico registro, asi que son pocas consultas chicas.
      */
     @Query(
         "select i from Infraccion i" +

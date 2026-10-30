@@ -3,7 +3,6 @@ package uy.carga.tse.logica.estadistica;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -87,13 +86,12 @@ class EstadisticaPublicaServicioTest {
     }
 
     @Test
-    void agrupaLasEmpresasPorRubroYPorEstadoDelPermiso() {
+    void agrupaLasEmpresasPorRubro() {
         for (int i = 0; i < 6; i++) {
             empresas.add(
                 new FilaEmpresaPublica(
                     UUID.randomUUID(),
                     Rubro.FORESTAL,
-                    HOY.plusDays(i),
                     2L,
                     new BigDecimal("30000")
                 )
@@ -104,7 +102,6 @@ class EstadisticaPublicaServicioTest {
                 new FilaEmpresaPublica(
                     UUID.randomUUID(),
                     Rubro.ALIMENTOS,
-                    i < 3 ? null : HOY.minusDays(1),
                     0L,
                     null
                 )
@@ -120,16 +117,6 @@ class EstadisticaPublicaServicioTest {
         assertEquals(new BigDecimal("180000"), forestal.valor());
         assertEquals(0L, fila(e.empresasPorRubro(), "OTRO").empresas());
         assertEquals(11L, e.empresasPorRubro().total().empresas());
-
-        // 6 vigentes (vence hoy cuenta como vigente). Las 2 vencidas y las 3
-        // sin permiso se suprimen, pero juntas llegan a 5: no hace falta
-        // suprimir las vigentes
-        CeldaEstadisticaDto vigentes = fila(e.empresasPorPermiso(), "VIGENTE");
-        assertFalse(vigentes.suprimida());
-        assertEquals(6L, vigentes.empresas());
-        assertTrue(fila(e.empresasPorPermiso(), "VENCIDO").suprimida());
-        assertTrue(fila(e.empresasPorPermiso(), "SIN_PERMISO").suprimida());
-        assertEquals(11L, e.empresasPorPermiso().total().empresas());
     }
 
     @Test
@@ -188,21 +175,5 @@ class EstadisticaPublicaServicioTest {
         );
         assertEquals(15L, exceso.cantidad());
         assertNull(exceso.valor());
-    }
-
-    @Test
-    void estadoPermisoTomaElVencimientoComoUltimoDiaValido() {
-        assertEquals(
-            "VIGENTE",
-            EstadisticaPublicaServicio.estadoPermiso(HOY, HOY)
-        );
-        assertEquals(
-            "VENCIDO",
-            EstadisticaPublicaServicio.estadoPermiso(HOY.minusDays(1), HOY)
-        );
-        assertEquals(
-            "SIN_PERMISO",
-            EstadisticaPublicaServicio.estadoPermiso(null, HOY)
-        );
     }
 }

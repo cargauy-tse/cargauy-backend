@@ -10,8 +10,8 @@ import uy.carga.tse.datatypes.empresa.CrearEmpresaDto;
 import uy.carga.tse.datatypes.empresa.DetalleEmpresaDto;
 import uy.carga.tse.datatypes.empresa.ModificarEmpresaDto;
 import uy.carga.tse.datatypes.empresa.ResumenEmpresaDto;
+import uy.carga.tse.datatypes.permiso.DatosPermisoDto;
 import uy.carga.tse.datatypes.permiso.DetallePermisoDto;
-import uy.carga.tse.datatypes.permiso.ReemplazarPermisoDto;
 import uy.carga.tse.datatypes.permiso.ValidacionPermisoDto;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoSubido;
 import uy.carga.tse.logica.comun.excepciones.ConflictoException;
@@ -69,20 +69,49 @@ public interface EmpresaServicioLocal {
     List<ResumenEmpresaDto> listarMias();
 
     /**
-     * Crea o reemplaza el permiso de la empresa. Solo para sus encargados. El
-     * archivo tiene que ser un PDF.
+     * Agrega un permiso a la empresa, que puede tener varios vigentes a la
+     * vez. Solo para sus encargados y si no esta dada de baja. El archivo
+     * tiene que ser un PDF.
+     *
+     * @throws ConflictoException con CODIGO_PERMISO_EN_USO si la empresa ya
+     *         tiene un permiso con ese codigo, o EMPRESA_DADA_DE_BAJA
+     * @throws ValidacionNegocioException con PERMISO_NO_PDF o FECHA_INVALIDA
      */
-    DetallePermisoDto reemplazarPermiso(
+    DetallePermisoDto crearPermiso(
         UUID empresaId,
-        ReemplazarPermisoDto dto,
+        DatosPermisoDto dto,
         ArchivoSubido archivo
     );
 
     /**
+     * Reemplaza los datos y el archivo de un permiso de la empresa. Mismas
+     * condiciones que {@link #crearPermiso}.
+     *
+     * @throws RecursoNoEncontradoException con PERMISO_NO_ENCONTRADO si no es
+     *         un permiso de la empresa
+     */
+    DetallePermisoDto reemplazarPermiso(
+        UUID empresaId,
+        UUID permisoId,
+        DatosPermisoDto dto,
+        ArchivoSubido archivo
+    );
+
+    /**
+     * Elimina un permiso de la empresa con su archivo. Solo para sus
+     * encargados y si no esta dada de baja.
+     *
+     * @throws RecursoNoEncontradoException con PERMISO_NO_ENCONTRADO si no es
+     *         un permiso de la empresa
+     */
+    void eliminarPermiso(UUID empresaId, UUID permisoId);
+
+    /**
      * Caso de uso "Validar permiso de empresa": consulta publica (sin sesion)
-     * con los datos impresos en el permiso. Solo informa el estado de
-     * habilitacion (R17). Si el numero no existe o el codigo no coincide
-     * responde NO_ENCONTRADO, sin distinguir un caso del otro.
+     * con los datos impresos en el permiso. Solo informa el estado del permiso
+     * de la empresa con ese codigo (R17). Si el numero no existe o ningun
+     * permiso de la empresa tiene ese codigo responde NO_ENCONTRADO, sin
+     * distinguir un caso del otro.
      */
     ValidacionPermisoDto validarPermiso(String numero, String codigo);
 }

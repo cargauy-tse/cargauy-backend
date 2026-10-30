@@ -16,11 +16,11 @@ Stack: Java 25, Jakarta EE 11 on WildFly 41, Hibernate 7 + Jakarta Data reposito
 
 ## Tests
 
-- JUnit 5 + Mockito, no container. Single test: `mvn -pl logica -am test -Dtest=EmpresaServicioTest#creaElPermisoSiNoTiene -Dsurefire.failIfNoSpecifiedTests=false`
+- JUnit 5 + Mockito, no container. Single test: `mvn -pl logica -am test -Dtest=EmpresaServicioTest#creaUnPermisoAunqueYaTengaOtros -Dsurefire.failIfNoSpecifiedTests=false`
 - EJBs are tested by `new`-ing them and assigning mocks to their `@Inject` / `@Resource` fields directly, so keep injected fields package-private (not `private`).
 - Singletons that read env vars expose `iniciar(Function<String,String> entorno)` (called with `System::getenv` from `@PostConstruct`) so tests can inject values. Follow this for new env-dependent beans.
 - Use real mappers in tests (`servicio.xMapper = new XMapperImpl()`), never mocks.
-- Test method names are Spanish camelCase sentences (`creaElPermisoSiNoTiene`).
+- Test method names are Spanish camelCase sentences (`creaUnPermisoAunqueYaTengaOtros`).
 
 ## Conventions
 

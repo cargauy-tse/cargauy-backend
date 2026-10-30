@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -31,8 +32,8 @@ import uy.carga.tse.datatypes.empresa.DetalleEmpresaDto;
 import uy.carga.tse.datatypes.empresa.ModificarEmpresaDto;
 import uy.carga.tse.datatypes.empresa.ResumenEmpresaDto;
 import uy.carga.tse.datatypes.error.CodigoError;
+import uy.carga.tse.datatypes.permiso.DatosPermisoDto;
 import uy.carga.tse.datatypes.permiso.DetallePermisoDto;
-import uy.carga.tse.datatypes.permiso.ReemplazarPermisoDto;
 import uy.carga.tse.entidades.Archivo;
 import uy.carga.tse.entidades.Empresa;
 import uy.carga.tse.entidades.EntidadBase;
@@ -53,7 +54,7 @@ import uy.carga.tse.logica.usuario.UsuarioServicioLocal;
 class EmpresaServicioTest {
 
     private static final UUID USUARIO_ID = UUID.randomUUID();
-    private static final ReemplazarPermisoDto DATOS = new ReemplazarPermisoDto(
+    private static final DatosPermisoDto DATOS = new DatosPermisoDto(
         "ABC123",
         "2027-12-31"
     );
@@ -104,11 +105,12 @@ class EmpresaServicioTest {
     }
 
     @Test
-    void creaElPermisoSiNoTiene() {
+    void creaUnPermisoAunqueYaTengaOtros() {
         comoEncargado(true);
         archivoSubidoDeTipo("application/pdf");
+        permisosDeLaEmpresa(permiso("OTRO-1"), permiso("OTRO-2"));
 
-        DetallePermisoDto detalle = servicio.reemplazarPermiso(
+        DetallePermisoDto detalle = servicio.crearPermiso(
             empresa.getId(),
             DATOS,
             SUBIDO
@@ -123,15 +125,29 @@ class EmpresaServicioTest {
     }
 
     @Test
-    void reemplazaElPermisoExistente() {
+    void noCreaUnPermisoConElCodigoDeOtroDeLaEmpresa() {
+        comoEncargado(true);
+        permisosDeLaEmpresa(permiso(" abc123 "));
+
+        ConflictoException e = assertThrows(ConflictoException.class, () ->
+            servicio.crearPermiso(empresa.getId(), DATOS, SUBIDO)
+        );
+
+        assertEquals(CodigoError.CODIGO_PERMISO_EN_USO, e.codigo());
+        verify(servicio.permisoRepositorio, never()).insert(any());
+        verifyNoInteractions(servicio.servicioArchivos);
+    }
+
+    @Test
+    void reemplazaElPermisoIndicado() {
         comoEncargado(true);
         archivoSubidoDeTipo("application/pdf");
-        Permiso existente = conId(new Permiso());
-        existente.setEmpresa(empresa);
-        empresa.setPermiso(existente);
+        Permiso existente = permiso("VIEJO");
+        permisoDeLaEmpresa(existente);
 
         DetallePermisoDto detalle = servicio.reemplazarPermiso(
             empresa.getId(),
+            existente.getId(),
             DATOS,
             SUBIDO
         );
@@ -148,12 +164,98 @@ class EmpresaServicioTest {
     }
 
     @Test
+    void reemplazarConservandoElCodigoNoEsConflicto() {
+        comoEncargado(true);
+        archivoSubidoDeTipo("application/pdf");
+        Permiso existente = permiso("ABC123");
+        permisoDeLaEmpresa(existente);
+        permisosDeLaEmpresa(existente, permiso("OTRO"));
+
+        servicio.reemplazarPermiso(
+            empresa.getId(),
+            existente.getId(),
+            DATOS,
+            SUBIDO
+        );
+
+        verify(servicio.permisoRepositorio).update(existente);
+    }
+
+    @Test
+    void noReemplazaConElCodigoDeOtroPermisoDeLaEmpresa() {
+        comoEncargado(true);
+        Permiso existente = permiso("VIEJO");
+        permisoDeLaEmpresa(existente);
+        permisosDeLaEmpresa(existente, permiso("ABC123"));
+
+        ConflictoException e = assertThrows(ConflictoException.class, () ->
+            servicio.reemplazarPermiso(
+                empresa.getId(),
+                existente.getId(),
+                DATOS,
+                SUBIDO
+            )
+        );
+
+        assertEquals(CodigoError.CODIGO_PERMISO_EN_USO, e.codigo());
+        assertEquals("VIEJO", existente.getCodigoValidacion());
+        verify(servicio.permisoRepositorio, never()).update(any());
+    }
+
+    @Test
+    void noReemplazaUnPermisoDeOtraEmpresa() {
+        comoEncargado(true);
+        UUID ajeno = UUID.randomUUID();
+
+        RecursoNoEncontradoException e = assertThrows(
+            RecursoNoEncontradoException.class,
+            () ->
+                servicio.reemplazarPermiso(
+                    empresa.getId(),
+                    ajeno,
+                    DATOS,
+                    SUBIDO
+                )
+        );
+
+        assertEquals(CodigoError.PERMISO_NO_ENCONTRADO, e.codigo());
+        verify(servicio.permisoRepositorio).deEmpresa(ajeno, empresa.getId());
+        verifyNoInteractions(servicio.servicioArchivos);
+    }
+
+    @Test
+    void eliminaElPermisoConSusArchivos() {
+        comoEncargado(true);
+        Permiso existente = permiso("ABC123");
+        permisoDeLaEmpresa(existente);
+
+        servicio.eliminarPermiso(empresa.getId(), existente.getId());
+
+        verify(servicio.servicioArchivos).eliminarTodos(existente);
+        verify(servicio.permisoRepositorio).delete(existente);
+    }
+
+    @Test
+    void noEliminaUnPermisoDeOtraEmpresa() {
+        comoEncargado(true);
+
+        RecursoNoEncontradoException e = assertThrows(
+            RecursoNoEncontradoException.class,
+            () -> servicio.eliminarPermiso(empresa.getId(), UUID.randomUUID())
+        );
+
+        assertEquals(CodigoError.PERMISO_NO_ENCONTRADO, e.codigo());
+        verify(servicio.permisoRepositorio, never()).delete(any());
+        verifyNoInteractions(servicio.servicioArchivos);
+    }
+
+    @Test
     void rechazaArchivosQueNoSonPdf() {
         comoEncargado(true);
         archivoSubidoDeTipo("image/png");
 
         assertThrows(ValidacionNegocioException.class, () ->
-            servicio.reemplazarPermiso(empresa.getId(), DATOS, SUBIDO)
+            servicio.crearPermiso(empresa.getId(), DATOS, SUBIDO)
         );
     }
 
@@ -163,7 +265,7 @@ class EmpresaServicioTest {
 
         RecursoNoEncontradoException e = assertThrows(
             RecursoNoEncontradoException.class,
-            () -> servicio.reemplazarPermiso(empresa.getId(), DATOS, SUBIDO)
+            () -> servicio.crearPermiso(empresa.getId(), DATOS, SUBIDO)
         );
         assertEquals(CodigoError.EMPRESA_NO_ENCONTRADA, e.codigo());
         verifyNoInteractions(servicio.servicioArchivos);
@@ -216,7 +318,6 @@ class EmpresaServicioTest {
 
     @Test
     void eliminarEmpresaLaDaDeBajaSinBorrarNada() {
-        empresa.setPermiso(conId(new Permiso()));
         servicio.reloj = Clock.fixed(BAJA, ZoneOffset.UTC);
 
         servicio.eliminarEmpresa(empresa.getId());
@@ -263,12 +364,12 @@ class EmpresaServicioTest {
     }
 
     @Test
-    void noSeCargaElPermisoDeUnaEmpresaDadaDeBaja() {
+    void noSeCarganPermisosEnUnaEmpresaDadaDeBaja() {
         comoEncargado(true);
         empresa.setFechaBaja(BAJA);
 
         ConflictoException e = assertThrows(ConflictoException.class, () ->
-            servicio.reemplazarPermiso(empresa.getId(), DATOS, SUBIDO)
+            servicio.crearPermiso(empresa.getId(), DATOS, SUBIDO)
         );
 
         assertEquals(CodigoError.EMPRESA_DADA_DE_BAJA, e.codigo());
@@ -277,41 +378,39 @@ class EmpresaServicioTest {
     }
 
     @Test
-    void obtenerIncluyeElPermisoConLaUrlDeSuArchivo() {
-        Permiso permiso = permisoConArchivo();
+    void obtenerIncluyeLosPermisosConLaUrlDeSuArchivo() {
+        Permiso conArchivo = permiso("ABC123");
+        Permiso sinArchivo = permiso("XYZ789");
+        permisosDeLaEmpresa(conArchivo, sinArchivo);
+        adjuntosDe(conArchivo, sinArchivo);
 
         DetalleEmpresaDto detalle = servicio.obtener(empresa.getId());
 
-        assertEquals(permiso.getId(), detalle.permiso().id());
-        assertEquals("ABC123", detalle.permiso().codigoValidacion());
-        assertEquals("permiso.pdf", detalle.permiso().nombreArchivo());
-        assertEquals(URL_ARCHIVO, detalle.permiso().urlArchivo());
+        assertEquals(2, detalle.permisos().size());
+        DetallePermisoDto primero = detalle.permisos().get(0);
+        assertEquals(conArchivo.getId(), primero.id());
+        assertEquals("ABC123", primero.codigoValidacion());
+        assertEquals("permiso.pdf", primero.nombreArchivo());
+        assertEquals(URL_ARCHIVO, primero.urlArchivo());
+        DetallePermisoDto segundo = detalle.permisos().get(1);
+        assertEquals(sinArchivo.getId(), segundo.id());
+        assertNull(segundo.nombreArchivo());
+        assertNull(segundo.urlArchivo());
     }
 
     @Test
-    void obtenerSinPermisoNoLoIncluye() {
+    void obtenerSinPermisosDevuelveLaListaVacia() {
         DetalleEmpresaDto detalle = servicio.obtener(empresa.getId());
 
-        assertNull(detalle.permiso());
+        assertTrue(detalle.permisos().isEmpty());
         verify(servicio.servicioArchivos, never()).url(any());
     }
 
     @Test
-    void obtenerPermisoSinArchivoNoTieneUrl() {
-        Permiso permiso = conId(new Permiso());
-        empresa.setPermiso(permiso);
-
-        DetalleEmpresaDto detalle = servicio.obtener(empresa.getId());
-
-        assertEquals(permiso.getId(), detalle.permiso().id());
-        assertNull(detalle.permiso().nombreArchivo());
-        assertNull(detalle.permiso().urlArchivo());
-        verify(servicio.servicioArchivos, never()).url(any());
-    }
-
-    @Test
-    void modificarEmpresaIncluyeElPermiso() {
-        permisoConArchivo();
+    void modificarEmpresaIncluyeLosPermisos() {
+        Permiso permiso = permiso("ABC123");
+        permisosDeLaEmpresa(permiso);
+        adjuntosDe(permiso);
         when(servicio.empresaRepositorio.update(empresa)).thenReturn(empresa);
 
         DetalleEmpresaDto detalle = servicio.modificarEmpresa(
@@ -326,7 +425,7 @@ class EmpresaServicioTest {
         );
 
         assertEquals("Nueva", detalle.nombre());
-        assertEquals(URL_ARCHIVO, detalle.permiso().urlArchivo());
+        assertEquals(URL_ARCHIVO, detalle.permisos().get(0).urlArchivo());
     }
 
     @Test
@@ -440,12 +539,12 @@ class EmpresaServicioTest {
     }
 
     @Test
-    void crearEmpresaNoTienePermiso() {
+    void crearEmpresaNoTienePermisos() {
         insertarEmpresas();
 
         DetalleEmpresaDto detalle = servicio.crearEmpresa(alta("123", CI));
 
-        assertNull(detalle.permiso());
+        assertTrue(detalle.permisos().isEmpty());
         verifyNoInteractions(servicio.permisoRepositorio);
     }
 
@@ -557,24 +656,46 @@ class EmpresaServicioTest {
         );
     }
 
-    /** Permiso de la empresa con un archivo adjunto. */
-    private Permiso permisoConArchivo() {
+    private static Permiso permiso(String codigo) {
         Permiso permiso = conId(new Permiso());
-        permiso.setCodigoValidacion("ABC123");
-        empresa.setPermiso(permiso);
+        permiso.setCodigoValidacion(codigo);
+        return permiso;
+    }
+
+    /** Los permisos que el repositorio da para la empresa. */
+    private void permisosDeLaEmpresa(Permiso... permisos) {
+        when(
+            servicio.permisoRepositorio.porEmpresa(empresa.getId())
+        ).thenReturn(List.of(permisos));
+    }
+
+    /** Un permiso que el repositorio encuentra como de la empresa. */
+    private void permisoDeLaEmpresa(Permiso permiso) {
+        when(
+            servicio.permisoRepositorio.deEmpresa(
+                permiso.getId(),
+                empresa.getId()
+            )
+        ).thenReturn(Optional.of(permiso));
+    }
+
+    /** Adjuntos de esos permisos: solo el primero tiene archivo. */
+    private void adjuntosDe(Permiso... permisos) {
         Archivo archivo = conId(new Archivo());
         archivo.setNombre("permiso.pdf");
         when(
-            servicio.servicioArchivos.adjuntos(Permiso.ADJUNTO_ARCHIVO, permiso)
+            servicio.servicioArchivos.adjuntos(
+                Permiso.ADJUNTO_ARCHIVO,
+                permisos
+            )
         ).thenReturn(
             Adjuntos.vacio().con(
-                permiso,
+                permisos[0],
                 Permiso.ADJUNTO_ARCHIVO,
                 archivo,
                 URL_ARCHIVO
             )
         );
-        return permiso;
     }
 
     private void comoEncargado(boolean gestiona) {

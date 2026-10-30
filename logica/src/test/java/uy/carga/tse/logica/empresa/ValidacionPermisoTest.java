@@ -14,6 +14,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,6 +40,7 @@ class ValidacionPermisoTest {
     @BeforeEach
     void preparar() {
         servicio.empresaRepositorio = mock(EmpresaRepositorio.class);
+        servicio.permisoRepositorio = mock(PermisoRepositorio.class);
         servicio.reloj = Clock.fixed(AHORA, ZoneOffset.UTC);
 
         empresa.setNombre("Transportes del Sur");
@@ -47,7 +49,7 @@ class ValidacionPermisoTest {
         permiso.setCodigoValidacion(CODIGO);
         permiso.setFechaVencimiento(HOY.plusMonths(6));
         permiso.setEmpresa(empresa);
-        empresa.setPermiso(permiso);
+        permisosDeLaEmpresa(permiso);
 
         when(servicio.empresaRepositorio.porNumero(anyString())).thenReturn(
             Optional.empty()
@@ -131,8 +133,27 @@ class ValidacionPermisoTest {
     }
 
     @Test
-    void noEncuentraSiLaEmpresaNoCargoElPermiso() {
-        empresa.setPermiso(null);
+    void informaElPermisoQueTieneEseCodigoEntreVarios() {
+        Permiso vencido = conId(new Permiso());
+        vencido.setCodigoValidacion("MTOP-2025-VIEJO");
+        vencido.setFechaVencimiento(HOY.minusDays(1));
+        permisosDeLaEmpresa(permiso, vencido);
+
+        ValidacionPermisoDto vigente = servicio.validarPermiso(NUMERO, CODIGO);
+        ValidacionPermisoDto viejo = servicio.validarPermiso(
+            NUMERO,
+            "MTOP-2025-VIEJO"
+        );
+
+        assertEquals(ResultadoValidacionPermiso.VIGENTE, vigente.resultado());
+        assertEquals(HOY.plusMonths(6), vigente.fechaVencimiento());
+        assertEquals(ResultadoValidacionPermiso.VENCIDO, viejo.resultado());
+        assertEquals(HOY.minusDays(1), viejo.fechaVencimiento());
+    }
+
+    @Test
+    void noEncuentraSiLaEmpresaNoCargoPermisos() {
+        permisosDeLaEmpresa();
 
         assertEquals(
             ResultadoValidacionPermiso.NO_ENCONTRADO,
@@ -146,5 +167,11 @@ class ValidacionPermisoTest {
         assertFalse(EmpresaServicio.codigoCoincide("Abc-1", "Abc-2"));
         assertFalse(EmpresaServicio.codigoCoincide("Abc-1", "Abc-1x"));
         assertFalse(EmpresaServicio.codigoCoincide(null, "Abc-1"));
+    }
+
+    private void permisosDeLaEmpresa(Permiso... permisos) {
+        when(
+            servicio.permisoRepositorio.porEmpresa(empresa.getId())
+        ).thenReturn(List.of(permisos));
     }
 }

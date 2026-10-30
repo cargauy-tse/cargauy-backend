@@ -36,13 +36,6 @@ public class EstadisticaPublicaServicio
 
     static final ZoneId ZONA = ZoneId.of("America/Montevideo");
 
-    /** Claves de la tabla de empresas por permiso. */
-    static final List<String> ESTADOS_PERMISO = List.of(
-        "VIGENTE",
-        "VENCIDO",
-        "SIN_PERMISO"
-    );
-
     @Inject
     EstadisticaRepositorio repositorio;
 
@@ -60,23 +53,12 @@ public class EstadisticaPublicaServicio
             Rubro::name,
             true
         );
-        TablaAgregada<String> porPermiso = new TablaAgregada<>(
-            ESTADOS_PERMISO,
-            estado -> estado,
-            false
-        );
         for (FilaEmpresaPublica fila : repositorio.empresasActivas()) {
             porRubro.sumar(
                 fila.rubro(),
                 fila.empresaId(),
                 fila.vehiculos() == null ? 0 : fila.vehiculos(),
                 fila.capacidad()
-            );
-            porPermiso.sumar(
-                estadoPermiso(fila.vencimientoPermiso(), hoy),
-                fila.empresaId(),
-                1,
-                null
             );
         }
 
@@ -137,18 +119,9 @@ public class EstadisticaPublicaServicio
             hoy,
             ahora,
             porRubro.publicar(UMBRAL_EMPRESAS),
-            porPermiso.publicar(UMBRAL_EMPRESAS),
             porMes.publicar(UMBRAL_EMPRESAS),
             porTipoCarga.publicar(UMBRAL_EMPRESAS),
             porTipoInfraccion.publicar(UMBRAL_EMPRESAS)
         );
-    }
-
-    /** El permiso vale hasta el dia de vencimiento inclusive. */
-    static String estadoPermiso(LocalDate vencimiento, LocalDate hoy) {
-        if (vencimiento == null) {
-            return "SIN_PERMISO";
-        }
-        return vencimiento.isBefore(hoy) ? "VENCIDO" : "VIGENTE";
     }
 }

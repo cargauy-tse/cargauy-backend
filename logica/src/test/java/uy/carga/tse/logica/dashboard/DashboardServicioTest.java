@@ -45,9 +45,7 @@ class DashboardServicioTest {
     void preparar() {
         servicio.reloj = Clock.fixed(AHORA, ZoneOffset.UTC);
         servicio.consultas = mock(DashboardConsultas.class);
-        when(servicio.consultas.empresas(any())).thenReturn(
-            new ConteoHabilitacion(4, 3)
-        );
+        when(servicio.consultas.empresas()).thenReturn(4L);
         when(servicio.consultas.vehiculos(any())).thenReturn(
             new ConteoHabilitacion(10, 7)
         );
@@ -62,7 +60,7 @@ class DashboardServicioTest {
         assertEquals(HOY, dashboard.fechaHabilitacion());
         assertEquals("MES", dashboard.granularidad());
         assertEquals(12, dashboard.viajesPorPeriodo().size());
-        verify(servicio.consultas).empresas(HOY);
+        verify(servicio.consultas).empresas();
         verify(servicio.consultas).vehiculos(HOY);
     }
 
@@ -172,7 +170,7 @@ class DashboardServicioTest {
                 .orElseThrow()
                 .viajes()
         );
-        assertEquals(4, dashboard.empresas().registrados());
+        assertEquals(4, dashboard.empresas());
         assertEquals(7, dashboard.vehiculos().habilitados());
     }
 

@@ -20,13 +20,13 @@ import uy.carga.tse.entidades.enums.EstadoInfraccion;
 @Transactional
 @Repository
 public interface EstadisticaRepositorio extends DataRepository<Empresa, UUID> {
-    /** Empresas activas con su permiso y el total de sus vehiculos. */
+    /** Empresas activas con el total de sus vehiculos. */
     @Query(
         "select new uy.carga.tse.logica.estadistica.FilaEmpresaPublica(" +
-            " e.id, e.rubro, p.fechaVencimiento, count(v), sum(v.capacidad))" +
-            " from Empresa e left join e.permiso p left join e.vehiculos v" +
+            " e.id, e.rubro, count(v), sum(v.capacidad))" +
+            " from Empresa e left join e.vehiculos v" +
             " where e.fechaBaja is null" +
-            " group by e.id, e.rubro, p.fechaVencimiento"
+            " group by e.id, e.rubro"
     )
     List<FilaEmpresaPublica> empresasActivas();
 

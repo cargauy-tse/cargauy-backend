@@ -32,7 +32,7 @@ class CsvDashboardTest {
             ),
             Instant.parse("2026-10-26T01:00:00Z"),
             dia,
-            new HabilitacionDto(4, 3),
+            4,
             new HabilitacionDto(10, 7),
             "DIA",
             List.of(
@@ -61,7 +61,8 @@ class CsvDashboardTest {
             )
         );
         assertTrue(lineas.contains("filtros;;zona_origen;TODAS"));
-        assertTrue(lineas.contains("empresas;2026-10-01;habilitadas;3"));
+        assertTrue(lineas.contains("empresas;2026-10-01;registradas;4"));
+        assertTrue(lineas.contains("vehiculos;2026-10-01;habilitados;7"));
         assertTrue(
             lineas.contains(
                 "viajes_por_dia;2026-10-01 a 2026-10-01;peso_kg;1500.500"

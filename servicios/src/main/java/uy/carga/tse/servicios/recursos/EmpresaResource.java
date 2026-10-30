@@ -32,8 +32,8 @@ import uy.carga.tse.datatypes.empresa.ModificarEmpresaDto;
 import uy.carga.tse.datatypes.empresa.ResumenEmpresaDto;
 import uy.carga.tse.datatypes.paginacion.PaginaDto;
 import uy.carga.tse.datatypes.paginacion.PaginacionParams;
+import uy.carga.tse.datatypes.permiso.DatosPermisoDto;
 import uy.carga.tse.datatypes.permiso.DetallePermisoDto;
-import uy.carga.tse.datatypes.permiso.ReemplazarPermisoDto;
 import uy.carga.tse.entidades.enums.Roles;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoSubido;
 import uy.carga.tse.logica.empresa.EmpresaServicioLocal;
@@ -147,7 +147,7 @@ public class EmpresaResource {
 
     /**
      * Baja logica: la empresa y su historia se conservan, pero ya no puede
-     * modificarse ni registrar vehiculos, guias o permiso.
+     * modificarse ni registrar vehiculos, guias o permisos.
      */
     @DELETE
     @Path("/{id}")
@@ -158,26 +158,69 @@ public class EmpresaResource {
     }
 
     /**
-     * Crea o reemplaza el permiso de la empresa (multipart: codigoValidacion,
-     * fechaVencimiento en formato yyyy-MM-dd y archivo PDF). Solo para los
-     * encargados de la empresa.
+     * Agrega un permiso a la empresa (multipart: codigoValidacion,
+     * fechaVencimiento en formato yyyy-MM-dd y archivo PDF). Una empresa
+     * puede tener varios vigentes a la vez; el codigo no se repite dentro de
+     * la empresa. Solo para los encargados de la empresa.
      */
+    @POST
+    @Path("/{id}/permisos")
+    @Consumes(MediaType.MULTIPART_FORM_DATA)
+    @RolesAllowed(Roles.ENCARGADO_EMPRESA)
+    public Response crearPermiso(
+        @PathParam("id") UUID id,
+        @BeanParam @Valid DatosPermisoDto dto,
+        @FormParam("archivo") @NotNull EntityPart archivo
+    ) {
+        DetallePermisoDto creado = empresaServicio.crearPermiso(
+            id,
+            dto,
+            subido(archivo)
+        );
+        return Response.created(
+            uriInfo
+                .getAbsolutePathBuilder()
+                .path(creado.id().toString())
+                .build()
+        )
+            .entity(creado)
+            .build();
+    }
+
+    /** Reemplaza los datos y el archivo de un permiso (mismo multipart). */
     @PUT
-    @Path("/{id}/permiso")
+    @Path("/{id}/permisos/{permisoId}")
     @Consumes(MediaType.MULTIPART_FORM_DATA)
     @RolesAllowed(Roles.ENCARGADO_EMPRESA)
     public DetallePermisoDto reemplazarPermiso(
         @PathParam("id") UUID id,
-        @BeanParam @Valid ReemplazarPermisoDto dto,
+        @PathParam("permisoId") UUID permisoId,
+        @BeanParam @Valid DatosPermisoDto dto,
         @FormParam("archivo") @NotNull EntityPart archivo
     ) {
         return empresaServicio.reemplazarPermiso(
             id,
+            permisoId,
             dto,
-            new ArchivoSubido(
-                archivo.getFileName().orElse(null),
-                archivo.getContent()
-            )
+            subido(archivo)
+        );
+    }
+
+    @DELETE
+    @Path("/{id}/permisos/{permisoId}")
+    @RolesAllowed(Roles.ENCARGADO_EMPRESA)
+    public Response eliminarPermiso(
+        @PathParam("id") UUID id,
+        @PathParam("permisoId") UUID permisoId
+    ) {
+        empresaServicio.eliminarPermiso(id, permisoId);
+        return Response.noContent().build();
+    }
+
+    private static ArchivoSubido subido(EntityPart archivo) {
+        return new ArchivoSubido(
+            archivo.getFileName().orElse(null),
+            archivo.getContent()
         );
     }
 }

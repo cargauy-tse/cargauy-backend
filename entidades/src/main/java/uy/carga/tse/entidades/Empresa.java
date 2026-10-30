@@ -6,7 +6,6 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.OneToMany;
-import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -46,11 +45,8 @@ public class Empresa extends EntidadBase {
     @Column(name = "fecha_baja")
     private Instant fechaBaja;
 
-    // Inverso: se carga siempre (no puede ser lazy). Las consultas que
-    // devuelven empresas lo traen con join para no hacer una consulta extra
-    // por empresa
-    @OneToOne(mappedBy = "empresa")
-    private Permiso permiso;
+    @OneToMany(mappedBy = "empresa")
+    private List<Permiso> permisos = new ArrayList<>();
 
     @ManyToMany(mappedBy = "empresas")
     private Set<Chofer> choferes = new HashSet<>();

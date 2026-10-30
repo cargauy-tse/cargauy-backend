@@ -9,14 +9,15 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * Datos del permiso de una empresa, recibidos como campos de un multipart
- * (con {@code @BeanParam}). La fecha va en formato ISO (yyyy-MM-dd).
+ * Datos de un permiso de una empresa, al crearlo o reemplazarlo, recibidos
+ * como campos de un multipart (con {@code @BeanParam}). La fecha va en formato
+ * ISO (yyyy-MM-dd).
  */
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-public class ReemplazarPermisoDto {
+public class DatosPermisoDto {
 
     @FormParam("codigoValidacion")
     @NotBlank

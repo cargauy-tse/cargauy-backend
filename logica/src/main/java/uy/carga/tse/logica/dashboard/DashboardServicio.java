@@ -34,7 +34,7 @@ import uy.carga.tse.logica.comun.Fechas;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 
 /**
- * Dashboard de autoridades (CU 31 y 32): cantidad de empresas y vehiculos
+ * Dashboard de autoridades (CU 31 y 32): cantidad de empresas, vehiculos
  * habilitados, viajes por periodo, volumen de carga por rubro, infracciones
  * detectadas por tipo y tasa de confirmadas sobre detectadas. Las autoridades
  * ven los datos sin agregar por umbral (AC05 aplica solo a lo publico).
@@ -91,7 +91,7 @@ public class DashboardServicio implements DashboardServicioLocal {
             filtros(filtro),
             ahora,
             hoy,
-            habilitacion(consultas.empresas(hoy)),
+            consultas.empresas(),
             habilitacion(consultas.vehiculos(hoy)),
             granularidad.name(),
             serie,

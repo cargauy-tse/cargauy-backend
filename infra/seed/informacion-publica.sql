@@ -13,13 +13,12 @@
 -- empresas de seed.sh no se veria nada, asi que esto agrega 26 empresas
 -- ficticias ("Carga Demo NN") que por si solas dejan cada celda con 0 o con
 -- al menos 5 empresas. Las de seed.sh solo suman a celdas que ya tienen 5 o
--- mas (Transportes Rodo: Agropecuario, permiso vigente; Fletes Nortenos:
--- Forestal, sin permiso):
+-- mas (Transportes Rodo: Agropecuario; Fletes Nortenos: Forestal):
 --
 --   Rubros: Agropecuario 6 (1 a 6), Construccion 5 (7 a 11), Alimentos 5
 --     (12 a 16), Combustibles 5 (17 a 21), Forestal 5 (22 a 26).
---   Permisos: 16 vigentes (1 a 16), 5 vencidos (17 a 21) y 5 sin permiso
---     (22 a 26).
+--   Permisos (para la validacion, no se publican): 16 vigentes (1 a 16), 5
+--     vencidos (17 a 21) y 5 sin permiso (22 a 26).
 --   Viajes finalizados en los ultimos 12 meses: las empresas 1 a 10 todos los
 --     meses, las demas solo los ultimos 3. Combustibles hace carga PELIGROSA;
 --     el resto se reparte entre GENERAL, GRANEL y REFRIGERADA.
