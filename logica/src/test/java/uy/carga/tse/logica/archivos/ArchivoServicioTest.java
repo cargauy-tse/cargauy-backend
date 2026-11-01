@@ -7,8 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -36,8 +39,10 @@ import uy.carga.tse.entidades.EntidadBase;
 import uy.carga.tse.entidades.InspeccionTecnicaVehicular;
 import uy.carga.tse.entidades.Permiso;
 import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoDescarga;
+import uy.carga.tse.logica.archivos.ArchivoServicioLocal.ArchivoSubido;
 import uy.carga.tse.logica.comun.excepciones.AccesoDenegadoException;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
+import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.testsupport.Entidades;
 
 class ArchivoServicioTest {
@@ -315,6 +320,435 @@ class ArchivoServicioTest {
         verifyNoInteractions(servicio.adjuntoRepositorio);
     }
 
+    @Test
+    void adjuntarGuardaElContenidoYVinculaElArchivo(@TempDir Path dir)
+        throws IOException {
+        ArchivoServicio servicio = servicio(dir);
+        Permiso permiso = Entidades.conId(new Permiso());
+
+        Archivo archivo = servicio.adjuntar(
+            permiso,
+            "archivo",
+            subido("C:\\docs\\permiso.pdf", "%PDF-1.7\n")
+        );
+
+        assertEquals("permiso.pdf", archivo.getNombre());
+        assertEquals("application/pdf", archivo.getTipoMime());
+        assertEquals(9L, archivo.getTamano());
+        verify(servicio.archivoRepositorio).insert(archivo);
+        ArgumentCaptor<ArchivoAdjunto> adjunto = ArgumentCaptor.forClass(
+            ArchivoAdjunto.class
+        );
+        verify(servicio.adjuntoRepositorio).insert(adjunto.capture());
+        assertEquals("Permiso", adjunto.getValue().getTipoEntidad());
+        assertEquals(permiso.getId(), adjunto.getValue().getEntidadId());
+        assertEquals("archivo", adjunto.getValue().getNombre());
+        assertEquals(archivo, adjunto.getValue().getArchivo());
+        try (InputStream contenido = servicio.abrir(archivo)) {
+            assertEquals("%PDF-1.7\n", new String(contenido.readAllBytes()));
+        }
+    }
+
+    @Test
+    void adjuntarConfirmadoConservaElContenido(@TempDir Path dir) {
+        ArchivoServicio servicio = servicio(dir);
+
+        Archivo archivo = servicio.adjuntar(
+            Entidades.conId(new Permiso()),
+            "archivo",
+            subido("permiso.pdf", "%PDF-1.7\n")
+        );
+
+        alTerminar(servicio, Status.STATUS_COMMITTED);
+        assertTrue(
+            Files.exists(servicio.almacenamiento.ruta(archivo.getClave()))
+        );
+    }
+
+    @Test
+    void adjuntarConRollbackBorraElContenido(@TempDir Path dir) {
+        ArchivoServicio servicio = servicio(dir);
+
+        Archivo archivo = servicio.adjuntar(
+            Entidades.conId(new Permiso()),
+            "archivo",
+            subido("permiso.pdf", "%PDF-1.7\n")
+        );
+
+        alTerminar(servicio, Status.STATUS_ROLLEDBACK);
+        assertFalse(
+            Files.exists(servicio.almacenamiento.ruta(archivo.getClave()))
+        );
+    }
+
+    @Test
+    void siFallaElInsertElContenidoSeBorraConElRollback(@TempDir Path dir)
+        throws IOException {
+        ArchivoServicio servicio = servicio(dir);
+        doThrow(new IllegalStateException("base caida"))
+            .when(servicio.archivoRepositorio)
+            .insert(any(Archivo.class));
+
+        assertThrows(IllegalStateException.class, () ->
+            servicio.adjuntar(
+                Entidades.conId(new Permiso()),
+                "archivo",
+                subido("permiso.pdf", "%PDF-1.7\n")
+            )
+        );
+
+        alTerminar(servicio, Status.STATUS_ROLLEDBACK);
+        try (var archivos = Files.walk(dir)) {
+            assertEquals(
+                0,
+                archivos.filter(Files::isRegularFile).count(),
+                "quedo contenido huerfano en disco"
+            );
+        }
+    }
+
+    @Test
+    void adjuntarSinContenidoSeRechaza(@TempDir Path dir) {
+        ArchivoServicio servicio = servicio(dir);
+        Permiso permiso = Entidades.conId(new Permiso());
+
+        ValidacionNegocioException sinSubido = assertThrows(
+            ValidacionNegocioException.class,
+            () -> servicio.adjuntar(permiso, "archivo", null)
+        );
+        ValidacionNegocioException sinContenido = assertThrows(
+            ValidacionNegocioException.class,
+            () ->
+                servicio.adjuntar(
+                    permiso,
+                    "archivo",
+                    new ArchivoSubido("a.pdf", null)
+                )
+        );
+
+        assertEquals(CodigoError.ARCHIVO_SIN_CONTENIDO, sinSubido.codigo());
+        assertEquals(CodigoError.ARCHIVO_SIN_CONTENIDO, sinContenido.codigo());
+        verifyNoInteractions(
+            servicio.archivoRepositorio,
+            servicio.adjuntoRepositorio,
+            servicio.transacciones
+        );
+    }
+
+    @Test
+    void adjuntarAUnaEntidadNoPersistidaSeRechaza(@TempDir Path dir) {
+        ArchivoServicio servicio = servicio(dir);
+
+        ValidacionNegocioException sinId = assertThrows(
+            ValidacionNegocioException.class,
+            () ->
+                servicio.adjuntar(
+                    new Permiso(),
+                    "archivo",
+                    subido("a.pdf", "x")
+                )
+        );
+        ValidacionNegocioException nula = assertThrows(
+            ValidacionNegocioException.class,
+            () -> servicio.adjuntar(null, "archivo", subido("a.pdf", "x"))
+        );
+
+        assertEquals(CodigoError.ADJUNTO_INVALIDO, sinId.codigo());
+        assertEquals(CodigoError.ADJUNTO_INVALIDO, nula.codigo());
+        verifyNoInteractions(servicio.transacciones);
+    }
+
+    @Test
+    void sinNombreDeRelacionSeRechaza(@TempDir Path dir) {
+        ArchivoServicio servicio = servicio(dir);
+        Permiso permiso = Entidades.conId(new Permiso());
+        UUID id = UUID.randomUUID();
+
+        for (String nombre : new String[] { null, "", "  " }) {
+            assertThrows(ValidacionNegocioException.class, () ->
+                servicio.adjuntar(permiso, nombre, subido("a.pdf", "x"))
+            );
+            assertThrows(ValidacionNegocioException.class, () ->
+                servicio.reemplazar(permiso, nombre, subido("a.pdf", "x"))
+            );
+            assertThrows(ValidacionNegocioException.class, () ->
+                servicio.listar(permiso, nombre)
+            );
+            assertThrows(ValidacionNegocioException.class, () ->
+                servicio.adjuntos(nombre, permiso)
+            );
+            assertThrows(ValidacionNegocioException.class, () ->
+                servicio.quitar(permiso, nombre, id)
+            );
+            assertThrows(ValidacionNegocioException.class, () ->
+                servicio.eliminar(permiso, nombre, id)
+            );
+        }
+        verifyNoInteractions(
+            servicio.archivoRepositorio,
+            servicio.adjuntoRepositorio,
+            servicio.transacciones
+        );
+    }
+
+    @Test
+    void reemplazarEliminaElArchivoAnteriorYAdjuntaElNuevo(@TempDir Path dir) {
+        ArchivoServicio servicio = servicio(dir);
+        Permiso permiso = Entidades.conId(new Permiso());
+        Archivo anterior = guardado(servicio);
+        ArchivoAdjunto vinculoAnterior = vinculo(permiso, anterior);
+        when(
+            servicio.adjuntoRepositorio.deRelacion(
+                "Permiso",
+                permiso.getId(),
+                "archivo"
+            )
+        ).thenReturn(List.of(vinculoAnterior));
+        when(servicio.archivoRepositorio.findById(anterior.getId())).thenReturn(
+            Optional.of(anterior)
+        );
+
+        Archivo nuevo = servicio.reemplazar(
+            permiso,
+            "archivo",
+            subido("nuevo.pdf", "%PDF-1.7\n")
+        );
+
+        verify(servicio.adjuntoRepositorio).deleteAll(List.of(vinculoAnterior));
+        verify(servicio.archivoRepositorio).delete(anterior);
+        verify(servicio.archivoRepositorio).insert(nuevo);
+        alTerminarTodas(servicio, Status.STATUS_COMMITTED);
+        assertFalse(
+            Files.exists(servicio.almacenamiento.ruta(anterior.getClave()))
+        );
+        assertTrue(
+            Files.exists(servicio.almacenamiento.ruta(nuevo.getClave()))
+        );
+    }
+
+    @Test
+    void reemplazarConRollbackConservaElAnteriorYBorraElNuevo(
+        @TempDir Path dir
+    ) {
+        ArchivoServicio servicio = servicio(dir);
+        Permiso permiso = Entidades.conId(new Permiso());
+        Archivo anterior = guardado(servicio);
+        when(
+            servicio.adjuntoRepositorio.deRelacion(
+                "Permiso",
+                permiso.getId(),
+                "archivo"
+            )
+        ).thenReturn(List.of(vinculo(permiso, anterior)));
+        when(servicio.archivoRepositorio.findById(anterior.getId())).thenReturn(
+            Optional.of(anterior)
+        );
+
+        Archivo nuevo = servicio.reemplazar(
+            permiso,
+            "archivo",
+            subido("nuevo.pdf", "%PDF-1.7\n")
+        );
+
+        alTerminarTodas(servicio, Status.STATUS_ROLLEDBACK);
+        assertTrue(
+            Files.exists(servicio.almacenamiento.ruta(anterior.getClave()))
+        );
+        assertFalse(
+            Files.exists(servicio.almacenamiento.ruta(nuevo.getClave()))
+        );
+    }
+
+    @Test
+    void reemplazarNoBorraUnArchivoQueSigueAdjuntoAOtraEntidad(
+        @TempDir Path dir
+    ) {
+        ArchivoServicio servicio = servicio(dir);
+        Permiso permiso = Entidades.conId(new Permiso());
+        Archivo compartido = guardado(servicio);
+        when(
+            servicio.adjuntoRepositorio.deRelacion(
+                "Permiso",
+                permiso.getId(),
+                "archivo"
+            )
+        ).thenReturn(List.of(vinculo(permiso, compartido)));
+        when(
+            servicio.adjuntoRepositorio.referencias(compartido.getId())
+        ).thenReturn(1L);
+
+        servicio.reemplazar(permiso, "archivo", subido("nuevo.pdf", "x"));
+
+        verify(servicio.archivoRepositorio, never()).delete(any());
+    }
+
+    @Test
+    void listarYObtenerDevuelvenLosArchivosDeLaRelacion(@TempDir Path dir) {
+        ArchivoServicio servicio = servicio(dir);
+        Permiso permiso = Entidades.conId(new Permiso());
+        Archivo primero = archivo("primero.pdf");
+        Archivo segundo = archivo("segundo.pdf");
+        when(
+            servicio.adjuntoRepositorio.archivos(
+                "Permiso",
+                permiso.getId(),
+                "archivo"
+            )
+        ).thenReturn(List.of(primero, segundo));
+
+        assertEquals(
+            List.of(primero, segundo),
+            servicio.listar(permiso, "archivo")
+        );
+        assertEquals(
+            primero,
+            servicio.obtener(permiso, "archivo").orElseThrow()
+        );
+        assertTrue(servicio.obtener(permiso, "otra").isEmpty());
+    }
+
+    @Test
+    void quitarBorraElVinculoPeroNoElArchivo(@TempDir Path dir) {
+        ArchivoServicio servicio = servicio(dir);
+        Permiso permiso = Entidades.conId(new Permiso());
+        Archivo archivo = guardado(servicio);
+        ArchivoAdjunto vinculo = vinculo(permiso, archivo);
+        when(
+            servicio.adjuntoRepositorio.vinculo(
+                "Permiso",
+                permiso.getId(),
+                "archivo",
+                archivo.getId()
+            )
+        ).thenReturn(Optional.of(vinculo));
+
+        servicio.quitar(permiso, "archivo", archivo.getId());
+
+        verify(servicio.adjuntoRepositorio).delete(vinculo);
+        verify(servicio.archivoRepositorio, never()).delete(any());
+        verifyNoInteractions(servicio.transacciones);
+    }
+
+    @Test
+    void quitarOEliminarUnArchivoNoAdjuntoDa404(@TempDir Path dir) {
+        ArchivoServicio servicio = servicio(dir);
+        Permiso permiso = Entidades.conId(new Permiso());
+        UUID ajeno = UUID.randomUUID();
+        when(
+            servicio.adjuntoRepositorio.vinculo(
+                "Permiso",
+                permiso.getId(),
+                "archivo",
+                ajeno
+            )
+        ).thenReturn(Optional.empty());
+
+        RecursoNoEncontradoException alQuitar = assertThrows(
+            RecursoNoEncontradoException.class,
+            () -> servicio.quitar(permiso, "archivo", ajeno)
+        );
+        RecursoNoEncontradoException alEliminar = assertThrows(
+            RecursoNoEncontradoException.class,
+            () -> servicio.eliminar(permiso, "archivo", ajeno)
+        );
+
+        assertEquals(CodigoError.ARCHIVO_NO_ENCONTRADO, alQuitar.codigo());
+        assertEquals(CodigoError.ARCHIVO_NO_ENCONTRADO, alEliminar.codigo());
+        verify(servicio.adjuntoRepositorio, never()).delete(any());
+        verify(servicio.adjuntoRepositorio, never()).deleteAll(any());
+    }
+
+    @Test
+    void eliminarBorraElVinculoYElArchivoAlConfirmar(@TempDir Path dir) {
+        ArchivoServicio servicio = servicio(dir);
+        Permiso permiso = Entidades.conId(new Permiso());
+        Archivo archivo = guardado(servicio);
+        ArchivoAdjunto vinculo = vinculo(permiso, archivo);
+        when(
+            servicio.adjuntoRepositorio.vinculo(
+                "Permiso",
+                permiso.getId(),
+                "archivo",
+                archivo.getId()
+            )
+        ).thenReturn(Optional.of(vinculo));
+        when(servicio.archivoRepositorio.findById(archivo.getId())).thenReturn(
+            Optional.of(archivo)
+        );
+
+        servicio.eliminar(permiso, "archivo", archivo.getId());
+
+        verify(servicio.adjuntoRepositorio).deleteAll(List.of(vinculo));
+        verify(servicio.archivoRepositorio).delete(archivo);
+        alTerminar(servicio, Status.STATUS_COMMITTED);
+        assertFalse(
+            Files.exists(servicio.almacenamiento.ruta(archivo.getClave()))
+        );
+    }
+
+    @Test
+    void eliminarTodosBorraCadaArchivoUnaSolaVez(@TempDir Path dir) {
+        ArchivoServicio servicio = servicio(dir);
+        Permiso permiso = Entidades.conId(new Permiso());
+        Archivo compartido = guardado(servicio);
+        Archivo propio = guardado(servicio);
+        // El mismo archivo en dos relaciones de la entidad
+        List<ArchivoAdjunto> vinculos = List.of(
+            vinculo(permiso, compartido),
+            vinculo(permiso, compartido),
+            vinculo(permiso, propio)
+        );
+        when(
+            servicio.adjuntoRepositorio.deEntidad("Permiso", permiso.getId())
+        ).thenReturn(vinculos);
+        when(
+            servicio.archivoRepositorio.findById(compartido.getId())
+        ).thenReturn(Optional.of(compartido));
+        when(servicio.archivoRepositorio.findById(propio.getId())).thenReturn(
+            Optional.of(propio)
+        );
+
+        servicio.eliminarTodos(permiso);
+
+        verify(servicio.adjuntoRepositorio).deleteAll(vinculos);
+        verify(servicio.archivoRepositorio, times(1)).delete(compartido);
+        verify(servicio.archivoRepositorio, times(1)).delete(propio);
+    }
+
+    @Test
+    void eliminarTodosDeUnaEntidadSinArchivosNoBorraNada(@TempDir Path dir) {
+        ArchivoServicio servicio = servicio(dir);
+        Permiso permiso = Entidades.conId(new Permiso());
+        when(
+            servicio.adjuntoRepositorio.deEntidad("Permiso", permiso.getId())
+        ).thenReturn(List.of());
+
+        servicio.eliminarTodos(permiso);
+
+        verify(servicio.adjuntoRepositorio, never()).deleteAll(any());
+        verifyNoInteractions(servicio.archivoRepositorio);
+    }
+
+    @Test
+    void abrirUnArchivoSinContenidoEnDiscoDa404(@TempDir Path dir) {
+        ArchivoServicio servicio = servicio(dir);
+        Archivo archivo = archivo("perdido.pdf");
+        archivo.setClave(servicio.almacenamiento.generarClave());
+
+        RecursoNoEncontradoException e = assertThrows(
+            RecursoNoEncontradoException.class,
+            () -> servicio.abrir(archivo)
+        );
+        assertEquals(CodigoError.ARCHIVO_NO_ENCONTRADO, e.codigo());
+    }
+
+    private static ArchivoSubido subido(String nombre, String contenido) {
+        return new ArchivoSubido(
+            nombre,
+            new ByteArrayInputStream(contenido.getBytes())
+        );
+    }
+
     private static Archivo archivo(String nombre) {
         Archivo archivo = Entidades.conId(new Archivo());
         archivo.setNombre(nombre);
@@ -369,5 +803,16 @@ class ArchivoServicioTest {
             sincronizacion.capture()
         );
         sincronizacion.getValue().afterCompletion(estado);
+    }
+
+    /** Termina la transaccion ejecutando todos los callbacks registrados. */
+    private static void alTerminarTodas(ArchivoServicio servicio, int estado) {
+        ArgumentCaptor<Synchronization> sincronizacion =
+            ArgumentCaptor.forClass(Synchronization.class);
+        verify(
+            servicio.transacciones,
+            atLeastOnce()
+        ).registerInterposedSynchronization(sincronizacion.capture());
+        sincronizacion.getAllValues().forEach(s -> s.afterCompletion(estado));
     }
 }

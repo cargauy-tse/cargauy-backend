@@ -17,6 +17,9 @@ import static org.mockito.Mockito.when;
 import static uy.carga.tse.logica.testsupport.Entidades.conId;
 
 import jakarta.data.exceptions.OptimisticLockingFailureException;
+import jakarta.data.page.Page;
+import jakarta.data.page.PageRequest;
+import jakarta.data.page.impl.PageRecord;
 import jakarta.ejb.SessionContext;
 import java.math.BigDecimal;
 import java.security.Principal;
@@ -33,6 +36,7 @@ import uy.carga.tse.datatypes.infraccion.AutorDto;
 import uy.carga.tse.datatypes.infraccion.CrearDescargoDto;
 import uy.carga.tse.datatypes.infraccion.DetalleInfraccionDto;
 import uy.carga.tse.datatypes.infraccion.ResolverInfraccionDto;
+import uy.carga.tse.datatypes.infraccion.ResumenInfraccionDto;
 import uy.carga.tse.entidades.ConfiguracionSistema;
 import uy.carga.tse.entidades.Descargo;
 import uy.carga.tse.entidades.Empresa;
@@ -317,6 +321,146 @@ class InfraccionServicioTest {
     }
 
     @Test
+    void registraUnaInfraccionDeLaEmpresaSinVehiculo() {
+        ResultadoInfraccion resultado = servicio.registrar(
+            new NuevaInfraccion(
+                TipoInfraccion.VIAJE_SIN_GUIA,
+                empresa.getId(),
+                null,
+                "VIAJE_SIN_GUIA:x",
+                Map.of()
+            )
+        );
+
+        assertTrue(resultado.nueva());
+        verify(servicio.vehiculoRepositorio, never()).findById(any());
+        verify(servicio.infraccionRepositorio).insert(
+            argThat(
+                (Infraccion i) ->
+                    i.getEmpresa() == empresa && i.getVehiculo() == null
+            )
+        );
+    }
+
+    @Test
+    void rechazaUnVehiculoInexistente() {
+        UUID vehiculoId = UUID.randomUUID();
+        when(servicio.vehiculoRepositorio.findById(vehiculoId)).thenReturn(
+            Optional.empty()
+        );
+
+        assertCodigo(
+            RecursoNoEncontradoException.class,
+            CodigoError.VEHICULO_NO_ENCONTRADO,
+            () ->
+                servicio.registrar(
+                    new NuevaInfraccion(
+                        TipoInfraccion.EXCESO_DE_CARGA_EXPLICITO,
+                        null,
+                        vehiculoId,
+                        CLAVE,
+                        Map.of()
+                    )
+                )
+        );
+        verify(servicio.infraccionRepositorio, never()).insert(any());
+    }
+
+    @Test
+    void rechazaUnaEmpresaInexistente() {
+        UUID empresaId = UUID.randomUUID();
+        when(servicio.empresaRepositorio.findById(empresaId)).thenReturn(
+            Optional.empty()
+        );
+
+        assertCodigo(
+            RecursoNoEncontradoException.class,
+            CodigoError.EMPRESA_NO_ENCONTRADA,
+            () ->
+                servicio.registrar(
+                    new NuevaInfraccion(
+                        TipoInfraccion.VIAJE_SIN_GUIA,
+                        empresaId,
+                        null,
+                        "VIAJE_SIN_GUIA:x",
+                        Map.of()
+                    )
+                )
+        );
+        verify(servicio.infraccionRepositorio, never()).insert(any());
+    }
+
+    @Test
+    void rechazaUnaInfraccionSinTipo() {
+        assertCodigo(
+            ValidacionNegocioException.class,
+            CodigoError.DATOS_INVALIDOS,
+            () ->
+                servicio.registrar(
+                    new NuevaInfraccion(
+                        null,
+                        empresa.getId(),
+                        null,
+                        "VIAJE_SIN_GUIA:x",
+                        Map.of()
+                    )
+                )
+        );
+        verify(servicio.infraccionRepositorio, never()).idPorClaveHecho(any());
+    }
+
+    @Test
+    void rechazaUnaInfraccionConClaveNula() {
+        assertCodigo(
+            ValidacionNegocioException.class,
+            CodigoError.DATOS_INVALIDOS,
+            () ->
+                servicio.registrar(
+                    new NuevaInfraccion(
+                        TipoInfraccion.VIAJE_SIN_GUIA,
+                        empresa.getId(),
+                        null,
+                        null,
+                        Map.of()
+                    )
+                )
+        );
+    }
+
+    @Test
+    void aceptaUnaClaveDelLargoMaximoYRechazaUnaMasLarga() {
+        String maxima = "x".repeat(InfraccionServicio.LARGO_MAXIMO_CLAVE);
+        assertTrue(
+            servicio
+                .registrar(
+                    new NuevaInfraccion(
+                        TipoInfraccion.VIAJE_SIN_GUIA,
+                        empresa.getId(),
+                        null,
+                        maxima,
+                        Map.of()
+                    )
+                )
+                .nueva()
+        );
+
+        assertCodigo(
+            ValidacionNegocioException.class,
+            CodigoError.DATOS_INVALIDOS,
+            () ->
+                servicio.registrar(
+                    new NuevaInfraccion(
+                        TipoInfraccion.VIAJE_SIN_GUIA,
+                        empresa.getId(),
+                        null,
+                        maxima + "x",
+                        Map.of()
+                    )
+                )
+        );
+    }
+
+    @Test
     void armaLaClaveDelHechoConElTipoYSusPartes() {
         assertEquals(
             "DESVIO_DE_RUTA:SAB1234:42",
@@ -380,6 +524,39 @@ class InfraccionServicioTest {
                 servicio.presentarDescargo(
                     infraccion.getId(),
                     new CrearDescargoDto("tarde")
+                )
+        );
+        verify(servicio.descargoRepositorio, never()).insert(any());
+    }
+
+    @Test
+    void sinLimiteDeDescargoAceptaElDescargo() {
+        comoEncargado();
+        notificada(null);
+
+        DetalleInfraccionDto detalle = servicio.presentarDescargo(
+            infraccion.getId(),
+            new CrearDescargoDto("sin plazo")
+        );
+
+        assertEquals("EN_DESCARGO", detalle.estado());
+    }
+
+    @Test
+    void elDescargoDeUnUsuarioQueYaNoExisteNoSeEncuentra() {
+        comoEncargado();
+        notificada(AHORA.plus(PLAZO));
+        when(servicio.usuarioRepositorio.findById(usuario.getId())).thenReturn(
+            Optional.empty()
+        );
+
+        assertCodigo(
+            RecursoNoEncontradoException.class,
+            CodigoError.USUARIO_NO_ENCONTRADO,
+            () ->
+                servicio.presentarDescargo(
+                    infraccion.getId(),
+                    new CrearDescargoDto("descargo")
                 )
         );
         verify(servicio.descargoRepositorio, never()).insert(any());
@@ -639,6 +816,97 @@ class InfraccionServicioTest {
     }
 
     @Test
+    void laBandejaFiltraPorEstadoTipoYEmpresa() {
+        comoFuncionario();
+        PageRequest pedido = PageRequest.ofPage(1);
+        FilaInfraccion fila = fila();
+        when(
+            servicio.infraccionRepositorio.bandeja(
+                EstadoInfraccion.NOTIFICADA,
+                TipoInfraccion.DESVIO_DE_RUTA,
+                empresa.getId(),
+                pedido
+            )
+        ).thenReturn(new PageRecord<>(pedido, List.of(fila), 1));
+
+        Page<ResumenInfraccionDto> pagina = servicio.bandeja(
+            " notificada ",
+            "desvio_de_ruta",
+            empresa.getId(),
+            pedido
+        );
+
+        assertEquals(1, pagina.totalElements());
+        ResumenInfraccionDto resumen = pagina.content().get(0);
+        assertEquals(fila.id(), resumen.id());
+        assertEquals("DESVIO_DE_RUTA", resumen.tipo());
+        assertEquals("NOTIFICADA", resumen.estado());
+        assertEquals("SAB1234", resumen.matricula());
+    }
+
+    @Test
+    void laBandejaSinFiltrosNoRestringe() {
+        comoFuncionario();
+        PageRequest pedido = PageRequest.ofPage(1);
+        when(
+            servicio.infraccionRepositorio.bandeja(null, null, null, pedido)
+        ).thenReturn(new PageRecord<>(pedido, List.of(), 0));
+
+        assertTrue(
+            servicio.bandeja(" ", null, null, pedido).content().isEmpty()
+        );
+    }
+
+    @Test
+    void rechazaUnTipoInvalidoEnLaBandeja() {
+        comoFuncionario();
+
+        assertCodigo(
+            ValidacionNegocioException.class,
+            CodigoError.TIPO_INFRACCION_INVALIDO,
+            () -> servicio.bandeja(null, "RAPIDO", null, null)
+        );
+    }
+
+    @Test
+    void listarDeEmpresaDevuelveLasInfraccionesDeLaEmpresa() {
+        PageRequest pedido = PageRequest.ofPage(1);
+        FilaInfraccion fila = fila();
+        when(
+            servicio.infraccionRepositorio.deEmpresa(empresa.getId(), pedido)
+        ).thenReturn(new PageRecord<>(pedido, List.of(fila), 1));
+
+        Page<ResumenInfraccionDto> pagina = servicio.listarDeEmpresa(
+            empresa.getId(),
+            pedido
+        );
+
+        verify(servicio.accesoEmpresa).exigirAcceso(empresa.getId());
+        assertEquals(fila.id(), pagina.content().get(0).id());
+        assertEquals(
+            "Transportes del Este",
+            pagina.content().get(0).empresaNombre()
+        );
+    }
+
+    @Test
+    void listarDeEmpresaExigeAcceso() {
+        doThrow(
+            new RecursoNoEncontradoException(
+                CodigoError.EMPRESA_NO_ENCONTRADA,
+                "Empresa no encontrada"
+            )
+        )
+            .when(servicio.accesoEmpresa)
+            .exigirAcceso(empresa.getId());
+
+        assertThrows(RecursoNoEncontradoException.class, () ->
+            servicio.listarDeEmpresa(empresa.getId(), PageRequest.ofPage(1))
+        );
+        verify(servicio.infraccionRepositorio, never()).deEmpresa(any(), any());
+    }
+
+    @Test
     void soloLosFuncionariosVenLaBandeja() {
         comoEncargado();
 
@@ -737,6 +1005,20 @@ class InfraccionServicioTest {
             null,
             null,
             null
+        );
+    }
+
+    private FilaInfraccion fila() {
+        return new FilaInfraccion(
+            UUID.randomUUID(),
+            TipoInfraccion.DESVIO_DE_RUTA,
+            EstadoInfraccion.NOTIFICADA,
+            empresa.getId(),
+            "Transportes del Este",
+            vehiculo.getId(),
+            "SAB1234",
+            AHORA,
+            AHORA.plus(PLAZO)
         );
     }
 

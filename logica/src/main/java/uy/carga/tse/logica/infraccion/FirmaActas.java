@@ -113,10 +113,20 @@ public class FirmaActas {
         KeyStore almacen = cargar(Path.of(keystore.trim()), contrasena);
         try {
             String alias = alias(almacen, entorno.apply(VARIABLE_ALIAS));
-            clave = (PrivateKey) almacen.getKey(
-                alias,
-                contrasena.toCharArray()
-            );
+            if (
+                !(almacen.getKey(alias, contrasena.toCharArray()) instanceof
+                    PrivateKey privada)
+            ) {
+                // p. ej. una clave secreta: el cast daria un ClassCastException
+                throw new IllegalStateException(
+                    "El alias " +
+                        alias +
+                        " de " +
+                        VARIABLE_KEYSTORE +
+                        " no tiene una clave privada"
+                );
+            }
+            clave = privada;
             cadena = cadena(almacen.getCertificateChain(alias));
             algoritmo = algoritmo(clave);
             firmante = nombreComun(cadena.getFirst());
