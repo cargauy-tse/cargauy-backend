@@ -32,6 +32,7 @@ import org.mockito.ArgumentCaptor;
 import uy.carga.tse.logica.mensajeria.ConsumidorMensajes;
 import uy.carga.tse.logica.mensajeria.MensajeInvalidoException;
 import uy.carga.tse.logica.mensajeria.Topicos;
+import uy.carga.tse.logica.metricas.RegistroMetricas;
 import uy.carga.tse.logica.testsupport.Campos;
 
 class ConsumidoresAuditoriaViajeTest {
@@ -51,6 +52,7 @@ class ConsumidoresAuditoriaViajeTest {
         consumidores.executor = mock(ManagedExecutorService.class);
         consumidores.auditoriaEventos = mock(AuditoriaEventosViaje.class);
         consumidores.auditoriaRuta = mock(AuditoriaRutaViaje.class);
+        consumidores.metricas = new RegistroMetricas();
         tareaEventos = mock(Future.class);
         tareaRuta = mock(Future.class);
         when(consumidores.executor.submit(any(Runnable.class)))

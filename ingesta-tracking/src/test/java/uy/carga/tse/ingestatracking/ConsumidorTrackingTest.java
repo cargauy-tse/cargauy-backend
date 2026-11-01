@@ -33,6 +33,7 @@ import org.apache.kafka.common.config.types.Password;
 import org.apache.kafka.common.security.JaasContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import uy.carga.tse.datatypes.metricas.MedicionDto;
 
 class ConsumidorTrackingTest {
 
@@ -130,6 +131,54 @@ class ConsumidorTrackingTest {
 
         assertNull(confirmado());
         assertEquals(0, kafka.position(PARTICION));
+    }
+
+    @Test
+    void cuentaLosEventosGuardadosYLosDescartados() {
+        when(consumidor.almacen.guardar(anyList())).thenReturn(1);
+        publicar(0, "no es json");
+        publicar(1, VALIDO);
+
+        consumidor.procesarLote();
+
+        MedicionDto foto = consumidor.foto();
+        assertEquals(1, foto.procesados());
+        assertEquals(1, foto.descartados());
+        assertEquals(Map.of("EventoInvalidoException", 1L), foto.errores());
+        assertEquals(1, foto.latenciaMs().muestras());
+        assertEquals(1, foto.demoraMs().muestras());
+    }
+
+    @Test
+    void cuentaElErrorSiNoSePuedeGuardar() {
+        when(consumidor.almacen.guardar(anyList())).thenThrow(
+            new MongoTimeoutException("sin servidor")
+        );
+        publicar(0, VALIDO);
+
+        consumidor.procesarLote();
+
+        MedicionDto foto = consumidor.foto();
+        assertEquals(0, foto.procesados());
+        assertEquals(Map.of("MongoTimeoutException", 1L), foto.errores());
+    }
+
+    @Test
+    void elLagEsLoQueFaltaLeerEnLasParticionesAsignadas() {
+        kafka.updateEndOffsets(Map.of(PARTICION, 5L));
+        publicar(0, VALIDO);
+        publicar(1, VALIDO);
+
+        consumidor.procesarLote();
+
+        assertEquals(3L, consumidor.foto().lag());
+    }
+
+    @Test
+    void sinParticionesAsignadasElLagNoSeSabe() {
+        kafka.assign(List.of());
+
+        assertNull(consumidor.lag());
     }
 
     @Test

@@ -21,6 +21,7 @@ import org.slf4j.LoggerFactory;
 import uy.carga.tse.logica.mensajeria.ConsumidorMensajes;
 import uy.carga.tse.logica.mensajeria.KafkaConfig;
 import uy.carga.tse.logica.mensajeria.Topicos;
+import uy.carga.tse.logica.metricas.RegistroMetricas;
 
 /**
  * Consume el topico infraccion-confirmada y verifica las infracciones
@@ -49,6 +50,9 @@ public class ConsumidorInfraccionesConfirmadas {
     @Inject
     InfraccionRecurrenteServicioLocal infraccionRecurrenteServicio;
 
+    @Inject
+    RegistroMetricas metricas;
+
     private ConsumidorMensajes consumidor;
     private Future<?> tarea;
 
@@ -73,7 +77,8 @@ public class ConsumidorInfraccionesConfirmadas {
             (clave, valor) ->
                 infraccionRecurrenteServicio.verificar(
                     InfraccionConfirmada.desdeJson(valor).infraccionId()
-                )
+                ),
+            metricas.medicion(GRUPO)
         );
         // PostConstruct es sincronico y el EAR no termina de desplegar hasta
         // que vuelve: el loop corre en un hilo del executor
