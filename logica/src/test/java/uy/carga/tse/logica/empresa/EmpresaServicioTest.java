@@ -1,6 +1,7 @@
 package uy.carga.tse.logica.empresa;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -15,6 +16,9 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uy.carga.tse.logica.testsupport.Entidades.conId;
 
+import jakarta.data.page.Page;
+import jakarta.data.page.PageRequest;
+import jakarta.data.page.impl.PageRecord;
 import jakarta.ejb.SessionContext;
 import java.io.ByteArrayInputStream;
 import java.security.Principal;
@@ -22,6 +26,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -299,6 +305,83 @@ class EmpresaServicioTest {
         assertEquals(1, empresas.size());
         assertEquals(empresa.getId(), empresas.get(0).id());
         verifyNoInteractions(servicio.encargadoRepositorio);
+    }
+
+    @Test
+    void listarFiltraPorRubrosYTexto() {
+        empresa.setNombre("Transportes SA");
+        PageRequest pedido = PageRequest.ofPage(1);
+        when(
+            servicio.empresaRepositorio.todas(
+                eq(EnumSet.of(Rubro.FORESTAL, Rubro.ALIMENTOS)),
+                eq("%transportes%"),
+                eq(pedido),
+                any()
+            )
+        ).thenReturn(new PageRecord<>(pedido, List.of(empresa), 1));
+
+        Page<ResumenEmpresaDto> pagina = servicio.listar(
+            " Transportes ",
+            Arrays.asList("forestal", null, " ", "Alimentos"),
+            pedido,
+            List.of()
+        );
+
+        assertEquals(1, pagina.totalElements());
+        assertEquals(empresa.getId(), pagina.content().get(0).id());
+        assertEquals("Transportes SA", pagina.content().get(0).nombre());
+        assertEquals("OTRO", pagina.content().get(0).rubro());
+    }
+
+    @Test
+    void listarSinRubrosNoFiltraPorRubro() {
+        PageRequest pedido = PageRequest.ofPage(1);
+        when(
+            servicio.empresaRepositorio.todas(
+                eq(EnumSet.allOf(Rubro.class)),
+                eq("%"),
+                eq(pedido),
+                any()
+            )
+        ).thenReturn(new PageRecord<>(pedido, List.of(), 0));
+
+        assertEquals(
+            0,
+            servicio.listar(null, null, pedido, List.of()).totalElements()
+        );
+        assertEquals(
+            0,
+            servicio
+                .listar(null, List.of(" "), pedido, List.of())
+                .totalElements()
+        );
+    }
+
+    @Test
+    void listarRechazaUnRubroInexistente() {
+        ValidacionNegocioException e = assertThrows(
+            ValidacionNegocioException.class,
+            () ->
+                servicio.listar(
+                    null,
+                    List.of("PESCA"),
+                    PageRequest.ofPage(1),
+                    List.of()
+                )
+        );
+        assertEquals(CodigoError.RUBRO_INVALIDO, e.codigo());
+        verify(servicio.empresaRepositorio, never()).todas(
+            any(),
+            any(),
+            any(),
+            any()
+        );
+    }
+
+    @Test
+    void codigoCoincideEsFalsoSiFaltaAlguno() {
+        assertFalse(EmpresaServicio.codigoCoincide(null, "ABC"));
+        assertFalse(EmpresaServicio.codigoCoincide("ABC", null));
     }
 
     @Test

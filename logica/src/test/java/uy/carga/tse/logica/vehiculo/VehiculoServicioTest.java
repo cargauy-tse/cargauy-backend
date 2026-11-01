@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -13,7 +14,9 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uy.carga.tse.logica.testsupport.Entidades.conId;
 
+import jakarta.data.page.Page;
 import jakarta.data.page.PageRequest;
+import jakarta.data.page.impl.PageRecord;
 import jakarta.ejb.SessionContext;
 import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
@@ -33,6 +36,7 @@ import uy.carga.tse.datatypes.vehiculo.DetalleVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.ModificarVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.ReemplazarItvDto;
 import uy.carga.tse.datatypes.vehiculo.ReemplazarPncDto;
+import uy.carga.tse.datatypes.vehiculo.ResumenVehiculoDto;
 import uy.carga.tse.entidades.Archivo;
 import uy.carga.tse.entidades.Chofer;
 import uy.carga.tse.entidades.Empresa;
@@ -53,6 +57,7 @@ import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.empresa.AccesoEmpresa;
 import uy.carga.tse.logica.empresa.EmpresaRepositorio;
+import uy.carga.tse.logica.guia.AsignacionGuia;
 import uy.carga.tse.logica.guia.GuiaMapperImpl;
 import uy.carga.tse.logica.guia.GuiaRepositorio;
 import uy.carga.tse.logica.usuario.ChoferRepositorio;
@@ -569,6 +574,155 @@ class VehiculoServicioTest {
         );
         assertEquals(CodigoError.VEHICULO_NO_ENCONTRADO, e.codigo());
         verify(servicio.vehiculoRepositorio, never()).delete(any());
+    }
+
+    @Test
+    void elAdministradorNoCreaVehiculosEnUnaEmpresaInexistente() {
+        UUID empresaId = UUID.randomUUID();
+        when(servicio.empresaRepositorio.findById(empresaId)).thenReturn(
+            Optional.empty()
+        );
+        CrearVehiculoDto dto = new CrearVehiculoDto(
+            "abc1234",
+            "Volvo",
+            "FH",
+            BigDecimal.TEN,
+            BigDecimal.ONE,
+            empresaId
+        );
+
+        RecursoNoEncontradoException e = assertThrows(
+            RecursoNoEncontradoException.class,
+            () -> servicio.crearVehiculo(dto)
+        );
+
+        assertEquals(CodigoError.EMPRESA_NO_ENCONTRADA, e.codigo());
+        verify(servicio.vehiculoRepositorio, never()).insert(any());
+    }
+
+    @Test
+    void listarDevuelveLosResumenesDeTodosLosVehiculos() {
+        vehiculo.setMatricula("ABC1234");
+        PageRequest pedido = PageRequest.ofPage(1);
+        when(servicio.vehiculoRepositorio.todos(eq(pedido), any())).thenReturn(
+            new PageRecord<>(pedido, List.of(vehiculo), 1)
+        );
+
+        Page<ResumenVehiculoDto> pagina = servicio.listar(pedido, List.of());
+
+        assertEquals(1, pagina.totalElements());
+        ResumenVehiculoDto resumen = pagina.content().get(0);
+        assertEquals(vehiculo.getId(), resumen.id());
+        assertEquals("ABC1234", resumen.matricula());
+        assertEquals(empresa.getId(), resumen.empresaId());
+    }
+
+    @Test
+    void listarPorEmpresaBuscaPorMatricula() {
+        PageRequest pedido = PageRequest.ofPage(1);
+        when(
+            servicio.vehiculoRepositorio.porEmpresa(
+                eq(empresa.getId()),
+                eq("%abc%"),
+                eq(pedido),
+                any()
+            )
+        ).thenReturn(new PageRecord<>(pedido, List.of(vehiculo), 1));
+
+        Page<ResumenVehiculoDto> pagina = servicio.listarPorEmpresa(
+            empresa.getId(),
+            " ABC ",
+            pedido,
+            List.of()
+        );
+
+        verify(servicio.accesoEmpresa).exigirAcceso(empresa.getId());
+        assertEquals(vehiculo.getId(), pagina.content().get(0).id());
+    }
+
+    @Test
+    void eliminarUnVehiculoSinItvNiPncSoloBorraElVehiculo() {
+        comoEncargado(true);
+
+        servicio.eliminarVehiculo(vehiculo.getId());
+
+        verifyNoInteractions(servicio.servicioArchivos);
+        verify(servicio.itvRepositorio, never()).delete(any());
+        verify(servicio.pncRepositorio, never()).delete(any());
+        verify(servicio.vehiculoRepositorio).delete(vehiculo);
+    }
+
+    @Test
+    void elAdministradorModificaVehiculosDeCualquierEmpresa() {
+        when(
+            servicio.vehiculoRepositorio.existeMatriculaEnOtro(
+                "XYZ9876",
+                vehiculo.getId()
+            )
+        ).thenReturn(false);
+
+        DetalleVehiculoDto detalle = servicio.modificarVehiculo(
+            vehiculo.getId(),
+            modificacion()
+        );
+
+        assertEquals("XYZ9876", detalle.matricula());
+        verify(servicio.accesoEmpresa, never()).esEncargadoDe(any());
+    }
+
+    @Test
+    void reemplazaLaItvExistente() {
+        comoEncargado(true);
+        archivoSubidoDeTipo("application/pdf");
+        InspeccionTecnicaVehicular existente = conId(
+            new InspeccionTecnicaVehicular()
+        );
+        existente.setVehiculo(vehiculo);
+        vehiculo.setInspeccionTecnicaVehicular(existente);
+
+        DetalleItvDto detalle = servicio.reemplazarItv(
+            vehiculo.getId(),
+            DATOS_ITV,
+            SUBIDO
+        );
+
+        assertEquals(existente.getId(), detalle.id());
+        assertEquals(LocalDate.of(2027, 12, 31), detalle.fechaVencimiento());
+        verify(servicio.itvRepositorio).update(existente);
+        verify(servicio.itvRepositorio, never()).insert(any());
+    }
+
+    @Test
+    void laAutoridadVeCualquierVehiculo() {
+        comoRol(Roles.AUTORIDAD);
+
+        assertEquals(vehiculo.getId(), servicio.obtener(vehiculo.getId()).id());
+        verify(servicio.accesoEmpresa, never()).esEncargadoDe(any());
+    }
+
+    @Test
+    void lasGuiasConAsignacionesRepetidasUsanLaPrimera() {
+        Guia guia = conId(new Guia());
+        guia.setEmpresa(empresa);
+        guia.setVehiculo(vehiculo);
+        guia.setFecha(LocalDate.of(2026, 10, 21));
+        guia.setEstado(EstadoGuia.PENDIENTE);
+        when(
+            servicio.guiaRepositorio.deVehiculo(
+                vehiculo.getId(),
+                EstadoGuia.TODAS
+            )
+        ).thenReturn(List.of(guia));
+        when(servicio.guiaRepositorio.asignaciones(any())).thenReturn(
+            List.of(
+                new AsignacionGuia(guia.getId(), "ABC1234", "Ana", "Perez"),
+                new AsignacionGuia(guia.getId(), "XYZ9876", "Juan", "Gomez")
+            )
+        );
+
+        DetalleVehiculoDto detalle = servicio.obtener(vehiculo.getId());
+
+        assertEquals("Ana", detalle.guias().get(0).choferNombre());
     }
 
     private static Archivo archivo(String nombre) {

@@ -39,6 +39,7 @@ import uy.carga.tse.entidades.enums.TipoInfraccion;
 import uy.carga.tse.entidades.enums.TipoInfraccionRecurrente;
 import uy.carga.tse.logica.comun.excepciones.AccesoDenegadoException;
 import uy.carga.tse.logica.comun.excepciones.ConflictoException;
+import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.configuracion.ConfiguracionRepositorio;
 import uy.carga.tse.logica.empresa.EmpresaRepositorio;
@@ -222,13 +223,16 @@ class InfraccionRecurrenteServicioTest {
     }
 
     @Test
-    void noVerificaSinConfiguracion() {
+    void sinConfiguracionFallaParaQueSeReintente() {
         when(servicio.configuracionRepositorio.actual()).thenReturn(
             Optional.empty()
         );
 
-        servicio.verificar(infraccion.getId());
+        var e = assertThrows(RecursoNoEncontradoException.class, () ->
+            servicio.verificar(infraccion.getId())
+        );
 
+        assertEquals(CodigoError.CONFIGURACION_NO_ENCONTRADA, e.codigo());
         verify(servicio.empresaRepositorio, never()).bloquear(any());
         verify(servicio.recurrenteRepositorio, never()).insert(any());
     }

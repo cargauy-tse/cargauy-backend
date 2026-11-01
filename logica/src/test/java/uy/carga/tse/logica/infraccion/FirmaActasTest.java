@@ -8,11 +8,14 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyPair;
@@ -28,6 +31,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import javax.crypto.spec.SecretKeySpec;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -221,6 +225,239 @@ class FirmaActasTest {
         entorno.put(FirmaActas.VARIABLE_ALIAS, "no-existe");
 
         assertFallaAlIniciar(entorno);
+    }
+
+    @Test
+    void sinVariablesDeEntornoNoFirma() {
+        assumeTrue(System.getenv(FirmaActas.VARIABLE_KEYSTORE) == null);
+        FirmaActas firma = new FirmaActas();
+
+        firma.iniciar();
+
+        assertFalse(firma.habilitada());
+    }
+
+    @Test
+    void unKeystoreEnBlancoEsComoNoTenerlo() {
+        Map<String, String> entorno = entorno();
+        entorno.put(FirmaActas.VARIABLE_KEYSTORE, "   ");
+        FirmaActas firma = new FirmaActas();
+
+        firma.iniciar(entorno::get);
+
+        assertFalse(firma.habilitada());
+        assertSame(pdf, firma.firmar(pdf, MOTIVO, AHORA));
+    }
+
+    @Test
+    void iniciarFallaConContrasenaVacia() {
+        Map<String, String> entorno = entorno();
+        entorno.put(FirmaActas.VARIABLE_CLAVE, "");
+
+        assertFallaAlIniciar(entorno);
+    }
+
+    @Test
+    void unAliasEnBlancoEligeLaUnicaClave() throws Exception {
+        Map<String, String> entorno = entorno();
+        entorno.put(FirmaActas.VARIABLE_ALIAS, "  ");
+
+        byte[] firmado = firma(entorno).firmar(pdf, MOTIVO, AHORA);
+
+        assertTrue(
+            firmante(firmado).verify(
+                new JcaSimpleSignerInfoVerifierBuilder().build(certificado)
+            )
+        );
+    }
+
+    @Test
+    void iniciarFallaSiElKeystoreNoTieneClaves() throws Exception {
+        KeyStore almacen = KeyStore.getInstance("PKCS12");
+        almacen.load(null, null);
+        almacen.setCertificateEntry("confianza", certificado);
+        Map<String, String> entorno = entorno();
+        entorno.put(
+            FirmaActas.VARIABLE_KEYSTORE,
+            escribir("sin-claves.p12", almacen).toString()
+        );
+
+        IllegalStateException e = assertThrows(
+            IllegalStateException.class,
+            () -> new FirmaActas().iniciar(entorno::get)
+        );
+        assertTrue(e.getMessage().contains("0 claves privadas"));
+    }
+
+    @Test
+    void iniciarFallaSiLaClaveTieneOtraContrasena() throws Exception {
+        KeyStore almacen = KeyStore.getInstance("PKCS12");
+        almacen.load(null, null);
+        almacen.setKeyEntry(
+            "actas",
+            claves.getPrivate(),
+            "otra-clave".toCharArray(),
+            new Certificate[] { certificado }
+        );
+        Map<String, String> entorno = entorno();
+        entorno.put(
+            FirmaActas.VARIABLE_KEYSTORE,
+            escribir("otra-clave.p12", almacen).toString()
+        );
+
+        IllegalStateException e = assertThrows(
+            IllegalStateException.class,
+            () -> new FirmaActas().iniciar(entorno::get)
+        );
+        assertTrue(e.getMessage().contains("No se pudo leer la clave"));
+    }
+
+    @Test
+    void iniciarFallaSiElAliasTieneUnaClaveSecreta() throws Exception {
+        KeyStore almacen = KeyStore.getInstance("PKCS12");
+        almacen.load(null, null);
+        almacen.setEntry(
+            "secreta",
+            new KeyStore.SecretKeyEntry(new SecretKeySpec(new byte[32], "AES")),
+            new KeyStore.PasswordProtection(CONTRASENA.toCharArray())
+        );
+        Map<String, String> entorno = entorno();
+        entorno.put(
+            FirmaActas.VARIABLE_KEYSTORE,
+            escribir("clave-secreta.p12", almacen).toString()
+        );
+        entorno.put(FirmaActas.VARIABLE_ALIAS, "secreta");
+
+        IllegalStateException e = assertThrows(
+            IllegalStateException.class,
+            () -> new FirmaActas().iniciar(entorno::get)
+        );
+        assertTrue(e.getMessage().contains("no tiene una clave privada"));
+    }
+
+    @Test
+    void iniciarFallaConUnTipoDeClaveNoSoportado() throws Exception {
+        KeyPair ed = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        X509Certificate cert = certificado(
+            ed,
+            "CN=" + NOMBRE,
+            Instant.now().minus(Duration.ofDays(1)),
+            Instant.now().plus(Duration.ofDays(1)),
+            "Ed25519"
+        );
+        Map<String, String> entorno = entorno();
+        entorno.put(
+            FirmaActas.VARIABLE_KEYSTORE,
+            guardar(
+                "ed25519.p12",
+                Map.of("actas", new Entrada(ed, cert))
+            ).toString()
+        );
+
+        IllegalStateException e = assertThrows(
+            IllegalStateException.class,
+            () -> new FirmaActas().iniciar(entorno::get)
+        );
+        assertTrue(e.getMessage().contains("no soportado"));
+    }
+
+    @Test
+    void sinCnElFirmanteEsElNombreCompletoDelTitular() throws Exception {
+        X509Certificate sinCn = certificado(
+            claves,
+            "O=CargaUY, C=UY",
+            Instant.now().minus(Duration.ofDays(1)),
+            Instant.now().plus(Duration.ofDays(1)),
+            "SHA256withRSA"
+        );
+        Map<String, String> entorno = entorno();
+        entorno.put(
+            FirmaActas.VARIABLE_KEYSTORE,
+            guardar(
+                "sin-cn.p12",
+                Map.of("actas", new Entrada(claves, sinCn))
+            ).toString()
+        );
+
+        byte[] firmado = firma(entorno).firmar(pdf, MOTIVO, AHORA);
+
+        try (PDDocument documento = Loader.loadPDF(firmado)) {
+            String nombre = documento
+                .getSignatureDictionaries()
+                .getFirst()
+                .getName();
+            assertTrue(nombre.contains("O=CargaUY"), nombre);
+            assertTrue(nombre.contains("C=UY"), nombre);
+        }
+    }
+
+    @Test
+    void unCertificadoVencidoIgualHabilitaLaFirma() throws Exception {
+        X509Certificate vencido = certificado(
+            claves,
+            "CN=" + NOMBRE,
+            Instant.now().minus(Duration.ofDays(60)),
+            Instant.now().minus(Duration.ofDays(30)),
+            "SHA256withRSA"
+        );
+        Map<String, String> entorno = entorno();
+        entorno.put(
+            FirmaActas.VARIABLE_KEYSTORE,
+            guardar(
+                "vencido.p12",
+                Map.of("actas", new Entrada(claves, vencido))
+            ).toString()
+        );
+
+        byte[] firmado = firma(entorno).firmar(pdf, MOTIVO, AHORA);
+
+        assertTrue(firmado.length > pdf.length);
+    }
+
+    @Test
+    void firmarAlgoQueNoEsUnPdfFallaConUncheckedIOException() {
+        FirmaActas firma = firma(entorno());
+
+        assertThrows(UncheckedIOException.class, () ->
+            firma.firmar(
+                "no es un pdf".getBytes(StandardCharsets.UTF_8),
+                MOTIVO,
+                AHORA
+            )
+        );
+    }
+
+    private static Path escribir(String nombre, KeyStore almacen)
+        throws Exception {
+        Path archivo = directorio.resolve(nombre);
+        try (OutputStream salida = Files.newOutputStream(archivo)) {
+            almacen.store(salida, CONTRASENA.toCharArray());
+        }
+        return archivo;
+    }
+
+    private static X509Certificate certificado(
+        KeyPair claves,
+        String titular,
+        Instant desde,
+        Instant hasta,
+        String algoritmo
+    ) throws Exception {
+        X500Name nombre = new X500Name(titular);
+        return new JcaX509CertificateConverter().getCertificate(
+            new JcaX509v3CertificateBuilder(
+                nombre,
+                BigInteger.valueOf(desde.toEpochMilli()),
+                Date.from(desde),
+                Date.from(hasta),
+                nombre,
+                claves.getPublic()
+            ).build(
+                new JcaContentSignerBuilder(algoritmo).build(
+                    claves.getPrivate()
+                )
+            )
+        );
     }
 
     private static Map<String, String> entorno() {

@@ -1,8 +1,10 @@
 package uy.carga.tse.logica.pesaje;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -24,6 +26,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.logica.comun.excepciones.ServicioNoDisponibleException;
+import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.testsupport.MutableClock;
 
 /** Prueba el cliente contra un servidor HTTP real local que hace de nodo. */
@@ -268,5 +271,147 @@ class SistemaBalanzasHttpTest {
         );
         assertEquals(CodigoError.BALANZAS_NO_DISPONIBLE, e.codigo());
         assertEquals(0, consultas.size());
+    }
+
+    @Test
+    void sinVariablesDeEntornoNoEstaConfigurado() {
+        assumeTrue(System.getenv("BALANZAS_URL") == null);
+        SistemaBalanzasHttp cliente = new SistemaBalanzasHttp();
+
+        cliente.iniciar();
+
+        assertFalse(cliente.configurado());
+    }
+
+    @Test
+    void conUrlEstaConfigurado() {
+        assertTrue(cliente().configurado());
+    }
+
+    @Test
+    void rechazaUnaMatriculaVaciaSinConsultar() {
+        SistemaBalanzasHttp cliente = cliente();
+
+        for (String matricula : new String[] { null, "  " }) {
+            ValidacionNegocioException e = assertThrows(
+                ValidacionNegocioException.class,
+                () -> cliente.pesajesDe(matricula, DESDE, HASTA)
+            );
+            assertEquals(CodigoError.DATOS_INVALIDOS, e.codigo());
+        }
+        assertEquals(0, consultas.size());
+    }
+
+    @Test
+    void rechazaUnRangoQueTerminaAntesDeEmpezar() {
+        ValidacionNegocioException e = assertThrows(
+            ValidacionNegocioException.class,
+            () -> cliente().pesajes(HASTA, DESDE)
+        );
+        assertEquals(CodigoError.DATOS_INVALIDOS, e.codigo());
+        assertEquals(0, consultas.size());
+    }
+
+    @Test
+    void unRangoDeUnSoloDiaEsValido() {
+        responder(200, pagina(0));
+
+        assertEquals(List.of(), cliente().pesajes(DESDE, DESDE));
+        assertTrue(
+            consultas
+                .get(0)
+                .startsWith("fechaInicio=2026-10-14&fechaFin=2026-10-14")
+        );
+    }
+
+    @Test
+    void siElBreakerSeAbreNoSigueReintentando() {
+        responder(500, "");
+
+        assertThrows(ServicioNoDisponibleException.class, () ->
+            cliente(
+                "BALANZAS_INTENTOS",
+                "3",
+                "BALANZAS_BREAKER_FALLAS",
+                "1"
+            ).pesajes(DESDE, HASTA)
+        );
+
+        assertEquals(
+            1,
+            consultas.size(),
+            "con el breaker abierto no reintenta"
+        );
+    }
+
+    @Test
+    void conMatriculaEnBlancoEnElPesajeUsaLaConsultada() {
+        responder(200, pagina(1, pesaje("  ", "2026-10-15T14:00:00Z", 100)));
+
+        List<Pesaje> pesajes = cliente().pesajesDe("SAB1234", DESDE, HASTA);
+
+        assertEquals("SAB1234", pesajes.get(0).matricula());
+    }
+
+    @Test
+    void unPesajeSinMatriculaEnUnaConsultaGeneralEsIlegible() {
+        responder(200, pagina(1, pesaje(null, "2026-10-15T14:00:00Z", 100)));
+
+        ServicioNoDisponibleException e = assertThrows(
+            ServicioNoDisponibleException.class,
+            () -> cliente().pesajes(DESDE, HASTA)
+        );
+        assertEquals(CodigoError.BALANZAS_NO_DISPONIBLE, e.codigo());
+        assertTrue(e.getMessage().contains("ilegible"));
+    }
+
+    @Test
+    void laMatriculaDelPesajeSeRecortaYTienePrioridad() {
+        responder(
+            200,
+            pagina(1, pesaje(" XYZ9876 ", "2026-10-15T14:00:00Z", 31500))
+        );
+
+        Pesaje pesaje = cliente().pesajesDe("SAB1234", DESDE, HASTA).get(0);
+
+        assertEquals("XYZ9876", pesaje.matricula());
+        assertEquals(new BigDecimal("31500"), pesaje.peso());
+        assertEquals(Instant.parse("2026-10-15T14:00:00Z"), pesaje.timestamp());
+    }
+
+    @Test
+    void unHiloInterrumpidoFallaYConservaLaInterrupcion() {
+        responder(200, pagina(0));
+        SistemaBalanzasHttp cliente = cliente("BALANZAS_INTENTOS", "2");
+        // la pausa real: interrumpida, vuelve enseguida
+        cliente.pausa = new SistemaBalanzasHttp().pausa;
+        Thread.currentThread().interrupt();
+        try {
+            ServicioNoDisponibleException e = assertThrows(
+                ServicioNoDisponibleException.class,
+                () -> cliente.pesajes(DESDE, HASTA)
+            );
+            assertEquals(CodigoError.BALANZAS_NO_DISPONIBLE, e.codigo());
+            assertTrue(Thread.currentThread().isInterrupted());
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
+    @Test
+    void laPausaPorDefectoEsperaEntreIntentos() {
+        responder(500, "");
+        responder(200, pagina(0));
+        SistemaBalanzasHttp cliente = cliente("BALANZAS_INTENTOS", "2");
+        cliente.pausa = new SistemaBalanzasHttp().pausa;
+        long inicio = System.nanoTime();
+
+        assertEquals(List.of(), cliente.pesajes(DESDE, HASTA));
+
+        assertTrue(
+            Duration.ofNanos(System.nanoTime() - inicio).toMillis() >=
+                SistemaBalanzasHttp.PAUSA_ENTRE_INTENTOS_MS
+        );
+        assertEquals(2, consultas.size());
     }
 }

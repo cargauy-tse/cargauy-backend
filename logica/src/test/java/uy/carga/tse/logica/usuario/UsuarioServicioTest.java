@@ -18,7 +18,9 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uy.carga.tse.logica.testsupport.Entidades.conId;
 
+import jakarta.data.page.Page;
 import jakarta.data.page.PageRequest;
+import jakarta.data.page.impl.PageRecord;
 import jakarta.ejb.SessionContext;
 import java.security.Principal;
 import java.time.Clock;
@@ -27,17 +29,24 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import uy.carga.tse.datatypes.chofer.DetalleChoferDto;
+import uy.carga.tse.datatypes.chofer.ResumenChoferDto;
+import uy.carga.tse.datatypes.encargado.DetalleEncargadoDto;
+import uy.carga.tse.datatypes.encargado.ResumenEncargadoDto;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.usuario.AsignarRolDto;
 import uy.carga.tse.datatypes.usuario.CrearUsuarioDto;
 import uy.carga.tse.datatypes.usuario.DetalleUsuarioDto;
+import uy.carga.tse.datatypes.usuario.EstadoUsuario;
 import uy.carga.tse.datatypes.usuario.ModificarUsuarioDto;
+import uy.carga.tse.datatypes.usuario.ResumenUsuarioDto;
 import uy.carga.tse.entidades.Administrador;
 import uy.carga.tse.entidades.Autoridad;
 import uy.carga.tse.entidades.Chofer;
@@ -60,6 +69,7 @@ import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 import uy.carga.tse.logica.empresa.AccesoEmpresa;
 import uy.carga.tse.logica.empresa.EmpresaRepositorio;
+import uy.carga.tse.logica.guia.AsignacionGuia;
 import uy.carga.tse.logica.guia.GuiaMapperImpl;
 import uy.carga.tse.logica.guia.GuiaRepositorio;
 import uy.carga.tse.logica.usuario.UsuarioServicioLocal.NuevoUsuario;
@@ -1068,6 +1078,378 @@ class UsuarioServicioTest {
 
         assertEquals(CodigoError.CONTRASENIA_NO_PERMITIDA, e.codigo());
         verify(servicio.choferRepositorio, never()).asociar(any(), any());
+    }
+
+    @Test
+    void elUsuarioInternoAutoridadRequiereContrasenia() {
+        ValidacionNegocioException e = assertThrows(
+            ValidacionNegocioException.class,
+            () -> servicio.crearUsuarioInterno(interno("   ", "autoridad"))
+        );
+
+        assertEquals(CodigoError.CONTRASENIA_REQUERIDA, e.codigo());
+        verify(servicio.usuarioRepositorio, never()).insert(any(Usuario.class));
+    }
+
+    @Test
+    void elUsuarioInternoAutoridadGuardaLaContraseniaHasheada() {
+        DetalleUsuarioDto detalle = servicio.crearUsuarioInterno(
+            interno("contrasenia-segura", "autoridad")
+        );
+
+        assertEquals(List.of("AUTORIDAD"), detalle.roles());
+        assertEquals("hash", insertado().getContrasenia());
+        verify(servicio.autoridadRepositorio).insert(any(Autoridad.class));
+    }
+
+    @Test
+    void elUsuarioInternoConAmbosRolesLosRecibeTodos() {
+        DetalleUsuarioDto detalle = servicio.crearUsuarioInterno(
+            interno("contrasenia-segura", "administrador", "autoridad")
+        );
+
+        assertEquals(2, detalle.roles().size());
+        verify(servicio.administradorRepositorio).insert(
+            any(Administrador.class)
+        );
+        verify(servicio.autoridadRepositorio).insert(any(Autoridad.class));
+    }
+
+    @Test
+    void elUsuarioInternoSinRolesNoLlevaContrasenia() {
+        ValidacionNegocioException e = assertThrows(
+            ValidacionNegocioException.class,
+            () -> servicio.crearUsuarioInterno(interno("contrasenia-segura"))
+        );
+
+        assertEquals(CodigoError.CONTRASENIA_NO_PERMITIDA, e.codigo());
+        verify(servicio.usuarioRepositorio, never()).insert(any(Usuario.class));
+    }
+
+    @Test
+    void darDeAltaAUnUsuarioActivoNoLoModifica() {
+        Usuario usuario = existente();
+
+        servicio.darDeAlta(usuario.getId());
+
+        assertNull(usuario.getFechaBaja());
+        verify(servicio.usuarioRepositorio, never()).update(any());
+    }
+
+    @Test
+    void obtenerDevuelveElDetalleDelUsuario() {
+        Usuario usuario = existente();
+        when(servicio.roles.de(usuario)).thenReturn(EnumSet.of(Rol.CHOFER));
+
+        DetalleUsuarioDto detalle = servicio.obtener(usuario.getId());
+
+        assertEquals(usuario.getId(), detalle.id());
+        assertEquals(List.of("CHOFER"), detalle.roles());
+    }
+
+    @Test
+    void listarFiltraPorEstadoYRolYTraeLosRolesDeLaPagina() {
+        Usuario ana = conId(new Usuario());
+        Usuario juan = conId(new Usuario());
+        PageRequest pedido = PageRequest.ofPage(2);
+        when(
+            servicio.usuarioRepositorio.filtrar(
+                eq("%ana%"),
+                eq("ACTIVO"),
+                eq("CHOFER"),
+                eq(pedido),
+                any()
+            )
+        ).thenReturn(new PageRecord<>(pedido, List.of(ana, juan), 12));
+        when(servicio.roles.de(List.of(ana.getId(), juan.getId()))).thenReturn(
+            Map.of(
+                ana.getId(),
+                EnumSet.of(Rol.CHOFER, Rol.FUNCIONARIO),
+                juan.getId(),
+                EnumSet.noneOf(Rol.class)
+            )
+        );
+
+        Page<ResumenUsuarioDto> pagina = servicio.listar(
+            "Ana",
+            EstadoUsuario.ACTIVO,
+            Rol.CHOFER,
+            pedido,
+            List.of()
+        );
+
+        assertEquals(12, pagina.totalElements());
+        assertEquals(pedido, pagina.pageRequest());
+        assertEquals(ana.getId(), pagina.content().get(0).id());
+        assertEquals(
+            Set.of("CHOFER", "FUNCIONARIO"),
+            Set.copyOf(pagina.content().get(0).roles())
+        );
+        assertEquals(juan.getId(), pagina.content().get(1).id());
+        assertTrue(pagina.content().get(1).roles().isEmpty());
+    }
+
+    @Test
+    void listarSinFiltrosPideTodos() {
+        PageRequest pedido = PageRequest.ofPage(1);
+        when(
+            servicio.usuarioRepositorio.filtrar(
+                eq("%"),
+                eq("TODOS"),
+                eq("TODOS"),
+                eq(pedido),
+                any()
+            )
+        ).thenReturn(new PageRecord<>(pedido, List.of(), 0));
+        when(servicio.roles.de(List.<UUID>of())).thenReturn(Map.of());
+
+        Page<ResumenUsuarioDto> pagina = servicio.listar(
+            "  ",
+            null,
+            null,
+            pedido,
+            List.of()
+        );
+
+        assertTrue(pagina.content().isEmpty());
+    }
+
+    @Test
+    void listarChoferesDeEmpresaDevuelveLosResumenes() {
+        Usuario ana = conId(new Usuario());
+        ana.setCi("12345678");
+        ana.setNombre("Ana");
+        PageRequest pedido = PageRequest.ofPage(1);
+        when(
+            servicio.usuarioRepositorio.choferesDeEmpresa(
+                eq(EMPRESA_ID),
+                eq("%ana%"),
+                eq(pedido),
+                any()
+            )
+        ).thenReturn(new PageRecord<>(pedido, List.of(ana), 1));
+
+        Page<ResumenChoferDto> pagina = servicio.listarChoferesDeEmpresa(
+            EMPRESA_ID,
+            "ana",
+            pedido,
+            List.of()
+        );
+
+        verify(servicio.accesoEmpresa).exigirAcceso(EMPRESA_ID);
+        assertEquals(1, pagina.totalElements());
+        assertEquals(ana.getId(), pagina.content().get(0).id());
+        assertEquals("12345678", pagina.content().get(0).ci());
+        assertEquals("Ana", pagina.content().get(0).nombre());
+    }
+
+    @Test
+    void listarEncargadosDeEmpresaDevuelveLosResumenes() {
+        Usuario ana = conId(new Usuario());
+        ana.setApellido("Perez");
+        PageRequest pedido = PageRequest.ofPage(1);
+        when(
+            servicio.usuarioRepositorio.encargadosDeEmpresa(
+                eq(EMPRESA_ID),
+                eq("%"),
+                eq(pedido),
+                any()
+            )
+        ).thenReturn(new PageRecord<>(pedido, List.of(ana), 1));
+
+        Page<ResumenEncargadoDto> pagina = servicio.listarEncargadosDeEmpresa(
+            EMPRESA_ID,
+            null,
+            pedido,
+            List.of()
+        );
+
+        verify(servicio.accesoEmpresa).exigirAcceso(EMPRESA_ID);
+        assertEquals(ana.getId(), pagina.content().get(0).id());
+        assertEquals("Perez", pagina.content().get(0).apellido());
+    }
+
+    @Test
+    void listarEncargadosDeEmpresaExigeAcceso() {
+        doThrow(
+            new RecursoNoEncontradoException(
+                CodigoError.EMPRESA_NO_ENCONTRADA,
+                "Empresa no encontrada"
+            )
+        )
+            .when(servicio.accesoEmpresa)
+            .exigirAcceso(EMPRESA_ID);
+
+        assertThrows(RecursoNoEncontradoException.class, () ->
+            servicio.listarEncargadosDeEmpresa(
+                EMPRESA_ID,
+                null,
+                PageRequest.ofPage(1),
+                List.of()
+            )
+        );
+        verifyNoInteractions(servicio.usuarioRepositorio);
+    }
+
+    @Test
+    void obtenerEncargadoDeEmpresaDevuelveElDetalle() {
+        Usuario usuario = conId(new Usuario());
+        usuario.setCi("12345678");
+        usuario.setEmail("ana@example.uy");
+        usuario.setFechaNacimiento(NACIMIENTO);
+        when(
+            servicio.usuarioRepositorio.encargadoDeEmpresa(
+                EMPRESA_ID,
+                usuario.getId()
+            )
+        ).thenReturn(Optional.of(usuario));
+
+        DetalleEncargadoDto detalle = servicio.obtenerEncargadoDeEmpresa(
+            EMPRESA_ID,
+            usuario.getId()
+        );
+
+        verify(servicio.accesoEmpresa).exigirAcceso(EMPRESA_ID);
+        assertEquals(usuario.getId(), detalle.id());
+        assertEquals("12345678", detalle.ci());
+        assertEquals("ana@example.uy", detalle.email());
+        assertEquals(NACIMIENTO, detalle.fechaNacimiento());
+    }
+
+    @Test
+    void obtenerEncargadoDeEmpresaFallaSiNoEsEncargadoDeLaEmpresa() {
+        UUID encargadoId = UUID.randomUUID();
+        when(
+            servicio.usuarioRepositorio.encargadoDeEmpresa(
+                EMPRESA_ID,
+                encargadoId
+            )
+        ).thenReturn(Optional.empty());
+
+        RecursoNoEncontradoException e = assertThrows(
+            RecursoNoEncontradoException.class,
+            () -> servicio.obtenerEncargadoDeEmpresa(EMPRESA_ID, encargadoId)
+        );
+        assertEquals(CodigoError.ENCARGADO_NO_ENCONTRADO, e.codigo());
+    }
+
+    @Test
+    void obtenerChoferDeEmpresaSinGuiasNoConsultaAsignaciones() {
+        Usuario usuario = conId(new Usuario());
+        when(
+            servicio.usuarioRepositorio.choferDeEmpresa(
+                EMPRESA_ID,
+                usuario.getId()
+            )
+        ).thenReturn(Optional.of(usuario));
+        when(
+            servicio.guiaRepositorio.deChoferEnEmpresa(
+                usuario.getId(),
+                EMPRESA_ID,
+                EstadoGuia.TODAS
+            )
+        ).thenReturn(List.of());
+
+        DetalleChoferDto detalle = servicio.obtenerChoferDeEmpresa(
+            EMPRESA_ID,
+            usuario.getId()
+        );
+
+        assertTrue(detalle.guias().isEmpty());
+        verify(servicio.guiaRepositorio, never()).asignaciones(any());
+    }
+
+    @Test
+    void obtenerChoferDeEmpresaConAsignacionesRepetidasUsaLaPrimera() {
+        Usuario usuario = conId(new Usuario());
+        when(
+            servicio.usuarioRepositorio.choferDeEmpresa(
+                EMPRESA_ID,
+                usuario.getId()
+            )
+        ).thenReturn(Optional.of(usuario));
+        Guia guia = conId(new Guia());
+        guia.setEmpresa(empresa);
+        guia.setFecha(NACIMIENTO);
+        guia.setEstado(EstadoGuia.PENDIENTE);
+        when(
+            servicio.guiaRepositorio.deChoferEnEmpresa(
+                usuario.getId(),
+                EMPRESA_ID,
+                EstadoGuia.TODAS
+            )
+        ).thenReturn(List.of(guia));
+        when(servicio.guiaRepositorio.asignaciones(any())).thenReturn(
+            List.of(
+                new AsignacionGuia(guia.getId(), "ABC1234", "Ana", "Perez"),
+                new AsignacionGuia(guia.getId(), "XYZ9876", "Juan", "Gomez")
+            )
+        );
+
+        DetalleChoferDto detalle = servicio.obtenerChoferDeEmpresa(
+            EMPRESA_ID,
+            usuario.getId()
+        );
+
+        assertEquals(1, detalle.guias().size());
+        assertEquals("ABC1234", detalle.guias().get(0).vehiculoMatricula());
+    }
+
+    @Test
+    void patronBusquedaEnBlancoNoFiltraYEscapaLaBarra() {
+        assertEquals("%", UsuarioServicio.patronBusqueda("   "));
+        assertEquals("%a\\\\b%", UsuarioServicio.patronBusqueda("a\\b"));
+    }
+
+    @Test
+    void asignarEncargadoAQuienNoLoEraCreaElRolYLoAsocia() {
+        Usuario usuario = existente();
+        when(
+            servicio.encargadoEmpresaRepositorio.porUsuario(usuario)
+        ).thenReturn(Optional.empty());
+
+        servicio.asignarRol(
+            usuario.getId(),
+            new AsignarRolDto("ENCARGADO_EMPRESA", EMPRESA_ID, null)
+        );
+
+        EncargadoEmpresa creado = encargadoInsertado();
+        assertSame(usuario, creado.getUsuario());
+        verify(servicio.encargadoEmpresaRepositorio).asociar(
+            creado.getId(),
+            EMPRESA_ID
+        );
+    }
+
+    @Test
+    void asignarAdministradorConContraseniaEnBlancoLaRequiere() {
+        Usuario usuario = existente();
+
+        ValidacionNegocioException e = assertThrows(
+            ValidacionNegocioException.class,
+            () ->
+                servicio.asignarRol(
+                    usuario.getId(),
+                    new AsignarRolDto("ADMINISTRADOR", null, "  ")
+                )
+        );
+
+        assertEquals(CodigoError.CONTRASENIA_REQUERIDA, e.codigo());
+    }
+
+    private static CrearUsuarioDto interno(
+        String contrasenia,
+        String... roles
+    ) {
+        return new CrearUsuarioDto(
+            "87654321",
+            "Juan",
+            "Gomez",
+            "juan@example.uy",
+            NACIMIENTO,
+            contrasenia,
+            List.of(roles)
+        );
     }
 
     /** Usuario que se encuentra por id, sin contrasenia ni roles. */

@@ -601,8 +601,11 @@ public class UsuarioServicio implements UsuarioServicioLocal {
                 r.setUsuario(usuario);
                 autoridadRepositorio.insert(r);
             }
-            case CHOFER -> nuevoChofer(usuario);
-            case ENCARGADO_EMPRESA -> nuevoEncargado(usuario);
+            // Se asignan junto con su empresa (nuevoChofer / nuevoEncargado),
+            // nunca por aca
+            case CHOFER, ENCARGADO_EMPRESA -> throw new IllegalStateException(
+                "El rol " + rol + " se asigna con su empresa"
+            );
             case FUNCIONARIO -> {
                 Funcionario r = new Funcionario();
                 r.setUsuario(usuario);

@@ -41,6 +41,9 @@ public class PersonasPdiSimulada implements PersonasPdi {
     @Override
     public Optional<DatosPersona> obtener(String ci) {
         String clave = normalizar(ci);
+        if (clave.isEmpty()) {
+            return Optional.empty();
+        }
         Optional<DatosPersona> persona = Optional.ofNullable(
             personas.get(clave)
         );
@@ -65,9 +68,22 @@ public class PersonasPdiSimulada implements PersonasPdi {
                 log.warn("PDI simulada: se ignora una entrada mal formada");
                 continue;
             }
+            String clave = normalizar(campos[0]);
+            if (clave.isEmpty()) {
+                // con clave "" responderia a cualquier cedula sin digitos
+                log.warn("PDI simulada: se ignora una entrada sin cedula");
+                continue;
+            }
+            if (campos[1].isBlank() || campos[2].isBlank()) {
+                // la PDI real rechaza una persona sin nombre o sin apellido
+                log.warn(
+                    "PDI simulada: se ignora una entrada sin nombre o apellido"
+                );
+                continue;
+            }
             try {
                 mapa.put(
-                    normalizar(campos[0]),
+                    clave,
                     new DatosPersona(
                         campos[1].trim(),
                         campos[2].trim(),

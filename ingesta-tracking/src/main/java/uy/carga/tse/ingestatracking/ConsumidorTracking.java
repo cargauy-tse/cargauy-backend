@@ -147,9 +147,9 @@ public class ConsumidorTracking {
         propiedades.put(
             SaslConfigs.SASL_JAAS_CONFIG,
             "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"" +
-                usuario +
+                escaparJaas(usuario) +
                 "\" password=\"" +
-                contrasena +
+                escaparJaas(contrasena) +
                 "\";"
         );
         // El cliente soporta el certificado en PEM directo desde la 4.3.1,
@@ -160,6 +160,14 @@ public class ConsumidorTracking {
             certificadoCA
         );
         return propiedades;
+    }
+
+    /**
+     * Escapa un valor para ponerlo entre comillas en la configuracion JAAS:
+     * primero la barra, para no escapar dos veces la de las comillas.
+     */
+    static String escaparJaas(String valor) {
+        return valor.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 
     /** Loop del hilo de fondo: corre hasta que {@link #detener()} lo corta. */

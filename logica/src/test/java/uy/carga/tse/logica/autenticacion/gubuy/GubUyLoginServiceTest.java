@@ -214,6 +214,27 @@ class GubUyLoginServiceTest {
         }
     }
 
+    /**
+     * Pasa el prefijo pero no es una URI valida: el callback la arma con
+     * URI.create, asi que tiene que rechazarse al iniciar como las demas.
+     */
+    @Test
+    void returnToQueNoEsUnaUriValidaSeRechaza() {
+        var svc = service(false);
+        for (String malo : List.of(
+            "https://app.carga.uy/ruta con espacio",
+            "https://app.carga.uy/a|b",
+            "https://app.carga.uy/<x>"
+        )) {
+            var e = assertThrows(
+                ValidacionNegocioException.class,
+                () -> svc.start(malo),
+                malo
+            );
+            assertEquals(CodigoError.RETURN_TO_INVALIDO, e.codigo());
+        }
+    }
+
     @Test
     void returnToPermitidos() {
         var svc = service(false);

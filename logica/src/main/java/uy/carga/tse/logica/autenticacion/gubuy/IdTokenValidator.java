@@ -266,12 +266,16 @@ public class IdTokenValidator {
     }
 
     private static JsonObject leerObjetoDelToken(String base64url) {
-        String cuerpo = new String(
-            Base64.getUrlDecoder().decode(base64url),
-            StandardCharsets.UTF_8
-        );
-        try (var lector = Json.createReader(new StringReader(cuerpo))) {
-            return lector.readObject();
+        // el decode tambien va en el try: un Base64 invalido es un token
+        // invalido, no un error inesperado
+        try {
+            String cuerpo = new String(
+                Base64.getUrlDecoder().decode(base64url),
+                StandardCharsets.UTF_8
+            );
+            try (var lector = Json.createReader(new StringReader(cuerpo))) {
+                return lector.readObject();
+            }
         } catch (RuntimeException e) {
             throw rechazo("una parte del token no se puede leer");
         }
