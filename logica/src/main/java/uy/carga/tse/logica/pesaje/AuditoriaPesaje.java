@@ -1,12 +1,11 @@
 package uy.carga.tse.logica.pesaje;
 
 import jakarta.annotation.PostConstruct;
-import jakarta.annotation.Resource;
+import jakarta.ejb.ConcurrencyManagement;
+import jakarta.ejb.ConcurrencyManagementType;
+import jakarta.ejb.Schedule;
 import jakarta.ejb.Singleton;
 import jakarta.ejb.Startup;
-import jakarta.ejb.Timeout;
-import jakarta.ejb.TimerConfig;
-import jakarta.ejb.TimerService;
 import jakarta.ejb.TransactionAttribute;
 import jakarta.ejb.TransactionAttributeType;
 import jakarta.inject.Inject;
@@ -33,11 +32,14 @@ import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import uy.carga.tse.datatypes.error.CodigoError;
+import uy.carga.tse.datatypes.tarea.ResultadoAuditoriaPesajeDto;
 import uy.carga.tse.entidades.ConfiguracionSistema;
 import uy.carga.tse.entidades.EjecucionTarea;
 import uy.carga.tse.entidades.enums.TipoInfraccion;
 import uy.carga.tse.logica.comun.EjecucionTareaRepositorio;
+import uy.carga.tse.logica.comun.excepciones.ConflictoException;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
+import uy.carga.tse.logica.comun.excepciones.ServicioNoDisponibleException;
 import uy.carga.tse.logica.configuracion.ConfiguracionRepositorio;
 import uy.carga.tse.logica.infraccion.InfraccionServicioLocal;
 import uy.carga.tse.logica.infraccion.NuevaInfraccion;
@@ -48,8 +50,9 @@ import uy.carga.tse.logica.vehiculo.VehiculoRepositorio;
  * Caso de uso Auditar eventos de pesaje (3.4.6, diagrama 6.3.3): detecta
  * automaticamente el Exceso de carga explicito (DA010).
  * <p>
- * Corre cada {@code AUDITORIA_PESAJE_MINUTOS} (ver {@link BalanzasConfig}).
- * Pide al Sistema de Balanzas los pesajes desde el dia de la ultima ejecucion
+ * Corre todos los dias a las 03:00 (hora de Uruguay), si hay sistema de
+ * balanzas configurado (ver {@link BalanzasConfig}); tambien se puede correr
+ * a mano ({@link #ejecutar}, POST /tareas/auditoria-pesaje). Pide al Sistema de Balanzas los pesajes desde el dia de la ultima ejecucion
  * (menos {@link #DIAS_MARGEN}) hasta hoy, busca los vehiculos registrados y,
  * para cada vehiculo y dia, toma el pesaje de mayor peso. Si supera la tara
  * mas la capacidad declarada mas la tolerancia configurada, registra la
@@ -65,10 +68,16 @@ import uy.carga.tse.logica.vehiculo.VehiculoRepositorio;
  * Si el Sistema de Balanzas no responde, la corrida se aborta sin mover la
  * ultima ejecucion: la siguiente vuelve a pedir el mismo rango (AC10).
  * Tampoco se mueve si fallo el registro de alguna infraccion.
+ * <p>
+ * La exclusion entre la corrida programada y la manual la da solo el
+ * arriendo, por eso la concurrencia es BEAN: con el lock WRITE por defecto,
+ * una llamada que llega durante una corrida esperaria a que termine y
+ * despues correria otra vez, en lugar de ignorarse.
  */
 @Singleton
 @Startup
-public class AuditoriaPesaje {
+@ConcurrencyManagement(ConcurrencyManagementType.BEAN)
+public class AuditoriaPesaje implements AuditoriaPesajeLocal {
 
     static final String TAREA = "AUDITORIA_PESAJE";
 
@@ -83,9 +92,6 @@ public class AuditoriaPesaje {
     // Si la instancia se cae a mitad de corrida, otra puede tomar la tarea
     // pasado este tiempo
     static final Duration ARRIENDO = Duration.ofMinutes(30);
-
-    // Primera corrida despues del despliegue
-    static final Duration DEMORA_INICIAL = Duration.ofMinutes(1);
 
     // Matriculas por consulta a la base (parametros del "in")
     static final int LOTE_MATRICULAS = 500;
@@ -108,9 +114,6 @@ public class AuditoriaPesaje {
 
     @Inject
     InfraccionServicioLocal infraccionServicio;
-
-    @Resource
-    TimerService timerService;
 
     Clock reloj = Clock.systemUTC();
 
@@ -146,27 +149,21 @@ public class AuditoriaPesaje {
             log.info(
                 "Auditoria de pesajes desactivada: no hay sistema de balanzas"
             );
-            return;
         }
-        // No persistente: cada instancia la programa al arrancar y el
-        // arriendo evita que corran dos a la vez
-        timerService.createIntervalTimer(
-            DEMORA_INICIAL.toMillis(),
-            config.intervaloAuditoria().toMillis(),
-            new TimerConfig(TAREA, false)
-        );
-        log.info(
-            "Auditoria de pesajes programada cada {} minutos",
-            config.intervaloAuditoria().toMinutes()
-        );
     }
 
-    // Sin transaccion propia: cada infraccion se registra en la suya y un
-    // error no deshace las demas. Nunca deja escapar una excepcion, para que
-    // el contenedor no reintente la corrida fuera de programa
-    @Timeout
+    // No persistente: si el servidor estaba caido a esa hora, se audita en
+    // la corrida siguiente (arranca desde la ultima ejecucion). Cada
+    // instancia la tiene programada y el arriendo evita que corran dos a la
+    // vez. Sin transaccion propia: cada infraccion se registra en la suya y
+    // un error no deshace las demas. Nunca deja escapar una excepcion, para
+    // que el contenedor no reintente la corrida fuera de programa
+    @Schedule(hour = "3", timezone = "America/Montevideo", persistent = false)
     @TransactionAttribute(TransactionAttributeType.NOT_SUPPORTED)
-    void alVencer() {
+    void programado() {
+        if (!balanzas.configurado()) {
+            return;
+        }
         try {
             auditar();
         } catch (RuntimeException e) {
@@ -179,10 +176,37 @@ public class AuditoriaPesaje {
         }
     }
 
+    // Sin transaccion propia, igual que la corrida programada: si no, el
+    // arriendo no se veria desde otras instancias hasta el final
+    @Override
+    @TransactionAttribute(TransactionAttributeType.NOT_SUPPORTED)
+    public ResultadoAuditoriaPesajeDto ejecutar() {
+        if (!balanzas.configurado()) {
+            throw new ServicioNoDisponibleException(
+                CodigoError.BALANZAS_NO_DISPONIBLE,
+                "No hay sistema de balanzas configurado (BALANZAS_URL)"
+            );
+        }
+        Resultado r = auditar().orElseThrow(() ->
+            new ConflictoException(
+                CodigoError.TAREA_EN_EJECUCION,
+                "La auditoria de pesajes ya se esta ejecutando"
+            )
+        );
+        return new ResultadoAuditoriaPesajeDto(
+            r.desde(),
+            r.hasta(),
+            r.pesajes(),
+            r.sinVehiculo(),
+            r.excesos(),
+            r.errores()
+        );
+    }
+
     /**
-     * Corre una auditoria si ninguna otra instancia la esta corriendo.
+     * Corre una auditoria si ninguna otra corrida la esta ejecutando.
      *
-     * @return el resumen; vacio si otra instancia tiene la tarea
+     * @return el resumen; vacio si otra corrida tiene la tarea
      */
     Optional<Resultado> auditar() {
         Instant inicio = reloj.instant().truncatedTo(ChronoUnit.MICROS);

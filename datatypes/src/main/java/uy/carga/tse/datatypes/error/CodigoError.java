@@ -125,4 +125,7 @@ public enum CodigoError {
     // Ruta esperada de la guia
     RUTA_INVALIDA,
     RUTA_NO_ENCONTRADA,
+
+    // Tareas programadas
+    TAREA_EN_EJECUCION,
 }

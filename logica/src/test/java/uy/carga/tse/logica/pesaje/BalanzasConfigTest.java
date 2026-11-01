@@ -20,7 +20,6 @@ class BalanzasConfigTest {
         assertEquals(3, c.intentos());
         assertEquals(5, c.breakerFallas());
         assertEquals(Duration.ofSeconds(60), c.breakerAbierto());
-        assertEquals(Duration.ofMinutes(60), c.intervaloAuditoria());
         assertEquals(7, c.diasIniciales());
     }
 
@@ -31,8 +30,6 @@ class BalanzasConfigTest {
             " http://balanzas:3000// ",
             "BALANZAS_INTENTOS",
             "2",
-            "AUDITORIA_PESAJE_MINUTOS",
-            "15",
             "AUDITORIA_PESAJE_DIAS_INICIALES",
             "30"
         );
@@ -40,7 +37,6 @@ class BalanzasConfigTest {
         assertTrue(c.configurado());
         assertEquals("http://balanzas:3000", c.url());
         assertEquals(2, c.intentos());
-        assertEquals(Duration.ofMinutes(15), c.intervaloAuditoria());
         assertEquals(30, c.diasIniciales());
     }
 
@@ -54,7 +50,10 @@ class BalanzasConfigTest {
 
     @Test
     void rechazaUnEnteroInvalido() {
-        Map<String, String> entorno = Map.of("AUDITORIA_PESAJE_MINUTOS", "0");
+        Map<String, String> entorno = Map.of(
+            "AUDITORIA_PESAJE_DIAS_INICIALES",
+            "0"
+        );
         assertThrows(IllegalStateException.class, () ->
             BalanzasConfig.fromLookup(entorno::get)
         );

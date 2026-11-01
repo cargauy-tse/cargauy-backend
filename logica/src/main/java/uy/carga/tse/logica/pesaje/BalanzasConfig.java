@@ -6,9 +6,9 @@ import java.util.function.Function;
 
 /**
  * Configuracion de la integracion con el Sistema de Balanzas y de la
- * auditoria periodica de pesajes, leida de variables de entorno. Todas son
+ * auditoria diaria de pesajes, leida de variables de entorno. Todas son
  * opcionales: sin {@code BALANZAS_URL} no hay sistema de balanzas, el cliente
- * falla con BALANZAS_NO_DISPONIBLE y la auditoria no se programa.
+ * falla con BALANZAS_NO_DISPONIBLE y la auditoria no corre.
  * <ul>
  *   <li>{@code BALANZAS_URL}: URL base del nodo, sin /pesajes, p. ej.
  *       {@code http://host.docker.internal:3000}</li>
@@ -22,8 +22,6 @@ import java.util.function.Function;
  *       circuit breaker</li>
  *   <li>{@code BALANZAS_BREAKER_SEGUNDOS} (60): cuanto tiempo queda abierto
  *       antes de probar de nuevo</li>
- *   <li>{@code AUDITORIA_PESAJE_MINUTOS} (60): cada cuanto corre la
- *       auditoria de pesajes</li>
  *   <li>{@code AUDITORIA_PESAJE_DIAS_INICIALES} (7): dias hacia atras que
  *       audita la primera corrida, cuando todavia no hay una ultima
  *       ejecucion</li>
@@ -38,7 +36,6 @@ public record BalanzasConfig(
     int intentos,
     int breakerFallas,
     Duration breakerAbierto,
-    Duration intervaloAuditoria,
     int diasIniciales
 ) {
     /** Hay un sistema de balanzas al que llamar. */
@@ -81,7 +78,6 @@ public record BalanzasConfig(
             Duration.ofSeconds(
                 entero(entorno, "BALANZAS_BREAKER_SEGUNDOS", 60)
             ),
-            Duration.ofMinutes(entero(entorno, "AUDITORIA_PESAJE_MINUTOS", 60)),
             entero(entorno, "AUDITORIA_PESAJE_DIAS_INICIALES", 7)
         );
     }
