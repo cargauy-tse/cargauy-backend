@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.spy;
 
+import jakarta.ejb.EJBException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,6 +24,8 @@ import org.apache.kafka.common.KafkaException;
 import org.apache.kafka.common.TopicPartition;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import uy.carga.tse.datatypes.metricas.Medicion;
+import uy.carga.tse.datatypes.metricas.MedicionDto;
 
 class ConsumidorMensajesTest {
 
@@ -108,6 +111,72 @@ class ConsumidorMensajesTest {
 
         assertNull(confirmado());
         assertEquals(0L, kafka.position(PARTICION));
+    }
+
+    @Test
+    void cuentaProcesadosDescartadosYErroresPorTipo() {
+        ConsumidorMensajes medido = new ConsumidorMensajes(
+            kafka,
+            TOPICO,
+            "grupo",
+            (clave, valor) -> {
+                switch (valor) {
+                    case "invalido" -> throw new MensajeInvalidoException("x");
+                    case "falla" -> throw new EJBException(
+                        new IllegalStateException("balanzas caidas")
+                    );
+                    default -> procesados.add(valor);
+                }
+            },
+            Duration.ZERO,
+            new Medicion()
+        );
+        llega(0, "a");
+        llega(1, "invalido");
+        llega(2, "falla");
+
+        medido.procesarLote();
+
+        MedicionDto foto = medido.medicion.foto();
+        assertEquals(1, foto.procesados());
+        assertEquals(1, foto.descartados());
+        assertEquals(
+            Map.of("MensajeInvalidoException", 1L, "IllegalStateException", 1L),
+            foto.errores()
+        );
+        assertEquals(1, foto.latenciaMs().muestras());
+    }
+
+    @Test
+    void elLagEsLoQueFaltaLeerEnLasParticionesAsignadas() {
+        kafka.updateEndOffsets(Map.of(PARTICION, 10L));
+        llega(0, "a");
+        llega(1, "b");
+
+        consumidor.procesarLote();
+
+        assertEquals(8L, consumidor.medicion.foto().lag());
+    }
+
+    @Test
+    void sinParticionesAsignadasElLagNoSeSabe() {
+        kafka.rebalance(List.of());
+
+        assertNull(consumidor.lag());
+    }
+
+    @Test
+    void elTipoDeErrorEsElDeLaCausaSiUnEjbLoEnvolvio() {
+        assertEquals(
+            "IllegalStateException",
+            ConsumidorMensajes.tipo(
+                new EJBException(new EJBException(new IllegalStateException()))
+            )
+        );
+        assertEquals(
+            "EJBException",
+            ConsumidorMensajes.tipo(new EJBException())
+        );
     }
 
     @Test

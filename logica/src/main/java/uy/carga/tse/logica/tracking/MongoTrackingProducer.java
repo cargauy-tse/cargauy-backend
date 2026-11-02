@@ -4,6 +4,7 @@ import com.mongodb.ConnectionString;
 import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoClients;
 import com.mongodb.client.MongoCollection;
+import com.mongodb.client.MongoDatabase;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Disposes;
 import jakarta.enterprise.inject.Produces;
@@ -42,6 +43,13 @@ public class MongoTrackingProducer {
         return cliente
             .getDatabase(conexion().getDatabase())
             .getCollection(COLECCION);
+    }
+
+    /** La base de MONGO_URI, para las demas colecciones (ej. metricas). */
+    @Produces
+    @ApplicationScoped
+    MongoDatabase baseTracking(MongoClient cliente) {
+        return cliente.getDatabase(conexion().getDatabase());
     }
 
     private static ConnectionString conexion() {

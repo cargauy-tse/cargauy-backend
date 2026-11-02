@@ -23,6 +23,7 @@ import org.slf4j.LoggerFactory;
 import uy.carga.tse.logica.mensajeria.ConsumidorMensajes;
 import uy.carga.tse.logica.mensajeria.KafkaConfig;
 import uy.carga.tse.logica.mensajeria.Topicos;
+import uy.carga.tse.logica.metricas.RegistroMetricas;
 
 /**
  * Consume el topico viaje-finalizado con un grupo por caso de uso: cada uno
@@ -56,6 +57,9 @@ public class ConsumidoresAuditoriaViaje {
     @Inject
     AuditoriaRutaViaje auditoriaRuta;
 
+    @Inject
+    RegistroMetricas metricas;
+
     private final List<ConsumidorMensajes> consumidores = new ArrayList<>();
     private final List<Future<?>> tareas = new ArrayList<>();
 
@@ -78,7 +82,8 @@ public class ConsumidoresAuditoriaViaje {
                 Topicos.VIAJE_FINALIZADO,
                 GRUPO_EVENTOS,
                 (clave, valor) ->
-                    auditoriaEventos.auditar(ViajeFinalizado.desdeJson(valor))
+                    auditoriaEventos.auditar(ViajeFinalizado.desdeJson(valor)),
+                metricas.medicion(GRUPO_EVENTOS)
             )
         );
         consumidores.add(
@@ -87,7 +92,8 @@ public class ConsumidoresAuditoriaViaje {
                 Topicos.VIAJE_FINALIZADO,
                 GRUPO_RUTA,
                 (clave, valor) ->
-                    auditoriaRuta.auditar(ViajeFinalizado.desdeJson(valor))
+                    auditoriaRuta.auditar(ViajeFinalizado.desdeJson(valor)),
+                metricas.medicion(GRUPO_RUTA)
             )
         );
         // PostConstruct es sincronico y el EAR no termina de desplegar hasta

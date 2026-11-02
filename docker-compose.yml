@@ -267,6 +267,14 @@ services:
         condition: service_completed_successfully
       actas-certificado:
         condition: service_completed_successfully
+    # Readiness de la logica (SaludResource): 503 si Postgres, Mongo o Kafka
+    # no responden. Hasta que el EAR termina de desplegar la URL da 404
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8080/api/health/ready"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
+      start_period: 180s
     ports:
       - "8080:8080"
       - "9990:9990"

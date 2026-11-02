@@ -31,6 +31,7 @@ import org.mockito.ArgumentCaptor;
 import uy.carga.tse.logica.mensajeria.ConsumidorMensajes;
 import uy.carga.tse.logica.mensajeria.MensajeInvalidoException;
 import uy.carga.tse.logica.mensajeria.Topicos;
+import uy.carga.tse.logica.metricas.RegistroMetricas;
 import uy.carga.tse.logica.testsupport.Campos;
 
 class ConsumidorInfraccionesConfirmadasTest {
@@ -50,6 +51,7 @@ class ConsumidorInfraccionesConfirmadasTest {
         consumidor.infraccionRecurrenteServicio = mock(
             InfraccionRecurrenteServicioLocal.class
         );
+        consumidor.metricas = new RegistroMetricas();
         tarea = mock(Future.class);
         when(consumidor.executor.submit(any(Runnable.class))).thenAnswer(
             i -> tarea
