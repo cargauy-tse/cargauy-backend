@@ -6,16 +6,21 @@ import com.mongodb.client.MongoClients;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import jakarta.annotation.Resource;
+import jakarta.ejb.Lock;
+import jakarta.ejb.LockType;
 import jakarta.ejb.Singleton;
 import jakarta.ejb.Startup;
 import jakarta.enterprise.concurrent.ManagedExecutorService;
 import jakarta.enterprise.concurrent.ManagedExecutors;
 import jakarta.enterprise.concurrent.ManagedTask;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalLong;
 import java.util.Properties;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
@@ -33,6 +38,8 @@ import org.apache.kafka.common.config.SslConfigs;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import uy.carga.tse.datatypes.metricas.Medicion;
+import uy.carga.tse.datatypes.metricas.MedicionDto;
 
 /**
  * Consume los eventos del topic de tracking y los guarda en Mongo.
@@ -68,6 +75,8 @@ public class ConsumidorTracking {
     AlmacenEventos almacen;
     String topic;
     Duration esperaReintento = ESPERA_REINTENTO;
+    // La publica en Mongo PublicadorMetricas
+    final Medicion medicion = new Medicion();
 
     private MongoClient mongo;
     private Future<?> tarea;
@@ -158,9 +167,9 @@ public class ConsumidorTracking {
         propiedades.put(
             SaslConfigs.SASL_JAAS_CONFIG,
             "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"" +
-                usuario +
+                escaparJaas(usuario) +
                 "\" password=\"" +
-                contrasena +
+                escaparJaas(contrasena) +
                 "\";"
         );
         // El cliente soporta el certificado en PEM directo desde la 4.3.1,
@@ -171,6 +180,14 @@ public class ConsumidorTracking {
             certificadoCA
         );
         return propiedades;
+    }
+
+    /**
+     * Escapa un valor para ponerlo entre comillas en la configuracion JAAS:
+     * primero la barra, para no escapar dos veces la de las comillas.
+     */
+    static String escaparJaas(String valor) {
+        return valor.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 
     /** Loop del hilo de fondo: corre hasta que {@link #detener()} lo corta. */
@@ -204,18 +221,23 @@ public class ConsumidorTracking {
         ConsumerRecords<String, String> registros = consumidor.poll(
             ESPERA_POLL
         );
+        medicion.lag(lag());
         if (registros.isEmpty()) {
             return;
         }
+        long inicio = System.nanoTime();
         try {
-            int insertados = almacen.guardar(eventos(registros));
+            List<EventoTracking> eventos = eventos(registros);
+            int insertados = almacen.guardar(eventos);
             consumidor.commitSync();
+            medir(eventos, System.nanoTime() - inicio);
             log.debug(
                 "Lote de {} mensajes: {} eventos nuevos",
                 registros.count(),
                 insertados
             );
         } catch (RuntimeException e) {
+            medicion.error(e);
             log.warn(
                 "No se pudo guardar un lote de {} mensajes; se reintenta en {}",
                 registros.count(),
@@ -227,7 +249,51 @@ public class ConsumidorTracking {
         }
     }
 
-    private static List<EventoTracking> eventos(
+    /**
+     * Lo que procesa esta instancia, desde que arranco. Lock READ: lo pide
+     * PublicadorMetricas mientras el loop corre en otro hilo (el loop no pasa
+     * por el proxy del EJB, asi que no toma el lock).
+     */
+    @Lock(LockType.READ)
+    public MedicionDto foto() {
+        return medicion.foto();
+    }
+
+    /**
+     * Mensajes que faltan consumir en las particiones asignadas, segun lo
+     * que el consumidor ya sabe del ultimo poll (no consulta al broker). Null
+     * si no tiene particiones o no sabe el lag de alguna.
+     */
+    Long lag() {
+        Set<TopicPartition> asignadas = consumidor.assignment();
+        if (asignadas.isEmpty()) {
+            return null;
+        }
+        long total = 0;
+        for (TopicPartition particion : asignadas) {
+            OptionalLong lag;
+            try {
+                lag = consumidor.currentLag(particion);
+            } catch (RuntimeException e) {
+                return null;
+            }
+            if (lag.isEmpty()) {
+                return null;
+            }
+            total += lag.getAsLong();
+        }
+        return total;
+    }
+
+    private void medir(List<EventoTracking> eventos, long nanos) {
+        medicion.procesados(eventos.size(), nanos);
+        Instant ahora = Instant.now();
+        for (EventoTracking evento : eventos) {
+            medicion.demora(Duration.between(evento.timestamp(), ahora));
+        }
+    }
+
+    private List<EventoTracking> eventos(
         ConsumerRecords<String, String> registros
     ) {
         List<EventoTracking> eventos = new ArrayList<>();
@@ -235,6 +301,7 @@ public class ConsumidorTracking {
             try {
                 eventos.add(EventoTracking.desdeJson(registro.value()));
             } catch (EventoInvalidoException e) {
+                medicion.descartado(e.getClass().getSimpleName());
                 log.warn(
                     "Se descarta el mensaje {}-{} (clave {}): {}",
                     registro.partition(),

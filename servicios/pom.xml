@@ -37,5 +37,26 @@
       <artifactId>yasson</artifactId>
       <scope>test</scope>
     </dependency>
+
+    <!-- Mockito: dobles de la request, el contexto de JAX-RS y los EJBs en los
+    tests -->
+    <dependency>
+      <groupId>org.mockito</groupId>
+      <artifactId>mockito-junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- El Byte Buddy que trae Mockito no soporta Java 25 -->
+    <dependency>
+      <groupId>net.bytebuddy</groupId>
+      <artifactId>byte-buddy</artifactId>
+      <version>1.18.8</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>net.bytebuddy</groupId>
+      <artifactId>byte-buddy-agent</artifactId>
+      <version>1.18.8</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 </project>

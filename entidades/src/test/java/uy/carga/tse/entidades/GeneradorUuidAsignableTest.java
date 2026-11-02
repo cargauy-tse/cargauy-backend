@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.UUID;
 import org.hibernate.generator.EventType;
+import org.hibernate.generator.EventTypeSets;
 import org.junit.jupiter.api.Test;
 
 class GeneradorUuidAsignableTest {
@@ -37,5 +38,10 @@ class GeneradorUuidAsignableTest {
     @Test
     void lePideAHibernateElIdAsignado() {
         assertTrue(generador.allowAssignedIdentifiers());
+    }
+
+    @Test
+    void soloGeneraAlInsertar() {
+        assertEquals(EventTypeSets.INSERT_ONLY, generador.getEventTypes());
     }
 }

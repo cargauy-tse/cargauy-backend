@@ -8,6 +8,7 @@ import jakarta.ws.rs.container.PreMatching;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.Provider;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -27,13 +28,21 @@ public class CorsFilter
     implements ContainerRequestFilter, ContainerResponseFilter
 {
 
-    private static final Set<String> ORIGENES_PERMITIDOS = Stream.of(
-        System.getenv("FRONTOFFICE_URL"),
-        System.getenv("BACKOFFICE_URL")
-    )
-        .filter(url -> url != null && !url.isBlank())
-        .map(url -> url.strip().replaceAll("/+$", ""))
-        .collect(Collectors.toUnmodifiableSet());
+    private final Set<String> origenesPermitidos;
+
+    public CorsFilter() {
+        this(System::getenv);
+    }
+
+    CorsFilter(Function<String, String> entorno) {
+        this.origenesPermitidos = Stream.of(
+            entorno.apply("FRONTOFFICE_URL"),
+            entorno.apply("BACKOFFICE_URL")
+        )
+            .filter(url -> url != null && !url.isBlank())
+            .map(url -> url.strip().replaceAll("/+$", ""))
+            .collect(Collectors.toUnmodifiableSet());
+    }
 
     @Override
     public void filter(ContainerRequestContext request) {
@@ -47,14 +56,16 @@ public class CorsFilter
         ContainerRequestContext request,
         ContainerResponseContext response
     ) {
+        var headers = response.getHeaders();
+        // La respuesta depende del Origin aunque no se permita: sin Vary un
+        // cache podria servirle a un origen la respuesta armada para otro
+        headers.add("Vary", "Origin");
         String origen = request.getHeaderString("Origin");
-        if (origen == null || !ORIGENES_PERMITIDOS.contains(origen)) {
+        if (origen == null || !origenesPermitidos.contains(origen)) {
             return;
         }
-        var headers = response.getHeaders();
         headers.putSingle("Access-Control-Allow-Origin", origen);
         headers.putSingle("Access-Control-Allow-Credentials", "true");
-        headers.putSingle("Vary", "Origin");
         headers.putSingle(
             "Access-Control-Allow-Methods",
             "GET, POST, PUT, PATCH, DELETE, OPTIONS"

@@ -28,6 +28,7 @@ import uy.carga.tse.entidades.enums.TipoInfraccionRecurrente;
 import uy.carga.tse.logica.comun.Persistencia;
 import uy.carga.tse.logica.comun.excepciones.AccesoDenegadoException;
 import uy.carga.tse.logica.comun.excepciones.ConflictoException;
+import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.configuracion.ConfiguracionRepositorio;
 import uy.carga.tse.logica.empresa.EmpresaRepositorio;
 
@@ -136,18 +137,18 @@ public class InfraccionRecurrenteServicio
             infraccion.getTipo()
         );
 
-        Optional<ConfiguracionSistema> configuracion =
-            configuracionRepositorio.actual();
-        if (configuracion.isEmpty()) {
-            log.warn(
-                "Sin configuracion: no se verifica la recurrencia de la" +
-                    " infraccion {}",
-                infraccionId
+        // Igual que la auditoria de ruta: sin configuracion se lanza la
+        // excepcion para que el mensaje se reintente, en vez de descartarlo
+        ConfiguracionSistema configuracion = configuracionRepositorio
+            .actual()
+            .orElseThrow(() ->
+                new RecursoNoEncontradoException(
+                    CodigoError.CONFIGURACION_NO_ENCONTRADA,
+                    "La configuracion del sistema no esta cargada"
+                )
             );
-            return;
-        }
-        int minimo = configuracion.get().getCantidadInfraccionesRecurrentes();
-        Duration periodo = configuracion.get().getPeriodoInfraccionRecurrente();
+        int minimo = configuracion.getCantidadInfraccionesRecurrentes();
+        Duration periodo = configuracion.getPeriodoInfraccionRecurrente();
         Instant ahora = reloj.instant();
         Instant desde = ahora.minus(periodo);
 

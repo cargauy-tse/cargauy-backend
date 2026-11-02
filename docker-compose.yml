@@ -267,6 +267,14 @@ services:
         condition: service_completed_successfully
       actas-certificado:
         condition: service_completed_successfully
+    # Readiness de la logica (SaludResource): 503 si Postgres, Mongo o Kafka
+    # no responden. Hasta que el EAR termina de desplegar la URL da 404
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8080/api/health/ready"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
+      start_period: 180s
     ports:
       - "8080:8080"
       - "9990:9990"
@@ -326,15 +334,14 @@ services:
       ACTAS_FIRMA_KEYSTORE: /etc/cargauy/firma/actas.p12
       ACTAS_FIRMA_CLAVE: ${ACTAS_FIRMA_CLAVE:-}
       ACTAS_FIRMA_ALIAS: ${ACTAS_FIRMA_ALIAS:-}
-      # Sistema de balanzas (repo sistema-balanzas) y auditoria periodica de
-      # pesajes. Sin BALANZAS_URL la auditoria no se programa (ver BalanzasConfig)
+      # Sistema de balanzas (repo sistema-balanzas) y auditoria diaria de
+      # pesajes. Sin BALANZAS_URL la auditoria no corre (ver BalanzasConfig)
       BALANZAS_URL: ${BALANZAS_URL:-}
       BALANZAS_CONNECT_TIMEOUT_MS: ${BALANZAS_CONNECT_TIMEOUT_MS:-}
       BALANZAS_REQUEST_TIMEOUT_MS: ${BALANZAS_REQUEST_TIMEOUT_MS:-}
       BALANZAS_INTENTOS: ${BALANZAS_INTENTOS:-}
       BALANZAS_BREAKER_FALLAS: ${BALANZAS_BREAKER_FALLAS:-}
       BALANZAS_BREAKER_SEGUNDOS: ${BALANZAS_BREAKER_SEGUNDOS:-}
-      AUDITORIA_PESAJE_MINUTOS: ${AUDITORIA_PESAJE_MINUTOS:-}
       AUDITORIA_PESAJE_DIAS_INICIALES: ${AUDITORIA_PESAJE_DIAS_INICIALES:-}
       # Kafka por el listener INTERNAL: outbox de mensajes y auditoria de
       # viajes. Sin KAFKA_BOOTSTRAP_SERVERS los mensajes quedan en la outbox y

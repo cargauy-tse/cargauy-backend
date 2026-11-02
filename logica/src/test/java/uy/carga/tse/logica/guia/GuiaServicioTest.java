@@ -3,6 +3,7 @@ package uy.carga.tse.logica.guia;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -22,6 +23,7 @@ import java.math.BigDecimal;
 import java.security.Principal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
@@ -39,6 +41,7 @@ import uy.carga.tse.datatypes.guia.CrearGuiaDto;
 import uy.carga.tse.datatypes.guia.DetalleGuiaDto;
 import uy.carga.tse.datatypes.guia.ModificarGuiaDto;
 import uy.carga.tse.datatypes.guia.ResumenGuiaDto;
+import uy.carga.tse.datatypes.guia.ResumenGuiaFuncionarioDto;
 import uy.carga.tse.datatypes.guia.RutaGuiaDto;
 import uy.carga.tse.datatypes.vehiculo.ResumenVehiculoDto;
 import uy.carga.tse.entidades.Chofer;
@@ -1610,6 +1613,185 @@ class GuiaServicioTest {
             any(),
             isNull()
         );
+    }
+
+    @Test
+    void elFuncionarioListaTodasLasGuiasConSuEmpresaYAsignacion() {
+        empresa.setNombre("Transportes del Este");
+        when(
+            servicio.guiaRepositorio.todas(
+                eq(EnumSet.of(EstadoGuia.PENDIENTE)),
+                eq(EnumSet.of(Rubro.ALIMENTOS)),
+                eq(EnumSet.allOf(TipoCarga.class)),
+                eq("%sab%"),
+                any(),
+                any()
+            )
+        ).thenReturn(pagina());
+        when(
+            servicio.guiaRepositorio.asignaciones(List.of(guia.getId()))
+        ).thenReturn(
+            List.of(
+                new AsignacionGuia(guia.getId(), "SAB1234", "Carlos", "Gomez")
+            )
+        );
+
+        Page<ResumenGuiaFuncionarioDto> resultado = servicio.listarTodas(
+            " SAB ",
+            List.of("pendiente"),
+            List.of("alimentos"),
+            null,
+            PageRequest.ofPage(1),
+            List.of()
+        );
+
+        ResumenGuiaFuncionarioDto resumen = resultado.content().getFirst();
+        assertEquals(guia.getId(), resumen.id());
+        assertEquals(empresa.getId(), resumen.empresaId());
+        assertEquals("Transportes del Este", resumen.empresaNombre());
+        assertEquals("SAB1234", resumen.vehiculoMatricula());
+        assertEquals("Carlos", resumen.choferNombre());
+    }
+
+    @Test
+    void elListadoDeTodasRechazaUnEstadoInexistente() {
+        ExcepcionNegocio e = assertThrows(
+            ValidacionNegocioException.class,
+            () ->
+                servicio.listarTodas(
+                    null,
+                    List.of("PERDIDA"),
+                    null,
+                    null,
+                    PageRequest.ofPage(1),
+                    List.of()
+                )
+        );
+        assertEquals(CodigoError.ESTADO_GUIA_INVALIDO, e.codigo());
+        verifyNoInteractions(servicio.guiaRepositorio);
+    }
+
+    @Test
+    void conAsignacionesRepetidasDeUnaGuiaUsaLaPrimera() {
+        when(
+            servicio.guiaRepositorio.todas(
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any()
+            )
+        ).thenReturn(pagina());
+        when(servicio.guiaRepositorio.asignaciones(any())).thenReturn(
+            List.of(
+                new AsignacionGuia(guia.getId(), "SAB1234", "Carlos", "Gomez"),
+                new AsignacionGuia(guia.getId(), "XYZ9876", "Ana", "Perez")
+            )
+        );
+
+        ResumenGuiaFuncionarioDto resumen = servicio
+            .listarTodas(
+                null,
+                null,
+                null,
+                null,
+                PageRequest.ofPage(1),
+                List.of()
+            )
+            .content()
+            .getFirst();
+
+        assertEquals("SAB1234", resumen.vehiculoMatricula());
+    }
+
+    @Test
+    void losFiltrosIgnoranValoresVaciosONulos() {
+        assertEquals(
+            EnumSet.of(EstadoGuia.PENDIENTE),
+            GuiaServicio.parsearEstados(Arrays.asList(null, " ", "pendiente"))
+        );
+        assertEquals(
+            EnumSet.allOf(EstadoGuia.class),
+            GuiaServicio.parsearEstados(Arrays.asList(null, ""))
+        );
+        assertEquals(
+            EnumSet.of(Rubro.FORESTAL),
+            GuiaServicio.parsearRubros(Arrays.asList(null, "", "forestal"))
+        );
+        assertEquals(
+            EnumSet.allOf(TipoCarga.class),
+            GuiaServicio.parsearTiposCarga(Arrays.asList(" ", null))
+        );
+    }
+
+    @Test
+    void rechazaRutaConDemasiadosPuntos() {
+        Coordinate[] puntos = new Coordinate[GuiaServicio.MAXIMO_PUNTOS_RUTA +
+            1];
+        for (int i = 0; i < puntos.length; i++) {
+            puntos[i] = new Coordinate(
+                MONTEVIDEO.longitud() + i * 0.0001,
+                MONTEVIDEO.latitud()
+            );
+        }
+        RutaGuiaDto ruta = new RutaGuiaDto(
+            Polilineas.codificar(
+                new GeometryFactory().createLineString(puntos)
+            ),
+            BigDecimal.ONE,
+            1
+        );
+
+        ExcepcionNegocio e = assertThrows(
+            ValidacionNegocioException.class,
+            () -> GuiaServicio.trazado(ruta, MONTEVIDEO, SALTO)
+        );
+        assertEquals(CodigoError.RUTA_INVALIDA, e.codigo());
+        assertTrue(e.getMessage().contains("mas de"));
+    }
+
+    @Test
+    void rechazaRutaConCoordenadasFueraDeRango() {
+        RutaGuiaDto ruta = new RutaGuiaDto(
+            Polilineas.codificar(
+                new GeometryFactory().createLineString(new Coordinate[] {
+                    new Coordinate(MONTEVIDEO.longitud(), MONTEVIDEO.latitud()),
+                    new Coordinate(-56.0, 95.0),
+                    new Coordinate(SALTO.longitud(), SALTO.latitud()),
+                })
+            ),
+            BigDecimal.ONE,
+            1
+        );
+
+        ExcepcionNegocio e = assertThrows(
+            ValidacionNegocioException.class,
+            () -> GuiaServicio.trazado(ruta, MONTEVIDEO, SALTO)
+        );
+        assertEquals(CodigoError.RUTA_INVALIDA, e.codigo());
+        assertTrue(e.getMessage().contains("coordenadas invalidas"));
+    }
+
+    @Test
+    void rechazaRutaConLongitudFueraDeRango() {
+        RutaGuiaDto ruta = new RutaGuiaDto(
+            Polilineas.codificar(
+                new GeometryFactory().createLineString(new Coordinate[] {
+                    new Coordinate(MONTEVIDEO.longitud(), MONTEVIDEO.latitud()),
+                    new Coordinate(-190.0, -33.0),
+                    new Coordinate(SALTO.longitud(), SALTO.latitud()),
+                })
+            ),
+            BigDecimal.ONE,
+            1
+        );
+
+        ExcepcionNegocio e = assertThrows(
+            ValidacionNegocioException.class,
+            () -> GuiaServicio.trazado(ruta, MONTEVIDEO, SALTO)
+        );
+        assertEquals(CodigoError.RUTA_INVALIDA, e.codigo());
     }
 
     /** Vehiculo de la empresa con ITV y PNC vigentes. */

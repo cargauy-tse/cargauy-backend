@@ -1,6 +1,7 @@
 package uy.carga.tse.logica.tracking;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -21,6 +22,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import uy.carga.tse.datatypes.error.CodigoError;
+import uy.carga.tse.datatypes.tarea.ResultadoAuditoriaTrackingDto;
 import uy.carga.tse.entidades.ConfiguracionSistema;
 import uy.carga.tse.entidades.EjecucionTarea;
 import uy.carga.tse.entidades.Guia;
@@ -31,6 +34,7 @@ import uy.carga.tse.entidades.Vehiculo;
 import uy.carga.tse.entidades.enums.EstadoGuia;
 import uy.carga.tse.entidades.enums.TipoInfraccion;
 import uy.carga.tse.logica.comun.EjecucionTareaRepositorio;
+import uy.carga.tse.logica.comun.excepciones.ConflictoException;
 import uy.carga.tse.logica.configuracion.ConfiguracionRepositorio;
 import uy.carga.tse.logica.guia.GuiaRepositorio;
 import uy.carga.tse.logica.infraccion.InfraccionServicioLocal;
@@ -477,6 +481,47 @@ class AuditoriaTrackingJobTest {
         verify(job.ejecucionRepositorio).liberar(TAREA, ARRIENDO);
         verify(job.ejecucionRepositorio, never()).finalizar(
             any(),
+            any(),
+            any()
+        );
+    }
+
+    @Test
+    void ejecutarAManoDevuelveElResumenDeLaCorrida() {
+        conActividad(new MatriculaConActividad(MATRICULA, Set.of(FECHA), 10));
+        when(job.vehiculoRepositorio.porMatricula(MATRICULA)).thenReturn(
+            Optional.of(vehiculo)
+        );
+        conGuia(vehiculo.getId());
+
+        ResultadoAuditoriaTrackingDto r = job.ejecutar();
+
+        assertEquals(
+            new ResultadoAuditoriaTrackingDto(
+                AHORA.minus(AuditoriaTrackingJob.VENTANA_PRIMERA_CORRIDA),
+                AHORA,
+                1,
+                1,
+                0,
+                0
+            ),
+            r
+        );
+        verify(job.ejecucionRepositorio).finalizar(TAREA, AHORA, ARRIENDO);
+    }
+
+    @Test
+    void ejecutarAManoMientrasYaSeEstaEjecutandoSeIgnoraConConflicto() {
+        when(job.ejecucionRepositorio.tomar(TAREA, AHORA, ARRIENDO)).thenReturn(
+            0
+        );
+
+        ConflictoException e = assertThrows(ConflictoException.class, () ->
+            job.ejecutar()
+        );
+
+        assertEquals(CodigoError.TAREA_EN_EJECUCION, e.codigo());
+        verify(job.eventosTrackingRepositorio, never()).porMatricula(
             any(),
             any()
         );

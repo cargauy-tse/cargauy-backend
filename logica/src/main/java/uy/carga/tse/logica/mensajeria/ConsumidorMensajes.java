@@ -1,8 +1,11 @@
 package uy.carga.tse.logica.mensajeria;
 
+import jakarta.ejb.EJBException;
 import java.time.Duration;
 import java.util.List;
+import java.util.OptionalLong;
 import java.util.Properties;
+import java.util.Set;
 import java.util.function.BiConsumer;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
@@ -13,6 +16,7 @@ import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import uy.carga.tse.datatypes.metricas.Medicion;
 
 /**
  * Loop que consume un topico con un grupo de consumidores y le pasa cada
@@ -51,6 +55,7 @@ public class ConsumidorMensajes {
     final String grupo;
     final BiConsumer<String, String> procesador;
     final Duration esperaReintento;
+    final Medicion medicion;
 
     // volatile: lo cambia detener() y lo lee el hilo del loop
     private volatile boolean activo = true;
@@ -62,21 +67,43 @@ public class ConsumidorMensajes {
         BiConsumer<String, String> procesador,
         Duration esperaReintento
     ) {
+        this(
+            consumidor,
+            topico,
+            grupo,
+            procesador,
+            esperaReintento,
+            new Medicion()
+        );
+    }
+
+    ConsumidorMensajes(
+        Consumer<String, String> consumidor,
+        String topico,
+        String grupo,
+        BiConsumer<String, String> procesador,
+        Duration esperaReintento,
+        Medicion medicion
+    ) {
         this.consumidor = consumidor;
         this.topico = topico;
         this.grupo = grupo;
         this.procesador = procesador;
         this.esperaReintento = esperaReintento;
+        this.medicion = medicion;
     }
 
     /**
      * @param procesador recibe la clave y el valor de cada mensaje
+     * @param medicion donde se cuentan los mensajes procesados, descartados
+     *     y fallidos, su latencia y el lag del grupo
      */
     public static ConsumidorMensajes crear(
         KafkaConfig config,
         String topico,
         String grupo,
-        BiConsumer<String, String> procesador
+        BiConsumer<String, String> procesador,
+        Medicion medicion
     ) {
         // Los deserializers se pasan como instancias y no por nombre de
         // clase: Kafka los buscaria con un classloader que no ve el EAR
@@ -89,7 +116,8 @@ public class ConsumidorMensajes {
             topico,
             grupo,
             procesador,
-            config.esperaReintento()
+            config.esperaReintento(),
+            medicion
         );
     }
 
@@ -146,6 +174,7 @@ public class ConsumidorMensajes {
         ConsumerRecords<String, String> registros = consumidor.poll(
             ESPERA_POLL
         );
+        medicion.lag(lag());
         if (registros.isEmpty()) {
             return;
         }
@@ -155,6 +184,7 @@ public class ConsumidorMensajes {
             }
             consumidor.commitSync();
         } catch (RuntimeException e) {
+            medicion.error(tipo(e));
             log.warn(
                 "El consumidor {} no pudo procesar un lote de {} mensajes;" +
                     " se reintenta en {}: {}",
@@ -170,9 +200,12 @@ public class ConsumidorMensajes {
     }
 
     private void procesar(ConsumerRecord<String, String> registro) {
+        long inicio = System.nanoTime();
         try {
             procesador.accept(registro.key(), registro.value());
+            medicion.procesado(System.nanoTime() - inicio);
         } catch (MensajeInvalidoException e) {
+            medicion.descartado(tipo(e));
             log.warn(
                 "El consumidor {} descarta el mensaje {}-{} (clave {}): {}",
                 grupo,
@@ -182,6 +215,44 @@ public class ConsumidorMensajes {
                 e.getMessage()
             );
         }
+    }
+
+    /**
+     * Mensajes que faltan consumir en las particiones asignadas, segun lo
+     * que el consumidor ya sabe del ultimo poll (no consulta al broker). Null
+     * si no tiene particiones o no sabe el lag de alguna.
+     */
+    Long lag() {
+        Set<TopicPartition> asignadas = consumidor.assignment();
+        if (asignadas.isEmpty()) {
+            return null;
+        }
+        long total = 0;
+        for (TopicPartition particion : asignadas) {
+            OptionalLong lag;
+            try {
+                lag = consumidor.currentLag(particion);
+            } catch (RuntimeException e) {
+                return null;
+            }
+            if (lag.isEmpty()) {
+                return null;
+            }
+            total += lag.getAsLong();
+        }
+        return total;
+    }
+
+    /**
+     * Nombre simple de la excepcion; si un EJB la envolvio en una
+     * EJBException, el de la causa, que es la que dice que paso.
+     */
+    static String tipo(Throwable error) {
+        Throwable causa = error;
+        while (causa instanceof EJBException && causa.getCause() != null) {
+            causa = causa.getCause();
+        }
+        return causa.getClass().getSimpleName();
     }
 
     private void rebobinar(ConsumerRecords<String, String> registros) {

@@ -326,6 +326,18 @@
 				<groupId>org.jacoco</groupId>
 				<artifactId>jacoco-maven-plugin</artifactId>
 				<version>${jacoco-maven-plugin.version}</version>
+				<configuration>
+					<excludes>
+						<!-- Repositorios Jakarta Data (Hibernate Processor) y metamodelo JPA -->
+						<exclude>**/*_.class</exclude>
+						<exclude>**/*_$*.class</exclude>
+						<exclude>**/_*.class</exclude>
+						<!-- Implementaciones generadas por MapStruct -->
+						<exclude>**/*MapperImpl.class</exclude>
+						<!-- Clientes SOAP generados por CXF desde el WSDL de la PDI -->
+						<exclude>**/gubuy/pdi/**</exclude>
+					</excludes>
+				</configuration>
 				<executions>
 					<execution>
 						<goals>

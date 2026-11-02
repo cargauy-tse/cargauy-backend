@@ -132,4 +132,7 @@ public enum CodigoError {
     NODO_PERIFERICO_ACCION_NO_SOPORTADA,
     TIPO_NODO_INVALIDO,
     URL_NODO_INVALIDA,
+
+    // Tareas programadas
+    TAREA_EN_EJECUCION,
 }

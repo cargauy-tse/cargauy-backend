@@ -206,6 +206,15 @@ public class GubUyLoginService {
                 "returnTo invalido"
             );
         }
+        try {
+            // mas adelante se arma la URI: si no es valida tiene que ser un 400
+            URI.create(requested);
+        } catch (IllegalArgumentException e) {
+            throw new ValidacionNegocioException(
+                CodigoError.RETURN_TO_INVALIDO,
+                "returnTo invalido"
+            );
+        }
         for (String prefix : config.allowedReturnPrefixes()) {
             if (matches(requested, prefix)) {
                 return requested;

@@ -1,5 +1,7 @@
 package uy.carga.tse.logica.tracking;
 
+import jakarta.ejb.ConcurrencyManagement;
+import jakarta.ejb.ConcurrencyManagementType;
 import jakarta.ejb.Schedule;
 import jakarta.ejb.Singleton;
 import jakarta.ejb.TransactionAttribute;
@@ -18,6 +20,8 @@ import java.util.Optional;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import uy.carga.tse.datatypes.error.CodigoError;
+import uy.carga.tse.datatypes.tarea.ResultadoAuditoriaTrackingDto;
 import uy.carga.tse.entidades.ConfiguracionSistema;
 import uy.carga.tse.entidades.EjecucionTarea;
 import uy.carga.tse.entidades.Guia;
@@ -26,6 +30,7 @@ import uy.carga.tse.entidades.Vehiculo;
 import uy.carga.tse.entidades.enums.EstadoGuia;
 import uy.carga.tse.entidades.enums.TipoInfraccion;
 import uy.carga.tse.logica.comun.EjecucionTareaRepositorio;
+import uy.carga.tse.logica.comun.excepciones.ConflictoException;
 import uy.carga.tse.logica.configuracion.ConfiguracionRepositorio;
 import uy.carga.tse.logica.guia.GuiaRepositorio;
 import uy.carga.tse.logica.infraccion.InfraccionServicioLocal;
@@ -63,9 +68,16 @@ import uy.carga.tse.logica.vehiculo.VehiculoRepositorio;
  * {@link uy.carga.tse.logica.evento.FinalizacionViajes} para cerrarlo
  * automaticamente). Ver {@link uy.carga.tse.logica.guia.GuiaRepositorio#
  * conViajeQueCubre}.
+ *
+ * <p>Tambien se puede correr a mano ({@link #ejecutar}, POST
+ * /tareas/auditoria-tracking). La exclusion la da solo el arriendo, por eso
+ * la concurrencia es BEAN: con el lock WRITE por defecto, una llamada que
+ * llega durante una corrida esperaria a que termine y despues correria otra
+ * vez, en lugar de ignorarse.
  */
 @Singleton
-public class AuditoriaTrackingJob {
+@ConcurrencyManagement(ConcurrencyManagementType.BEAN)
+public class AuditoriaTrackingJob implements AuditoriaTrackingJobLocal {
 
     static final String TAREA = "AUDITORIA_TRACKING";
 
@@ -115,6 +127,27 @@ public class AuditoriaTrackingJob {
 
     Clock reloj = Clock.systemUTC();
 
+    /**
+     * Resumen de una corrida.
+     *
+     * @param desde                     inicio de la ventana auditada
+     * @param hasta                     fin de la ventana, exclusive
+     * @param matriculasConActividad    matriculas con eventos en la ventana
+     * @param viajesSinGuia             VIAJE_SIN_GUIA nuevas
+     * @param sinHabilitacionVigente    VEHICULO_SIN_HABILITACION_VIGENTE
+     *                                  nuevas
+     * @param matriculasNoIdentificadas matriculas sin vehiculo vistas por
+     *                                  primera vez
+     */
+    public record Resultado(
+        Instant desde,
+        Instant hasta,
+        int matriculasConActividad,
+        int viajesSinGuia,
+        int sinHabilitacionVigente,
+        int matriculasNoIdentificadas
+    ) {}
+
     // No persistente: si el servidor estaba caido a esa hora, se audita en
     // la corrida siguiente (el margen de solapamiento cubre lo que haya
     // quedado pendiente). Sin transaccion propia: cada matricula se procesa
@@ -137,8 +170,33 @@ public class AuditoriaTrackingJob {
         }
     }
 
-    /** Corre una auditoria si ninguna otra instancia la esta corriendo. */
-    void auditar() {
+    // Sin transaccion propia, igual que la corrida programada: si no, el
+    // arriendo no se veria desde otras instancias hasta el final
+    @Override
+    @TransactionAttribute(TransactionAttributeType.NOT_SUPPORTED)
+    public ResultadoAuditoriaTrackingDto ejecutar() {
+        Resultado r = auditar().orElseThrow(() ->
+            new ConflictoException(
+                CodigoError.TAREA_EN_EJECUCION,
+                "La auditoria de tracking ya se esta ejecutando"
+            )
+        );
+        return new ResultadoAuditoriaTrackingDto(
+            r.desde(),
+            r.hasta(),
+            r.matriculasConActividad(),
+            r.viajesSinGuia(),
+            r.sinHabilitacionVigente(),
+            r.matriculasNoIdentificadas()
+        );
+    }
+
+    /**
+     * Corre una auditoria si ninguna otra instancia la esta corriendo.
+     *
+     * @return el resumen; vacio si otra corrida tiene la tarea
+     */
+    Optional<Resultado> auditar() {
         Instant inicio = reloj.instant().truncatedTo(ChronoUnit.MICROS);
         // Milisegundos: es el testigo para liberar el arriendo y tiene que
         // volver igual de la base
@@ -154,13 +212,14 @@ public class AuditoriaTrackingJob {
                     "Auditoria de tracking: la esta corriendo otra instancia"
                 );
             }
-            return;
+            return Optional.empty();
         }
 
         boolean completa = false;
         try {
-            auditarDesde(inicio, ultimaEjecucion());
+            Resultado resultado = auditarDesde(inicio, ultimaEjecucion());
             completa = true;
+            return Optional.of(resultado);
         } finally {
             if (completa) {
                 ejecucionRepositorio.finalizar(TAREA, inicio, arriendo);
@@ -177,7 +236,7 @@ public class AuditoriaTrackingJob {
             .orElse(null);
     }
 
-    private void auditarDesde(Instant inicio, Instant ultimaEjecucion) {
+    private Resultado auditarDesde(Instant inicio, Instant ultimaEjecucion) {
         Instant desde =
             ultimaEjecucion == null
                 ? inicio.minus(VENTANA_PRIMERA_CORRIDA)
@@ -264,6 +323,14 @@ public class AuditoriaTrackingJob {
                 actividad.size()
             );
         }
+        return new Resultado(
+            desde,
+            hasta,
+            actividad.size(),
+            viajesSinGuia,
+            sinHabilitacion,
+            noIdentificadas
+        );
     }
 
     /** @return true si la matricula no se conocia de antes */
