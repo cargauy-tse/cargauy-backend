@@ -326,15 +326,14 @@ services:
       ACTAS_FIRMA_KEYSTORE: /etc/cargauy/firma/actas.p12
       ACTAS_FIRMA_CLAVE: ${ACTAS_FIRMA_CLAVE:-}
       ACTAS_FIRMA_ALIAS: ${ACTAS_FIRMA_ALIAS:-}
-      # Sistema de balanzas (repo sistema-balanzas) y auditoria periodica de
-      # pesajes. Sin BALANZAS_URL la auditoria no se programa (ver BalanzasConfig)
+      # Sistema de balanzas (repo sistema-balanzas) y auditoria diaria de
+      # pesajes. Sin BALANZAS_URL la auditoria no corre (ver BalanzasConfig)
       BALANZAS_URL: ${BALANZAS_URL:-}
       BALANZAS_CONNECT_TIMEOUT_MS: ${BALANZAS_CONNECT_TIMEOUT_MS:-}
       BALANZAS_REQUEST_TIMEOUT_MS: ${BALANZAS_REQUEST_TIMEOUT_MS:-}
       BALANZAS_INTENTOS: ${BALANZAS_INTENTOS:-}
       BALANZAS_BREAKER_FALLAS: ${BALANZAS_BREAKER_FALLAS:-}
       BALANZAS_BREAKER_SEGUNDOS: ${BALANZAS_BREAKER_SEGUNDOS:-}
-      AUDITORIA_PESAJE_MINUTOS: ${AUDITORIA_PESAJE_MINUTOS:-}
       AUDITORIA_PESAJE_DIAS_INICIALES: ${AUDITORIA_PESAJE_DIAS_INICIALES:-}
       # Kafka por el listener INTERNAL: outbox de mensajes y auditoria de
       # viajes. Sin KAFKA_BOOTSTRAP_SERVERS los mensajes quedan en la outbox y

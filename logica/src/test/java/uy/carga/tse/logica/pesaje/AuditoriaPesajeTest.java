@@ -11,7 +11,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import jakarta.ejb.TimerService;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -24,10 +23,12 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import uy.carga.tse.datatypes.error.CodigoError;
+import uy.carga.tse.datatypes.tarea.ResultadoAuditoriaPesajeDto;
 import uy.carga.tse.entidades.ConfiguracionSistema;
 import uy.carga.tse.entidades.EjecucionTarea;
 import uy.carga.tse.entidades.enums.TipoInfraccion;
 import uy.carga.tse.logica.comun.EjecucionTareaRepositorio;
+import uy.carga.tse.logica.comun.excepciones.ConflictoException;
 import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.comun.excepciones.ServicioNoDisponibleException;
 import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
@@ -70,7 +71,6 @@ class AuditoriaPesajeTest {
         );
         auditoria.ejecucionRepositorio = mock(EjecucionTareaRepositorio.class);
         auditoria.infraccionServicio = mock(InfraccionServicioLocal.class);
-        auditoria.timerService = mock(TimerService.class);
         auditoria.reloj = reloj;
         auditoria.config = BalanzasConfig.fromLookup(clave -> null);
 
@@ -335,7 +335,8 @@ class AuditoriaPesajeTest {
     }
 
     @Test
-    void alVencerNoDejaEscaparLasExcepciones() {
+    void laCorridaProgramadaNoDejaEscaparLasExcepciones() {
+        when(auditoria.balanzas.configurado()).thenReturn(true);
         when(auditoria.balanzas.pesajes(any(), any())).thenThrow(
             new ServicioNoDisponibleException(
                 CodigoError.BALANZAS_NO_DISPONIBLE,
@@ -343,33 +344,70 @@ class AuditoriaPesajeTest {
             )
         );
 
-        auditoria.alVencer();
+        auditoria.programado();
 
         verify(auditoria.ejecucionRepositorio).liberar(TAREA, ARRIENDO);
     }
 
     @Test
-    void programaLaTareaConElIntervaloConfigurado() {
-        when(auditoria.balanzas.configurado()).thenReturn(true);
+    void laCorridaProgramadaNoHaceNadaSinSistemaDeBalanzas() {
+        when(auditoria.balanzas.configurado()).thenReturn(false);
 
-        auditoria.iniciar(Map.of("AUDITORIA_PESAJE_MINUTOS", "15")::get);
+        auditoria.programado();
 
-        verify(auditoria.timerService).createIntervalTimer(
-            eq(Duration.ofMinutes(1).toMillis()),
-            eq(Duration.ofMinutes(15).toMillis()),
+        verify(auditoria.ejecucionRepositorio, never()).tomar(
+            any(),
+            any(),
             any()
         );
     }
 
     @Test
-    void noProgramaLaTareaSinSistemaDeBalanzas() {
+    void ejecutarAManoDevuelveElResumenDeLaCorrida() {
+        when(auditoria.balanzas.configurado()).thenReturn(true);
+        pesajes(pesaje("SAB1234", "2026-10-15T17:00:00Z", 40250));
+
+        ResultadoAuditoriaPesajeDto r = auditoria.ejecutar();
+
+        assertEquals(
+            new ResultadoAuditoriaPesajeDto(HOY.minusDays(7), HOY, 1, 0, 1, 0),
+            r
+        );
+        verify(auditoria.ejecucionRepositorio).finalizar(
+            TAREA,
+            AHORA,
+            ARRIENDO
+        );
+    }
+
+    @Test
+    void ejecutarAManoMientrasYaSeEstaEjecutandoSeIgnoraConConflicto() {
+        when(auditoria.balanzas.configurado()).thenReturn(true);
+        when(
+            auditoria.ejecucionRepositorio.tomar(TAREA, AHORA, ARRIENDO)
+        ).thenReturn(0);
+
+        ConflictoException e = assertThrows(ConflictoException.class, () ->
+            auditoria.ejecutar()
+        );
+
+        assertEquals(CodigoError.TAREA_EN_EJECUCION, e.codigo());
+        verify(auditoria.balanzas, never()).pesajes(any(), any());
+    }
+
+    @Test
+    void ejecutarAManoSinSistemaDeBalanzasNoCorre() {
         when(auditoria.balanzas.configurado()).thenReturn(false);
 
-        auditoria.iniciar(clave -> null);
+        ServicioNoDisponibleException e = assertThrows(
+            ServicioNoDisponibleException.class,
+            () -> auditoria.ejecutar()
+        );
 
-        verify(auditoria.timerService, never()).createIntervalTimer(
-            any(Long.class),
-            any(Long.class),
+        assertEquals(CodigoError.BALANZAS_NO_DISPONIBLE, e.codigo());
+        verify(auditoria.ejecucionRepositorio, never()).tomar(
+            any(),
+            any(),
             any()
         );
     }
