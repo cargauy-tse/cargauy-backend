@@ -2,11 +2,11 @@
 -- del backoffice). Por ahora solo los de tracking tienen comportamiento: el
 -- nucleo los enciende, los apaga y consulta su estado por su API de control
 -- (ver MonitorNodosPerifericos). El tipo deja lugar para registrar despues
--- los de balanzas y la PDI en la misma tabla.
+-- los de balanzas en la misma tabla.
 
 create table nodos_perifericos (
     id uuid not null,
-    tipo varchar(255) not null check (tipo in ('TRACKING','BALANZAS','PDI')),
+    tipo varchar(255) not null check (tipo in ('TRACKING','BALANZAS')),
     -- Para los de tracking, tiene que coincidir con el campo proveedor de
     -- los eventos que publica el nodo
     nombre varchar(100) not null,

@@ -56,7 +56,7 @@ public class NodoPerifericoResource {
     @Context
     UriInfo uriInfo;
 
-    /** @param tipo TRACKING, BALANZAS o PDI; sin el, todos */
+    /** @param tipo TRACKING o BALANZAS; sin el, todos */
     @GET
     public PaginaDto<DetalleNodoPerifericoDto> listar(
         @QueryParam("tipo") String tipo,
