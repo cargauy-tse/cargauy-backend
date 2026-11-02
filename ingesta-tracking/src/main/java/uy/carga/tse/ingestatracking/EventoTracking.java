@@ -14,14 +14,27 @@ import java.time.temporal.ChronoUnit;
 
 /**
  * Posicion de un vehiculo en un instante
- * {@code { matricula, timestamp (ISO-8601), geom (GeoJSON Point) }}.
+ * {@code { matricula, timestamp (ISO-8601), geom (GeoJSON Point), proveedor }}.
+ * {@code proveedor} es el nombre del nodo de tracking que lo publico (todos
+ * los nodos comparten el mismo usuario de Kafka). Es opcional, para no
+ * rechazar los eventos de nodos que todavia no lo mandan; null si no vino.
  */
 record EventoTracking(
     String matricula,
     Instant timestamp,
     double longitud,
-    double latitud
+    double latitud,
+    String proveedor
 ) {
+    EventoTracking(
+        String matricula,
+        Instant timestamp,
+        double longitud,
+        double latitud
+    ) {
+        this(matricula, timestamp, longitud, latitud, null);
+    }
+
     /**
      * Id del documento en Mongo. Kafka entrega at-least-once: el
      * mismo evento recibido dos veces da el mismo id y Mongo rechaza el
@@ -87,7 +100,15 @@ record EventoTracking(
             );
         }
 
-        return new EventoTracking(matricula, timestamp, lon, lat);
+        String proveedor = null;
+        if (objeto.containsKey("proveedor")) {
+            proveedor = texto(objeto, "proveedor").strip();
+            if (proveedor.isEmpty()) {
+                throw new EventoInvalidoException("el proveedor esta vacio");
+            }
+        }
+
+        return new EventoTracking(matricula, timestamp, lon, lat, proveedor);
     }
 
     private static String texto(JsonObject objeto, String campo) {

@@ -107,6 +107,17 @@ public class ConsumidorTracking {
         almacen = new AlmacenEventos(
             mongo.getDatabase(conexion.getDatabase()).getCollection(COLECCION)
         );
+        try {
+            almacen.crearIndices();
+        } catch (RuntimeException e) {
+            // No impide consumir: solo hace mas lenta la consulta de
+            // actividad de los nodos. Se reintenta en el proximo despliegue
+            log.warn(
+                "No se pudo crear el indice de proveedor en {}: {}",
+                COLECCION,
+                e.getMessage()
+            );
+        }
 
         // Los deserializers se pasan como instancias y no por nombre de
         // clase: Kafka los buscaria con un classloader que no ve el WAR

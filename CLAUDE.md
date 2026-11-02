@@ -46,6 +46,15 @@ Stack: Java 25, Jakarta EE 11 on WildFly 41, Hibernate 7 + Jakarta Data reposito
 
 - Confirming an infraction (`InfraccionServicio.resolver`) enqueues an `InfraccionConfirmada {infraccionId}` (key = empresaId) on topic `infraccion-confirmada`, consumed by group `infracciones-recurrentes` (`ConsumidorInfraccionesConfirmadas`), which calls `InfraccionRecurrenteServicio.verificar`. Same outbox/consumer policy as the trip audit: `verificar` lets exceptions propagate so the message is retried, and it is idempotent (locks the empresa and only counts infractions not yet linked to a recurrente).
 
+## Peripheral nodes (`logica/nodo`)
+
+- Admin-only page in the backoffice (`/nodos-perifericos`, `NodoPerifericoResource`). Table `nodos_perifericos` (V29) has a `tipo` (`TRACKING`/`BALANZAS`/`PDI`) so the other nodes can be registered there later; for now only `TRACKING` nodes have behaviour (encender/apagar/verificar), the rest answer `NODO_PERIFERICO_ACCION_NO_SOPORTADA`.
+- Each tracking node (`sistema-tracking`) exposes a control API (`GET /estado`, `POST /encender`, `POST /apagar`) behind header `x-admin-token`; the nucleo sends the shared `NODOS_TRACKING_TOKEN` (`ClienteNodoTrackingHttp`, timeouts from `NODOS_TRACKING_TIMEOUT_MS`, no retries/breaker: a failure just leaves the node `SIN_RESPUESTA` until the next check). This is a control channel only; events still flow one-way through Kafka, and all nodes share the same Kafka user.
+- Node `nombre` must equal the node's `TRACKING_PROVEEDOR`: it is the `proveedor` field of its events, which ingesta stores (optional field) and `EventosTrackingRepositorio.actividad` reads for "last activity / events in the last hour" (index `{proveedor, recibidoEn}`, created by ingesta at startup because the Mongo init scripts only run on an empty volume). If the node reports another name, `ultimo_error` says so.
+- `encender`/`apagar`/`verificar` are `NOT_SUPPORTED`: no transaction is held during the HTTP call, and `SIN_RESPUESTA` is saved even though the exception is rethrown (503).
+- `MonitorNodosPerifericos`: fixed 10 s tick + `ejecuciones_tareas` lease `MONITOR_NODOS_PERIFERICOS`; each run only checks nodes whose `ultimo_chequeo` is older than `ConfiguracionSistema.intervaloChequeoNodos`, which the admin edits at `GET/PUT /nodos-perifericos/configuracion` (10-3600 s), so a change applies without redeploying or rescheduling the timer. `ConfiguracionMapper.actualizar` ignores that field.
+- Local testing on Linux: `wildfly-logica` has `extra_hosts: host.docker.internal:host-gateway`, so a node on the host is registered as `http://host.docker.internal:<PORT>`. If the host runs `ufw`, it drops container-to-host traffic (connect timeout -> `SIN_RESPUESTA`) until the port range is allowed.
+
 ## Auth
 
 - JWT via a Jakarta Security `HttpAuthenticationMechanism` (`servicios/.../seguridad/`). Missing/invalid tokens continue as anonymous and `@RolesAllowed` rejects them.

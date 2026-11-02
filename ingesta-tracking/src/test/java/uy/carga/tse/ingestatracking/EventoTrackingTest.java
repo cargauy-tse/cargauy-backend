@@ -1,6 +1,7 @@
 package uy.carga.tse.ingestatracking;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.Instant;
@@ -58,6 +59,27 @@ class EventoTrackingTest {
         );
     }
 
+    @Test
+    void sinProveedorQuedaEnNull() {
+        EventoTracking evento = EventoTracking.desdeJson(
+            json("2026-10-14T15:30:00Z", "[-56, -34]")
+        );
+
+        assertNull(evento.proveedor());
+    }
+
+    @Test
+    void leeElProveedorSinEspaciosAlrededor() {
+        EventoTracking evento = EventoTracking.desdeJson(
+            """
+            {"matricula":"SBA1234","timestamp":"2026-10-14T15:30:00Z",\
+            "geom":{"type":"Point","coordinates":[-56,-34]},\
+            "proveedor":" tracking-sur "}"""
+        );
+
+        assertEquals("tracking-sur", evento.proveedor());
+    }
+
     @ParameterizedTest
     @ValueSource(
         strings = {
@@ -87,6 +109,12 @@ class EventoTrackingTest {
             """
             {"matricula":"SBA1234","timestamp":"2026-10-14T15:30:00Z",\
             "geom":{"type":"Point","coordinates":[-34,-156]}}""",
+            """
+            {"matricula":"SBA1234","timestamp":"2026-10-14T15:30:00Z",\
+            "geom":{"type":"Point","coordinates":[-56,-34]},"proveedor":"  "}""",
+            """
+            {"matricula":"SBA1234","timestamp":"2026-10-14T15:30:00Z",\
+            "geom":{"type":"Point","coordinates":[-56,-34]},"proveedor":7}""",
         }
     )
     void rechazaLosMensajesQueNoRespetanElFormato(String json) {

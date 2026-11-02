@@ -22,7 +22,9 @@ db.createCollection("eventos_tracking", {
         },
         // Momento en que el evento se guardo en Mongo (no su timestamp propio):
         // lo usa AuditoriaTrackingJob para delimitar la ventana de cada corrida
-        recibidoEn: { bsonType: "date" }
+        recibidoEn: { bsonType: "date" },
+        // Nombre del nodo de tracking que publico el evento (opcional)
+        proveedor: { bsonType: "string" }
       }
     }
   }
@@ -30,3 +32,9 @@ db.createCollection("eventos_tracking", {
 
 db.eventos_tracking.createIndex({ matricula: 1, timestamp: 1 });
 db.eventos_tracking.createIndex({ recibidoEn: 1 });
+// Ultima actividad de cada nodo de tracking (campo opcional proveedor). Lo
+// crea tambien ingesta-tracking al arrancar, para las bases ya existentes
+db.eventos_tracking.createIndex(
+  { proveedor: 1, recibidoEn: -1 },
+  { name: "proveedor_recibidoEn" }
+);

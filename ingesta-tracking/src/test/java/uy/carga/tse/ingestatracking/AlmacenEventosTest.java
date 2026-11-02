@@ -89,6 +89,23 @@ class AlmacenEventosTest {
     }
 
     @Test
+    void guardaElProveedorSoloSiVino() {
+        assertFalse(AlmacenEventos.documento(EVENTO).containsKey("proveedor"));
+
+        Document documento = AlmacenEventos.documento(
+            new EventoTracking(
+                "SBA1234",
+                Instant.parse("2026-10-14T15:30:00Z"),
+                -56.1645,
+                -34.9011,
+                "tracking-sur"
+            )
+        );
+
+        assertEquals("tracking-sur", documento.get("proveedor"));
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void insertaElLoteSinOrden() {
         assertEquals(2, almacen.guardar(List.of(EVENTO, OTRO)));

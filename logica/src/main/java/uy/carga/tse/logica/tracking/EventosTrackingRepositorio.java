@@ -121,6 +121,34 @@ public class EventosTrackingRepositorio {
         return posiciones;
     }
 
+    /**
+     * Ultimo evento guardado con ese proveedor y cuantos se guardaron desde
+     * {@code desde}, segun {@code recibidoEn}. Las dos consultas usan el
+     * indice (proveedor, recibidoEn), que crea ingesta-tracking al arrancar.
+     */
+    public ActividadProveedor actividad(String proveedor, Instant desde) {
+        Document ultimo = coleccionEventosTracking
+            .find(Filters.eq("proveedor", proveedor))
+            .projection(
+                Projections.fields(
+                    Projections.include("recibidoEn"),
+                    Projections.excludeId()
+                )
+            )
+            .sort(Sorts.descending("recibidoEn"))
+            .first();
+        long cantidad = coleccionEventosTracking.countDocuments(
+            Filters.and(
+                Filters.eq("proveedor", proveedor),
+                Filters.gte("recibidoEn", Date.from(desde))
+            )
+        );
+        return new ActividadProveedor(
+            ultimo == null ? null : ultimo.getDate("recibidoEn").toInstant(),
+            cantidad
+        );
+    }
+
     private static MatriculaConActividad aActividad(Document documento) {
         String matricula = documento.getString("_id");
         List<Date> fechas = documento.getList("fechas", Date.class);

@@ -61,4 +61,9 @@ public class ConfiguracionSistema extends EntidadBase {
     // Ventana, hacia atras desde hoy, en la que se cuentan esas infracciones
     @Column(name = "periodo_infraccion_recurrente", nullable = false)
     private Duration periodoInfraccionRecurrente;
+
+    // Cada cuanto se consulta el estado de cada nodo periferico (ver
+    // MonitorNodosPerifericos)
+    @Column(name = "intervalo_chequeo_nodos", nullable = false)
+    private Duration intervaloChequeoNodos;
 }

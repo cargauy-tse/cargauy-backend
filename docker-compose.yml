@@ -342,9 +342,19 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       KAFKA_PUBLICACION_SEGUNDOS: ${KAFKA_PUBLICACION_SEGUNDOS:-}
       KAFKA_REINTENTO_SEGUNDOS: ${KAFKA_REINTENTO_SEGUNDOS:-}
+      # API de control de los nodos de tracking (pagina de nodos del
+      # backoffice): token compartido x-admin-token (el NODO_TOKEN de cada
+      # nodo) y timeout de cada pedido (ver NodosTrackingConfig)
+      NODOS_TRACKING_TOKEN: ${NODOS_TRACKING_TOKEN:-}
+      NODOS_TRACKING_TIMEOUT_MS: ${NODOS_TRACKING_TIMEOUT_MS:-}
       # Origenes de los fronts permitidos por CORS (ver CorsFilter)
       FRONTOFFICE_URL: ${FRONTOFFICE_URL:-}
       BACKOFFICE_URL: ${BACKOFFICE_URL:-}
+    # En Linux host.docker.internal no existe salvo que se declare (en Docker
+    # Desktop si): lo usan BALANZAS_URL y los nodos de tracking corriendo en
+    # el host
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./ear/target:/opt/jboss/wildfly/standalone/deployments
       # En desarrollo los archivos quedan en ./archivos para poder inspeccionarlos
