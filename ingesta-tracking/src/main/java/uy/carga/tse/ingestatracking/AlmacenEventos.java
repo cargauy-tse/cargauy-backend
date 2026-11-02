@@ -3,6 +3,8 @@ package uy.carga.tse.ingestatracking;
 import com.mongodb.MongoBulkWriteException;
 import com.mongodb.bulk.BulkWriteError;
 import com.mongodb.client.MongoCollection;
+import com.mongodb.client.model.IndexOptions;
+import com.mongodb.client.model.Indexes;
 import com.mongodb.client.model.InsertManyOptions;
 import java.util.ArrayList;
 import java.util.Date;
@@ -25,6 +27,22 @@ class AlmacenEventos {
 
     AlmacenEventos(MongoCollection<Document> coleccion) {
         this.coleccion = coleccion;
+    }
+
+    /**
+     * Crea (si no existe) el indice que usa el nucleo para la ultima
+     * actividad de cada nodo de tracking. Va aca y no solo en el init de
+     * Mongo porque ese script corre una unica vez, con el volumen vacio: asi
+     * tambien llega a las bases que ya existen. Es idempotente.
+     */
+    void crearIndices() {
+        coleccion.createIndex(
+            Indexes.compoundIndex(
+                Indexes.ascending("proveedor"),
+                Indexes.descending("recibidoEn")
+            ),
+            new IndexOptions().name("proveedor_recibidoEn")
+        );
     }
 
     /**
@@ -75,10 +93,14 @@ class AlmacenEventos {
             "coordinates",
             List.of(evento.longitud(), evento.latitud())
         );
-        return new Document("_id", evento.id())
+        Document documento = new Document("_id", evento.id())
             .append("matricula", evento.matricula())
             .append("timestamp", Date.from(evento.timestamp()))
             .append("geom", geom)
             .append("recibidoEn", new Date());
+        if (evento.proveedor() != null) {
+            documento.append("proveedor", evento.proveedor());
+        }
+        return documento;
     }
 }

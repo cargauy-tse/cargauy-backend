@@ -870,4 +870,10 @@ where a.infraccion_id = r.infraccion_id
   and a.accion in ('CONFIRMACION', 'DESESTIMACION')
   and r.autor_id is null;
 
+-- Nodo de tracking desplegado en Northflank (sistema-tracking).
+insert into nodos_perifericos (id, tipo, nombre, url_api, estado, creado, actualizado) values
+  ('85000000-0000-0000-0000-000000000001', 'TRACKING', 'tracking-norte',
+   'https://p01--sistema-tracking--xcqgswkxdrlg.code.run', 'DESCONOCIDO', now(), now())
+on conflict do nothing;
+
 commit;

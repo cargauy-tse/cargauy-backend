@@ -125,6 +125,13 @@ public enum CodigoError {
     // Ruta esperada de la guia
     RUTA_INVALIDA,
     RUTA_NO_ENCONTRADA,
+    // Nodos perifericos
+    NODO_PERIFERICO_NO_ENCONTRADO,
+    NODO_PERIFERICO_DUPLICADO,
+    NODO_PERIFERICO_SIN_RESPUESTA,
+    NODO_PERIFERICO_ACCION_NO_SOPORTADA,
+    TIPO_NODO_INVALIDO,
+    URL_NODO_INVALIDA,
 
     // Tareas programadas
     TAREA_EN_EJECUCION,

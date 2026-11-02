@@ -53,6 +53,8 @@ public interface ConfiguracionMapper {
         source = "periodoInfraccionRecurrenteDias",
         qualifiedByName = "deDias"
     )
+    // Se edita aparte, desde la pagina de nodos perifericos
+    @Mapping(target = "intervaloChequeoNodos", ignore = true)
     void actualizar(
         ModificarConfiguracionFiscalizacionDto dto,
         @MappingTarget ConfiguracionSistema c
