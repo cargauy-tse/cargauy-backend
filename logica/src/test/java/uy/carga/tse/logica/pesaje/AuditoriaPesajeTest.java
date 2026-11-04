@@ -10,6 +10,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static uy.carga.tse.logica.testsupport.Entidades.conId;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -26,6 +27,7 @@ import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.tarea.ResultadoAuditoriaPesajeDto;
 import uy.carga.tse.entidades.ConfiguracionSistema;
 import uy.carga.tse.entidades.EjecucionTarea;
+import uy.carga.tse.entidades.NodoPeriferico;
 import uy.carga.tse.entidades.enums.TipoInfraccion;
 import uy.carga.tse.logica.comun.EjecucionTareaRepositorio;
 import uy.carga.tse.logica.comun.excepciones.ConflictoException;
@@ -36,6 +38,7 @@ import uy.carga.tse.logica.configuracion.ConfiguracionRepositorio;
 import uy.carga.tse.logica.infraccion.InfraccionServicioLocal;
 import uy.carga.tse.logica.infraccion.NuevaInfraccion;
 import uy.carga.tse.logica.infraccion.ResultadoInfraccion;
+import uy.carga.tse.logica.nodo.NodoPerifericoRepositorio;
 import uy.carga.tse.logica.testsupport.MutableClock;
 import uy.carga.tse.logica.vehiculo.PesoVehiculo;
 import uy.carga.tse.logica.vehiculo.VehiculoRepositorio;
@@ -61,10 +64,13 @@ class AuditoriaPesajeTest {
         new BigDecimal("28000.000")
     );
     private final List<NuevaInfraccion> registradas = new ArrayList<>();
+    private final NodoPeriferico este = nodo("balanzas-este");
 
     @BeforeEach
     void preparar() {
         auditoria.balanzas = mock(SistemaBalanzas.class);
+        auditoria.nodoRepositorio = mock(NodoPerifericoRepositorio.class);
+        when(auditoria.balanzas.nodos()).thenReturn(List.of(este));
         auditoria.vehiculoRepositorio = mock(VehiculoRepositorio.class);
         auditoria.configuracionRepositorio = mock(
             ConfiguracionRepositorio.class
@@ -95,9 +101,30 @@ class AuditoriaPesajeTest {
         });
     }
 
+    private static NodoPeriferico nodo(String nombre) {
+        NodoPeriferico nodo = conId(new NodoPeriferico());
+        nodo.setNombre(nombre);
+        return nodo;
+    }
+
     private void pesajes(Pesaje... pesajes) {
-        when(auditoria.balanzas.pesajes(any(), any())).thenReturn(
-            List.of(pesajes)
+        pesajes(este, pesajes);
+    }
+
+    private void pesajes(NodoPeriferico nodo, Pesaje... pesajes) {
+        when(
+            auditoria.balanzas.pesajesDelNodo(eq(nodo), any(), any())
+        ).thenReturn(List.of(pesajes));
+    }
+
+    private void caido(NodoPeriferico nodo) {
+        when(
+            auditoria.balanzas.pesajesDelNodo(eq(nodo), any(), any())
+        ).thenThrow(
+            new ServicioNoDisponibleException(
+                CodigoError.BALANZAS_NO_DISPONIBLE,
+                "Nodo de balanzas " + nodo.getNombre() + " no disponible"
+            )
         );
     }
 
@@ -105,7 +132,8 @@ class AuditoriaPesajeTest {
         return new Pesaje(
             matricula,
             Instant.parse(instante),
-            BigDecimal.valueOf(peso)
+            BigDecimal.valueOf(peso),
+            "balanzas-este"
         );
     }
 
@@ -137,6 +165,7 @@ class AuditoriaPesajeTest {
         assertEquals("SAB1234", evidencia.get("matricula"));
         assertEquals("2026-10-15T17:00:00Z", evidencia.get("fechaPesaje"));
         assertEquals(new BigDecimal("40250"), evidencia.get("pesoRegistrado"));
+        assertEquals("balanzas-este", evidencia.get("balanza"));
         assertEquals(new BigDecimal("9000.000"), evidencia.get("pesoVehiculo"));
         assertEquals(new BigDecimal("28000.000"), evidencia.get("capacidad"));
         assertEquals(new BigDecimal("1400.000"), evidencia.get("toleranciaKg"));
@@ -224,7 +253,12 @@ class AuditoriaPesajeTest {
 
         assertEquals(HOY.minusDays(7), r.desde());
         assertEquals(HOY, r.hasta());
-        verify(auditoria.balanzas).pesajes(HOY.minusDays(7), HOY);
+        assertEquals(List.of(), r.nodosSinRespuesta());
+        verify(auditoria.balanzas).pesajesDelNodo(este, HOY.minusDays(7), HOY);
+        verify(auditoria.nodoRepositorio).marcarAuditoriaPesaje(
+            este.getId(),
+            AHORA
+        );
         verify(auditoria.ejecucionRepositorio).finalizar(
             TAREA,
             AHORA,
@@ -234,13 +268,104 @@ class AuditoriaPesajeTest {
     }
 
     @Test
-    void retomaDesdeElDiaAnteriorAlDeLaUltimaEjecucion() {
-        marca.setUltimaEjecucion(Instant.parse("2026-10-16T14:00:00Z"));
+    void retomaDesdeElDiaAnteriorAlDeLaUltimaAuditoriaDelNodo() {
+        este.setUltimaAuditoriaPesaje(Instant.parse("2026-10-16T14:00:00Z"));
+        // La de la tarea ya no cuenta: el rango sale de cada nodo
+        marca.setUltimaEjecucion(Instant.parse("2026-10-01T14:00:00Z"));
         pesajes();
 
         auditoria.auditar();
 
-        verify(auditoria.balanzas).pesajes(AYER, HOY);
+        verify(auditoria.balanzas).pesajesDelNodo(este, AYER, HOY);
+    }
+
+    @Test
+    void cadaNodoSeAuditaDesdeSuPropiaMarca() {
+        NodoPeriferico nuevo = nodo("balanzas-nuevo");
+        when(auditoria.balanzas.nodos()).thenReturn(List.of(este, nuevo));
+        este.setUltimaAuditoriaPesaje(Instant.parse("2026-10-16T14:00:00Z"));
+        pesajes();
+        pesajes(nuevo);
+
+        AuditoriaPesaje.Resultado r = auditoria.auditar().orElseThrow();
+
+        verify(auditoria.balanzas).pesajesDelNodo(este, AYER, HOY);
+        verify(auditoria.balanzas).pesajesDelNodo(nuevo, HOY.minusDays(7), HOY);
+        // Desde el dia mas viejo que se audito
+        assertEquals(HOY.minusDays(7), r.desde());
+    }
+
+    @Test
+    void unNodoCaidoNoFrenaALosDemasYNoMueveSuMarca() {
+        NodoPeriferico oeste = nodo("balanzas-oeste");
+        when(auditoria.balanzas.nodos()).thenReturn(List.of(este, oeste));
+        caido(oeste);
+        pesajes(pesaje("SAB1234", "2026-10-15T17:00:00Z", 40250));
+
+        AuditoriaPesaje.Resultado r = auditoria.auditar().orElseThrow();
+
+        assertEquals(1, r.excesos());
+        assertEquals(1, registradas.size());
+        assertEquals(List.of("balanzas-oeste"), r.nodosSinRespuesta());
+        verify(auditoria.nodoRepositorio).marcarAuditoriaPesaje(
+            este.getId(),
+            AHORA
+        );
+        verify(auditoria.nodoRepositorio, never()).marcarAuditoriaPesaje(
+            eq(oeste.getId()),
+            any()
+        );
+        verify(auditoria.ejecucionRepositorio).finalizar(
+            TAREA,
+            AHORA,
+            ARRIENDO
+        );
+    }
+
+    @Test
+    void cuandoElNodoVuelvePideLosDiasQueFaltaron() {
+        // Respondio por ultima vez hace 5 dias; los otros siguieron
+        este.setUltimaAuditoriaPesaje(Instant.parse("2026-10-11T06:00:00Z"));
+        pesajes();
+
+        auditoria.auditar();
+
+        verify(auditoria.balanzas).pesajesDelNodo(
+            este,
+            LocalDate.of(2026, 10, 10),
+            HOY
+        );
+    }
+
+    @Test
+    void juntaLosPesajesDeTodosLosNodosSinRepetidos() {
+        NodoPeriferico copia = nodo("balanzas-copia");
+        when(auditoria.balanzas.nodos()).thenReturn(List.of(este, copia));
+        pesajes(pesaje("SAB1234", "2026-10-15T17:00:00Z", 30000));
+        pesajes(
+            copia,
+            new Pesaje(
+                "SAB1234",
+                Instant.parse("2026-10-15T17:00:00Z"),
+                BigDecimal.valueOf(30000),
+                "balanzas-copia"
+            ),
+            new Pesaje(
+                "SAB1234",
+                Instant.parse("2026-10-15T19:00:00Z"),
+                BigDecimal.valueOf(40000),
+                "balanzas-copia"
+            )
+        );
+
+        AuditoriaPesaje.Resultado r = auditoria.auditar().orElseThrow();
+
+        assertEquals(2, r.pesajes());
+        assertEquals(1, r.excesos());
+        assertEquals(
+            "balanzas-copia",
+            registradas.get(0).evidencia().get("balanza")
+        );
     }
 
     @Test
@@ -251,7 +376,7 @@ class AuditoriaPesajeTest {
 
         assertTrue(auditoria.auditar().isEmpty());
 
-        verify(auditoria.balanzas, never()).pesajes(any(), any());
+        verify(auditoria.balanzas, never()).pesajesDelNodo(any(), any(), any());
         verify(auditoria.ejecucionRepositorio, never()).finalizar(
             any(),
             any(),
@@ -261,16 +386,22 @@ class AuditoriaPesajeTest {
     }
 
     @Test
-    void siLasBalanzasNoRespondenLiberaSinMoverLaUltimaEjecucion() {
-        when(auditoria.balanzas.pesajes(any(), any())).thenThrow(
-            new ServicioNoDisponibleException(
-                CodigoError.BALANZAS_NO_DISPONIBLE,
-                "caido"
-            )
+    void siNoRespondeNingunNodoFallaYLiberaSinMoverNada() {
+        NodoPeriferico oeste = nodo("balanzas-oeste");
+        when(auditoria.balanzas.nodos()).thenReturn(List.of(este, oeste));
+        caido(este);
+        caido(oeste);
+
+        ServicioNoDisponibleException e = assertThrows(
+            ServicioNoDisponibleException.class,
+            () -> auditoria.auditar()
         );
 
-        assertThrows(ServicioNoDisponibleException.class, () ->
-            auditoria.auditar()
+        assertEquals(CodigoError.BALANZAS_NO_DISPONIBLE, e.codigo());
+        assertTrue(e.getMessage().contains("balanzas-oeste"));
+        verify(auditoria.nodoRepositorio, never()).marcarAuditoriaPesaje(
+            any(),
+            any()
         );
 
         verify(auditoria.ejecucionRepositorio).liberar(TAREA, ARRIENDO);
@@ -291,12 +422,12 @@ class AuditoriaPesajeTest {
             auditoria.auditar()
         );
 
-        verify(auditoria.balanzas, never()).pesajes(any(), any());
+        verify(auditoria.balanzas, never()).pesajesDelNodo(any(), any(), any());
         verify(auditoria.ejecucionRepositorio).liberar(TAREA, ARRIENDO);
     }
 
     @Test
-    void siFallaUnRegistroSigueConLosDemasYNoAvanzaLaUltimaEjecucion() {
+    void siFallaUnRegistroSigueConLosDemasYNoMueveLasMarcas() {
         PesoVehiculo otro = new PesoVehiculo(
             UUID.randomUUID(),
             UUID.randomUUID(),
@@ -326,9 +457,8 @@ class AuditoriaPesajeTest {
         verify(auditoria.infraccionServicio).registrar(
             argThat(n -> n != null && n.vehiculoId().equals(sab.id()))
         );
-        verify(auditoria.ejecucionRepositorio).liberar(TAREA, ARRIENDO);
-        verify(auditoria.ejecucionRepositorio, never()).finalizar(
-            any(),
+        // La siguiente corrida vuelve a pedir el mismo rango
+        verify(auditoria.nodoRepositorio, never()).marcarAuditoriaPesaje(
             any(),
             any()
         );
@@ -337,12 +467,7 @@ class AuditoriaPesajeTest {
     @Test
     void laCorridaProgramadaNoDejaEscaparLasExcepciones() {
         when(auditoria.balanzas.configurado()).thenReturn(true);
-        when(auditoria.balanzas.pesajes(any(), any())).thenThrow(
-            new ServicioNoDisponibleException(
-                CodigoError.BALANZAS_NO_DISPONIBLE,
-                "caido"
-            )
-        );
+        caido(este);
 
         auditoria.programado();
 
@@ -370,7 +495,15 @@ class AuditoriaPesajeTest {
         ResultadoAuditoriaPesajeDto r = auditoria.ejecutar();
 
         assertEquals(
-            new ResultadoAuditoriaPesajeDto(HOY.minusDays(7), HOY, 1, 0, 1, 0),
+            new ResultadoAuditoriaPesajeDto(
+                HOY.minusDays(7),
+                HOY,
+                1,
+                0,
+                1,
+                0,
+                List.of()
+            ),
             r
         );
         verify(auditoria.ejecucionRepositorio).finalizar(
@@ -392,7 +525,7 @@ class AuditoriaPesajeTest {
         );
 
         assertEquals(CodigoError.TAREA_EN_EJECUCION, e.codigo());
-        verify(auditoria.balanzas, never()).pesajes(any(), any());
+        verify(auditoria.balanzas, never()).pesajesDelNodo(any(), any(), any());
     }
 
     @Test

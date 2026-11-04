@@ -321,6 +321,7 @@ public final class ReglasAuditoriaViaje {
         Map<String, Object> datos = new LinkedHashMap<>();
         datos.put("fecha", pesaje.timestamp().toString());
         datos.put("peso", pesaje.peso());
+        datos.put("balanza", pesaje.balanza());
         return datos;
     }
 

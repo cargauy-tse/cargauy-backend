@@ -6,7 +6,6 @@ import jakarta.ejb.TransactionAttributeType;
 import jakarta.inject.Inject;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.List;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,7 +15,7 @@ import uy.carga.tse.logica.comun.excepciones.RecursoNoEncontradoException;
 import uy.carga.tse.logica.configuracion.ConfiguracionRepositorio;
 import uy.carga.tse.logica.infraccion.InfraccionServicioLocal;
 import uy.carga.tse.logica.infraccion.NuevaInfraccion;
-import uy.carga.tse.logica.pesaje.Pesaje;
+import uy.carga.tse.logica.pesaje.ConsultaPesajes;
 import uy.carga.tse.logica.pesaje.SistemaBalanzas;
 
 /**
@@ -24,11 +23,14 @@ import uy.carga.tse.logica.pesaje.SistemaBalanzas;
  * Secuencia de eventos imposible, Exceso de carga implicito y Evento no
  * notificado (ver {@link ReglasAuditoriaViaje}).
  * <p>
- * Si el Sistema de Balanzas no responde, las dos primeras ya quedaron
- * registradas y la excepcion hace que el consumidor reintente el mensaje: en
- * el reintento esas dos no se duplican (clave del hecho) y se vuelve a pedir
- * los pesajes. Sin sistema de balanzas configurado, Evento no notificado no
- * se audita.
+ * Los pesajes se piden a todos los nodos de balanzas registrados. Si alguno
+ * no responde, Evento no notificado se audita con los pesajes de los demas y
+ * queda un warning con la guia y los nodos que faltaron (puede escaparse una
+ * infraccion, pero no se genera ninguna injusta). Si no responde ninguno, las
+ * dos primeras ya quedaron registradas y la excepcion hace que el consumidor
+ * reintente el mensaje: en el reintento esas dos no se duplican (clave del
+ * hecho) y se vuelve a pedir los pesajes. Sin nodos de balanzas registrados,
+ * Evento no notificado no se audita.
  */
 @Stateless
 public class AuditoriaEventosViaje {
@@ -75,21 +77,33 @@ public class AuditoriaEventosViaje {
         );
 
         if (balanzas.configurado()) {
-            List<Pesaje> pesajes = balanzas.pesajesDe(
+            ConsultaPesajes consulta = balanzas.pesajesDe(
                 viaje.vehiculo().getMatricula(),
                 LocalDate.ofInstant(viaje.inicio().getTimestamp(), ZONA),
                 LocalDate.ofInstant(viaje.fin().getTimestamp(), ZONA)
             );
+            if (!consulta.completa()) {
+                // Con pesajes de menos la regla solo puede dejar de detectar
+                // (entre dos pesajes no consecutivos quedan todos los eventos
+                // del medio): no genera infracciones injustas. Se deja
+                // constancia de que esta guia se audito incompleta
+                log.warn(
+                    "Evento no notificado de la guia {} auditado sin los" +
+                        " pesajes de los nodos {}",
+                    mensaje.guiaId(),
+                    consulta.nodosSinRespuesta()
+                );
+            }
             detectadas += registrar(
                 ReglasAuditoriaViaje.eventoNoNotificado(
                     viaje,
-                    pesajes,
+                    consulta.pesajes(),
                     configuracion.getToleranciaDiferenciaPesoBalanzas()
                 )
             );
         } else {
             log.debug(
-                "Sin sistema de balanzas: no se audita Evento no notificado" +
+                "Sin nodos de balanzas: no se audita Evento no notificado" +
                     " de la guia {}",
                 mensaje.guiaId()
             );

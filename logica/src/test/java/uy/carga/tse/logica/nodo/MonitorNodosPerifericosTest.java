@@ -19,7 +19,6 @@ import org.junit.jupiter.api.Test;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.entidades.ConfiguracionSistema;
 import uy.carga.tse.entidades.EjecucionTarea;
-import uy.carga.tse.entidades.enums.TipoNodoPeriferico;
 import uy.carga.tse.logica.comun.EjecucionTareaRepositorio;
 import uy.carga.tse.logica.comun.excepciones.ServicioNoDisponibleException;
 import uy.carga.tse.logica.configuracion.ConfiguracionRepositorio;
@@ -50,13 +49,10 @@ class MonitorNodosPerifericosTest {
     }
 
     @Test
-    void consultaSoloLosNodosDeTrackingVencidosSegunElIntervalo() {
+    void consultaLosNodosVencidosSegunElIntervalo() {
         UUID id = UUID.randomUUID();
         when(
-            monitor.nodoRepositorio.vencidos(
-                TipoNodoPeriferico.TRACKING,
-                AHORA.minusSeconds(30)
-            )
+            monitor.nodoRepositorio.vencidos(AHORA.minusSeconds(30))
         ).thenReturn(List.of(id));
 
         assertEquals(1, monitor.chequear());
@@ -74,7 +70,7 @@ class MonitorNodosPerifericosTest {
         UUID caido = UUID.randomUUID();
         UUID otro = UUID.randomUUID();
         UUID roto = UUID.randomUUID();
-        when(monitor.nodoRepositorio.vencidos(any(), any())).thenReturn(
+        when(monitor.nodoRepositorio.vencidos(any())).thenReturn(
             List.of(caido, roto, otro)
         );
         when(monitor.nodoServicio.verificar(caido)).thenThrow(
@@ -115,7 +111,7 @@ class MonitorNodosPerifericosTest {
 
     @Test
     void siFallaLaConsultaLiberaElArriendo() {
-        when(monitor.nodoRepositorio.vencidos(any(), any())).thenThrow(
+        when(monitor.nodoRepositorio.vencidos(any())).thenThrow(
             new IllegalStateException("base caida")
         );
 

@@ -57,7 +57,7 @@ public class NodoPerifericoServicio implements NodoPerifericoServicioLocal {
     ConfiguracionRepositorio configuracionRepositorio;
 
     @Inject
-    ClienteNodoTracking clienteTracking;
+    ClienteNodoPeriferico clienteNodos;
 
     @Inject
     EventosTrackingRepositorio eventosTracking;
@@ -136,19 +136,19 @@ public class NodoPerifericoServicio implements NodoPerifericoServicioLocal {
     @Override
     @TransactionAttribute(TransactionAttributeType.NOT_SUPPORTED)
     public DetalleNodoPerifericoDto encender(UUID id) {
-        return consultar(buscarDeTracking(id), clienteTracking::encender);
+        return consultar(buscar(id), clienteNodos::encender);
     }
 
     @Override
     @TransactionAttribute(TransactionAttributeType.NOT_SUPPORTED)
     public DetalleNodoPerifericoDto apagar(UUID id) {
-        return consultar(buscarDeTracking(id), clienteTracking::apagar);
+        return consultar(buscar(id), clienteNodos::apagar);
     }
 
     @Override
     @TransactionAttribute(TransactionAttributeType.NOT_SUPPORTED)
     public DetalleNodoPerifericoDto verificar(UUID id) {
-        return consultar(buscarDeTracking(id), clienteTracking::estado);
+        return consultar(buscar(id), clienteNodos::estado);
     }
 
     @Override
@@ -180,11 +180,11 @@ public class NodoPerifericoServicio implements NodoPerifericoServicioLocal {
      */
     private DetalleNodoPerifericoDto consultar(
         NodoPeriferico nodo,
-        Function<String, RespuestaNodoTracking> pedido
+        Function<String, RespuestaNodoPeriferico> pedido
     ) {
         EstadoNodoPeriferico anterior = nodo.getEstado();
         nodo.setUltimoChequeo(reloj.instant());
-        RespuestaNodoTracking respuesta;
+        RespuestaNodoPeriferico respuesta;
         try {
             respuesta = pedido.apply(nodo.getUrlApi());
         } catch (ServicioNoDisponibleException e) {
@@ -195,10 +195,13 @@ public class NodoPerifericoServicio implements NodoPerifericoServicioLocal {
             throw e;
         }
         nodo.setEstado(respuesta.estado());
-        // Si el nombre no coincide, los eventos que publica no se asocian a
-        // este nodo (ultima actividad vacia): se avisa en la tabla
+        // Si el nombre de un nodo de tracking no coincide, los eventos que
+        // publica no se asocian a este nodo (ultima actividad vacia): se
+        // avisa en la tabla. En los de balanzas el nombre no se usa para
+        // asociar datos, asi que no se compara
         nodo.setUltimoError(
-            nodo.getNombre().equals(respuesta.nombre())
+            nodo.getTipo() != TipoNodoPeriferico.TRACKING ||
+                nodo.getNombre().equals(respuesta.nombre())
                 ? null
                 : recortar(
                       "El nodo informa el nombre '" +
@@ -218,7 +221,8 @@ public class NodoPerifericoServicio implements NodoPerifericoServicioLocal {
     ) {
         if (nodo.getEstado() != anterior) {
             log.info(
-                "Nodo de tracking {}: {} -> {}{}",
+                "Nodo de {} {}: {} -> {}{}",
+                nodo.getTipo(),
                 nodo.getNombre(),
                 anterior,
                 nodo.getEstado(),
@@ -262,18 +266,6 @@ public class NodoPerifericoServicio implements NodoPerifericoServicioLocal {
                     "No existe el nodo periferico " + id
                 )
             );
-    }
-
-    private NodoPeriferico buscarDeTracking(UUID id) {
-        NodoPeriferico nodo = buscar(id);
-        if (nodo.getTipo() != TipoNodoPeriferico.TRACKING) {
-            throw new ValidacionNegocioException(
-                CodigoError.NODO_PERIFERICO_ACCION_NO_SOPORTADA,
-                "Solo los nodos de tracking se pueden encender, apagar o" +
-                    " consultar"
-            );
-        }
-        return nodo;
     }
 
     private void verificarNombreLibre(

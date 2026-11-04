@@ -28,6 +28,7 @@ import uy.carga.tse.entidades.enums.TipoInfraccion;
 import uy.carga.tse.logica.comun.excepciones.ServicioNoDisponibleException;
 import uy.carga.tse.logica.configuracion.ConfiguracionRepositorio;
 import uy.carga.tse.logica.infraccion.InfraccionServicioLocal;
+import uy.carga.tse.logica.pesaje.ConsultaPesajes;
 import uy.carga.tse.logica.pesaje.Pesaje;
 import uy.carga.tse.logica.pesaje.SistemaBalanzas;
 
@@ -91,20 +92,7 @@ class AuditoriaEventosViajeTest {
                 LocalDate.of(2026, 10, 19),
                 LocalDate.of(2026, 10, 20)
             )
-        ).thenReturn(
-            List.of(
-                new Pesaje(
-                    "SAB1234",
-                    Instant.parse("2026-10-20T10:00:00Z"),
-                    new BigDecimal("15000")
-                ),
-                new Pesaje(
-                    "SAB1234",
-                    Instant.parse("2026-10-20T14:00:00Z"),
-                    new BigDecimal("20000")
-                )
-            )
-        );
+        ).thenReturn(new ConsultaPesajes(dosPesajes(), List.of()));
 
         auditoria.auditar(mensaje);
 
@@ -118,8 +106,39 @@ class AuditoriaEventosViajeTest {
         );
     }
 
+    private static List<Pesaje> dosPesajes() {
+        return List.of(
+            new Pesaje(
+                "SAB1234",
+                Instant.parse("2026-10-20T10:00:00Z"),
+                new BigDecimal("15000"),
+                "balanzas-este"
+            ),
+            new Pesaje(
+                "SAB1234",
+                Instant.parse("2026-10-20T14:00:00Z"),
+                new BigDecimal("20000"),
+                "balanzas-oeste"
+            )
+        );
+    }
+
     @Test
-    void siLasBalanzasNoRespondenRegistraLoDemasYFalla() {
+    void conUnNodoCaidoAuditaConLosPesajesDeLosDemas() {
+        when(auditoria.balanzas.configurado()).thenReturn(true);
+        when(auditoria.balanzas.pesajesDe(any(), any(), any())).thenReturn(
+            new ConsultaPesajes(dosPesajes(), List.of("balanzas-norte"))
+        );
+
+        auditoria.auditar(mensaje);
+
+        verify(auditoria.infraccionServicio).registrar(
+            argThat(i -> i.tipo() == TipoInfraccion.EVENTO_NO_NOTIFICADO)
+        );
+    }
+
+    @Test
+    void siNoRespondeNingunNodoRegistraLoDemasYFalla() {
         when(auditoria.balanzas.configurado()).thenReturn(true);
         when(auditoria.balanzas.pesajesDe(any(), any(), any())).thenThrow(
             new ServicioNoDisponibleException(

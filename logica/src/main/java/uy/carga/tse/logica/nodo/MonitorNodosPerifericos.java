@@ -18,13 +18,13 @@ import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import uy.carga.tse.entidades.enums.TipoNodoPeriferico;
 import uy.carga.tse.logica.comun.EjecucionTareaRepositorio;
 import uy.carga.tse.logica.comun.excepciones.ExcepcionNegocio;
 import uy.carga.tse.logica.configuracion.ConfiguracionRepositorio;
 
 /**
- * Consulta periodicamente el estado de los nodos de tracking y lo guarda
+ * Consulta periodicamente el estado de los nodos perifericos (tracking y
+ * balanzas) y lo guarda
  * (ENCENDIDO, APAGADO o SIN_RESPUESTA), para la pagina de nodos del
  * backoffice.
  * <p>
@@ -102,7 +102,7 @@ public class MonitorNodosPerifericos {
     }
 
     /**
-     * Consulta los nodos de tracking vencidos si ninguna otra instancia lo
+     * Consulta los nodos vencidos si ninguna otra instancia lo
      * esta haciendo. Un nodo que no responde no corta la corrida: queda
      * SIN_RESPUESTA (lo guarda el servicio) y se sigue con el siguiente.
      *
@@ -131,7 +131,6 @@ public class MonitorNodosPerifericos {
                 .map(c -> c.getIntervaloChequeoNodos())
                 .orElse(Duration.ofMinutes(1));
             List<UUID> vencidos = nodoRepositorio.vencidos(
-                TipoNodoPeriferico.TRACKING,
                 inicio.minus(intervalo)
             );
             for (UUID id : vencidos) {

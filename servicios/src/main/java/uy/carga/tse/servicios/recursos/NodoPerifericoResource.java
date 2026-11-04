@@ -32,7 +32,7 @@ import uy.carga.tse.logica.nodo.NodoPerifericoServicioLocal;
 
 /**
  * Nodos perifericos (pagina de nodos del backoffice). Encender, apagar y
- * verificar solo aplican a los de tracking; si el nodo no responde, 503
+ * verificar aplican a todos los tipos; si el nodo no responde, 503
  * NODO_PERIFERICO_SIN_RESPUESTA (y queda SIN_RESPUESTA en la tabla).
  */
 @RolesAllowed(Roles.ADMINISTRADOR)

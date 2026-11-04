@@ -1,25 +1,28 @@
 package uy.carga.tse.logica.pesaje;
 
-import java.net.URI;
 import java.time.Duration;
 import java.util.function.Function;
 
 /**
  * Configuracion de la integracion con el Sistema de Balanzas y de la
  * auditoria diaria de pesajes, leida de variables de entorno. Todas son
- * opcionales: sin {@code BALANZAS_URL} no hay sistema de balanzas, el cliente
- * falla con BALANZAS_NO_DISPONIBLE y la auditoria no corre.
+ * opcionales.
+ * <p>
+ * Los nodos de balanzas (sus URL) no van aca: los registra el administrador
+ * en la pagina de nodos perifericos (tabla {@code nodos_perifericos}, tipo
+ * BALANZAS) y se pueden agregar o sacar sin redesplegar. Sin ningun nodo
+ * registrado, el cliente falla con BALANZAS_NO_DISPONIBLE y la auditoria no
+ * corre. El token que se manda a los nodos es el de la API de control
+ * ({@code NODOS_PERIFERICOS_TOKEN}, ver {@code NodosPerifericosConfig}).
  * <ul>
- *   <li>{@code BALANZAS_URL}: URL base del nodo, sin /pesajes, p. ej.
- *       {@code http://host.docker.internal:3000}</li>
  *   <li>{@code BALANZAS_CONNECT_TIMEOUT_MS} (2000): tiempo maximo para
  *       conectar</li>
  *   <li>{@code BALANZAS_REQUEST_TIMEOUT_MS} (5000): tiempo maximo de cada
  *       pedido completo (una pagina)</li>
  *   <li>{@code BALANZAS_INTENTOS} (3): intentos por pagina; la consulta es de
  *       solo lectura, asi que reintentar es seguro</li>
- *   <li>{@code BALANZAS_BREAKER_FALLAS} (5): fallas consecutivas que abren el
- *       circuit breaker</li>
+ *   <li>{@code BALANZAS_BREAKER_FALLAS} (5): fallas consecutivas de un nodo
+ *       que abren su circuit breaker (hay uno por nodo)</li>
  *   <li>{@code BALANZAS_BREAKER_SEGUNDOS} (60): cuanto tiempo queda abierto
  *       antes de probar de nuevo</li>
  *   <li>{@code AUDITORIA_PESAJE_DIAS_INICIALES} (7): dias hacia atras que
@@ -27,10 +30,10 @@ import java.util.function.Function;
  *       ejecucion</li>
  * </ul>
  * Un valor mal escrito falla al desplegar, igual que el resto de la
- * configuracion.
+ * configuracion. {@code BALANZAS_URL} ya no se usa: si quedo definida, se
+ * avisa en el log al arrancar.
  */
 public record BalanzasConfig(
-    String url,
     Duration connectTimeout,
     Duration requestTimeout,
     int intentos,
@@ -38,35 +41,8 @@ public record BalanzasConfig(
     Duration breakerAbierto,
     int diasIniciales
 ) {
-    /** Hay un sistema de balanzas al que llamar. */
-    public boolean configurado() {
-        return url != null;
-    }
-
     public static BalanzasConfig fromLookup(Function<String, String> entorno) {
-        String url = texto(entorno, "BALANZAS_URL");
-        if (url != null) {
-            url = url.replaceAll("/+$", "");
-            URI uri;
-            try {
-                uri = URI.create(url);
-            } catch (IllegalArgumentException e) {
-                throw new IllegalStateException(
-                    "BALANZAS_URL no es una URL valida"
-                );
-            }
-            String esquema = uri.getScheme();
-            if (
-                uri.getHost() == null ||
-                !("http".equals(esquema) || "https".equals(esquema))
-            ) {
-                throw new IllegalStateException(
-                    "BALANZAS_URL debe ser una URL http o https"
-                );
-            }
-        }
         return new BalanzasConfig(
-            url,
             Duration.ofMillis(
                 entero(entorno, "BALANZAS_CONNECT_TIMEOUT_MS", 2000)
             ),
