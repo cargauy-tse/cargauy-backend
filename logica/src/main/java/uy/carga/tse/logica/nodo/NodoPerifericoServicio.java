@@ -72,10 +72,7 @@ public class NodoPerifericoServicio implements NodoPerifericoServicioLocal {
     ) {
         Page<NodoPeriferico> pagina =
             tipo == null || tipo.isBlank()
-                ? nodoRepositorio.todos(
-                      pageRequest,
-                      Persistencia.orden(sorts)
-                  )
+                ? nodoRepositorio.todos(pageRequest, Persistencia.orden(sorts))
                 : nodoRepositorio.porTipo(
                       NodoPerifericoMapper.parsearTipo(tipo),
                       pageRequest,
@@ -312,8 +309,10 @@ public class NodoPerifericoServicio implements NodoPerifericoServicioLocal {
         }
         String esquema = uri.getScheme();
         if (
-            !("http".equalsIgnoreCase(esquema) ||
-                "https".equalsIgnoreCase(esquema)) ||
+            !(
+                "http".equalsIgnoreCase(esquema) ||
+                "https".equalsIgnoreCase(esquema)
+            ) ||
             uri.getHost() == null ||
             uri.getQuery() != null ||
             uri.getFragment() != null

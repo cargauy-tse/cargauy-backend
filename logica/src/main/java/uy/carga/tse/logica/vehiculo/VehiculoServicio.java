@@ -7,6 +7,7 @@ import jakarta.data.page.PageRequest;
 import jakarta.ejb.SessionContext;
 import jakarta.ejb.Stateless;
 import jakarta.inject.Inject;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -18,7 +19,10 @@ import uy.carga.tse.datatypes.vehiculo.CrearVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.DetalleItvDto;
 import uy.carga.tse.datatypes.vehiculo.DetallePncDto;
 import uy.carga.tse.datatypes.vehiculo.DetalleVehiculoDto;
+import uy.carga.tse.datatypes.vehiculo.FiltroPesajesParams;
 import uy.carga.tse.datatypes.vehiculo.ModificarVehiculoDto;
+import uy.carga.tse.datatypes.vehiculo.PesajeVehiculoDto;
+import uy.carga.tse.datatypes.vehiculo.PesajesVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.ReemplazarItvDto;
 import uy.carga.tse.datatypes.vehiculo.ReemplazarPncDto;
 import uy.carga.tse.datatypes.vehiculo.ResumenVehiculoDto;
@@ -45,12 +49,17 @@ import uy.carga.tse.logica.empresa.EmpresaRepositorio;
 import uy.carga.tse.logica.guia.AsignacionGuia;
 import uy.carga.tse.logica.guia.GuiaMapper;
 import uy.carga.tse.logica.guia.GuiaRepositorio;
+import uy.carga.tse.logica.pesaje.ConsultaPesajes;
+import uy.carga.tse.logica.pesaje.SistemaBalanzas;
 import uy.carga.tse.logica.usuario.ChoferRepositorio;
 
 @Stateless
 public class VehiculoServicio implements VehiculoServicioLocal {
 
     static final String TIPO_MIME_DOCUMENTO = "application/pdf";
+
+    /** Largo maximo del rango de la consulta de pesajes. */
+    static final int MAXIMO_DIAS_PESAJES = 366;
 
     @Inject
     VehiculoRepositorio vehiculoRepositorio;
@@ -81,6 +90,9 @@ public class VehiculoServicio implements VehiculoServicioLocal {
 
     @Inject
     GuiaMapper guiaMapper;
+
+    @Inject
+    SistemaBalanzas balanzas;
 
     // El caller es el id del usuario y su unico rol el activo (ver
     // IdentityStoreJwt)
@@ -207,6 +219,76 @@ public class VehiculoServicio implements VehiculoServicioLocal {
             ),
             vehiculoMapper::aResumen
         );
+    }
+
+    @Override
+    public PesajesVehiculoDto pesajes(FiltroPesajesParams filtro) {
+        if (vacio(filtro.getMatricula())) {
+            throw new ValidacionNegocioException(
+                CodigoError.MATRICULA_REQUERIDA,
+                "La matricula es obligatoria"
+            );
+        }
+        LocalDate desde = fechaObligatoria(filtro.getDesde(), "desde");
+        LocalDate hasta = fechaObligatoria(filtro.getHasta(), "hasta");
+        if (desde.isAfter(hasta)) {
+            throw new ValidacionNegocioException(
+                CodigoError.RANGO_FECHAS_INVALIDO,
+                "La fecha desde no puede ser posterior a la fecha hasta"
+            );
+        }
+        if (desde.plusDays(MAXIMO_DIAS_PESAJES).isBefore(hasta)) {
+            throw new ValidacionNegocioException(
+                CodigoError.RANGO_FECHAS_INVALIDO,
+                "El rango no puede ser de mas de " +
+                    MAXIMO_DIAS_PESAJES +
+                    " dias"
+            );
+        }
+        String matricula = normalizar(filtro.getMatricula());
+        // Al que no puede verlo se le responde como si no existiera
+        Vehiculo vehiculo = vehiculoRepositorio
+            .porMatricula(matricula)
+            .filter(this::puedeVer)
+            .orElseThrow(() ->
+                new RecursoNoEncontradoException(
+                    CodigoError.VEHICULO_NO_ENCONTRADO,
+                    "Vehiculo no encontrado: " + matricula
+                )
+            );
+        ConsultaPesajes consulta = balanzas.pesajesDe(
+            vehiculo.getMatricula(),
+            desde,
+            hasta
+        );
+        return new PesajesVehiculoDto(
+            vehiculo.getId(),
+            vehiculo.getMatricula(),
+            desde,
+            hasta,
+            consulta
+                .pesajes()
+                .stream()
+                .map(p ->
+                    new PesajeVehiculoDto(p.timestamp(), p.peso(), p.balanza())
+                )
+                .toList(),
+            consulta.nodosSinRespuesta()
+        );
+    }
+
+    private static LocalDate fechaObligatoria(String valor, String nombre) {
+        if (vacio(valor)) {
+            throw new ValidacionNegocioException(
+                CodigoError.FECHA_INVALIDA,
+                "La fecha " + nombre + " es obligatoria (yyyy-MM-dd)"
+            );
+        }
+        return Fechas.parsear(valor);
+    }
+
+    private static boolean vacio(String valor) {
+        return valor == null || valor.isBlank();
     }
 
     /** Patron LIKE para buscar search dentro de la matricula. */

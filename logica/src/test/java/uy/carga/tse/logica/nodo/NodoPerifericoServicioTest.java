@@ -42,7 +42,8 @@ class NodoPerifericoServicioTest {
     private static final Instant AHORA = Instant.parse("2026-11-01T12:00:00Z");
     private static final String URL = "http://localhost:3100";
 
-    private final NodoPerifericoServicio servicio = new NodoPerifericoServicio();
+    private final NodoPerifericoServicio servicio =
+        new NodoPerifericoServicio();
 
     @BeforeEach
     void preparar() {
@@ -256,7 +257,10 @@ class NodoPerifericoServicioTest {
         NodoPeriferico nodo = nodo(TipoNodoPeriferico.TRACKING, "sur");
         Instant ultimo = AHORA.minusSeconds(20);
         when(
-            servicio.eventosTracking.actividad("sur", AHORA.minus(Duration.ofHours(1)))
+            servicio.eventosTracking.actividad(
+                "sur",
+                AHORA.minus(Duration.ofHours(1))
+            )
         ).thenReturn(new ActividadProveedor(ultimo, 120));
 
         DetalleNodoPerifericoDto detalle = servicio.obtener(nodo.getId());

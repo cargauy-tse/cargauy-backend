@@ -33,7 +33,10 @@ import uy.carga.tse.datatypes.vehiculo.CrearVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.DetalleItvDto;
 import uy.carga.tse.datatypes.vehiculo.DetallePncDto;
 import uy.carga.tse.datatypes.vehiculo.DetalleVehiculoDto;
+import uy.carga.tse.datatypes.vehiculo.FiltroPesajesParams;
 import uy.carga.tse.datatypes.vehiculo.ModificarVehiculoDto;
+import uy.carga.tse.datatypes.vehiculo.PesajeVehiculoDto;
+import uy.carga.tse.datatypes.vehiculo.PesajesVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.ReemplazarItvDto;
 import uy.carga.tse.datatypes.vehiculo.ReemplazarPncDto;
 import uy.carga.tse.datatypes.vehiculo.ResumenVehiculoDto;
@@ -60,6 +63,9 @@ import uy.carga.tse.logica.empresa.EmpresaRepositorio;
 import uy.carga.tse.logica.guia.AsignacionGuia;
 import uy.carga.tse.logica.guia.GuiaMapperImpl;
 import uy.carga.tse.logica.guia.GuiaRepositorio;
+import uy.carga.tse.logica.pesaje.ConsultaPesajes;
+import uy.carga.tse.logica.pesaje.Pesaje;
+import uy.carga.tse.logica.pesaje.SistemaBalanzas;
 import uy.carga.tse.logica.usuario.ChoferRepositorio;
 
 class VehiculoServicioTest {
@@ -99,6 +105,7 @@ class VehiculoServicioTest {
         servicio.guiaMapper = new GuiaMapperImpl();
         servicio.contexto = mock(SessionContext.class);
         servicio.vehiculoMapper = new VehiculoMapperImpl();
+        servicio.balanzas = mock(SistemaBalanzas.class);
 
         Principal caller = () -> USUARIO_ID.toString();
         when(servicio.contexto.getCallerPrincipal()).thenReturn(caller);
@@ -750,6 +757,178 @@ class VehiculoServicioTest {
             BigDecimal.TEN,
             BigDecimal.ONE
         );
+    }
+
+    @Test
+    void pesajesDevuelveLosDeLaMatriculaEnElRango() {
+        vehiculo.setMatricula("ABC1234");
+        when(servicio.vehiculoRepositorio.porMatricula("ABC1234")).thenReturn(
+            Optional.of(vehiculo)
+        );
+        Instant instante = Instant.parse("2026-03-02T12:00:00Z");
+        when(
+            servicio.balanzas.pesajesDe(
+                "ABC1234",
+                LocalDate.of(2026, 3, 1),
+                LocalDate.of(2026, 3, 31)
+            )
+        ).thenReturn(
+            new ConsultaPesajes(
+                List.of(
+                    new Pesaje(
+                        "ABC1234",
+                        instante,
+                        new BigDecimal("15000"),
+                        "norte"
+                    )
+                ),
+                List.of("sur")
+            )
+        );
+
+        PesajesVehiculoDto r = servicio.pesajes(
+            filtroPesajes(" abc1234 ", "2026-03-01", "2026-03-31")
+        );
+
+        assertEquals(vehiculo.getId(), r.vehiculoId());
+        assertEquals("ABC1234", r.matricula());
+        assertEquals(
+            List.of(
+                new PesajeVehiculoDto(
+                    instante,
+                    new BigDecimal("15000"),
+                    "norte"
+                )
+            ),
+            r.pesajes()
+        );
+        assertEquals(List.of("sur"), r.nodosSinRespuesta());
+    }
+
+    @Test
+    void pesajesAceptaUnSoloDia() {
+        when(servicio.vehiculoRepositorio.porMatricula(any())).thenReturn(
+            Optional.of(vehiculo)
+        );
+        when(servicio.balanzas.pesajesDe(any(), any(), any())).thenReturn(
+            new ConsultaPesajes(List.of(), List.of())
+        );
+
+        servicio.pesajes(filtroPesajes("ABC1234", "2026-03-01", "2026-03-01"));
+
+        verify(servicio.balanzas).pesajesDe(
+            any(),
+            eq(LocalDate.of(2026, 3, 1)),
+            eq(LocalDate.of(2026, 3, 1))
+        );
+    }
+
+    @Test
+    void pesajesSinMatriculaFalla() {
+        ValidacionNegocioException e = assertThrows(
+            ValidacionNegocioException.class,
+            () ->
+                servicio.pesajes(filtroPesajes(" ", "2026-03-01", "2026-03-31"))
+        );
+        assertEquals(CodigoError.MATRICULA_REQUERIDA, e.codigo());
+        verifyNoInteractions(servicio.balanzas);
+    }
+
+    @Test
+    void pesajesSinFechaFalla() {
+        ValidacionNegocioException e = assertThrows(
+            ValidacionNegocioException.class,
+            () -> servicio.pesajes(filtroPesajes("ABC1234", null, "2026-03-31"))
+        );
+        assertEquals(CodigoError.FECHA_INVALIDA, e.codigo());
+    }
+
+    @Test
+    void pesajesConDesdePosteriorAHastaFalla() {
+        ValidacionNegocioException e = assertThrows(
+            ValidacionNegocioException.class,
+            () ->
+                servicio.pesajes(
+                    filtroPesajes("ABC1234", "2026-04-01", "2026-03-31")
+                )
+        );
+        assertEquals(CodigoError.RANGO_FECHAS_INVALIDO, e.codigo());
+    }
+
+    @Test
+    void pesajesConRangoDemasiadoLargoFalla() {
+        ValidacionNegocioException e = assertThrows(
+            ValidacionNegocioException.class,
+            () ->
+                servicio.pesajes(
+                    filtroPesajes("ABC1234", "2025-01-01", "2026-03-31")
+                )
+        );
+        assertEquals(CodigoError.RANGO_FECHAS_INVALIDO, e.codigo());
+    }
+
+    @Test
+    void pesajesDeUnaMatriculaInexistenteFalla() {
+        when(servicio.vehiculoRepositorio.porMatricula(any())).thenReturn(
+            Optional.empty()
+        );
+
+        RecursoNoEncontradoException e = assertThrows(
+            RecursoNoEncontradoException.class,
+            () ->
+                servicio.pesajes(
+                    filtroPesajes("ABC1234", "2026-03-01", "2026-03-31")
+                )
+        );
+        assertEquals(CodigoError.VEHICULO_NO_ENCONTRADO, e.codigo());
+    }
+
+    @Test
+    void elEncargadoDeOtraEmpresaNoVeLosPesajes() {
+        comoEncargado(false);
+        when(servicio.vehiculoRepositorio.porMatricula(any())).thenReturn(
+            Optional.of(vehiculo)
+        );
+
+        RecursoNoEncontradoException e = assertThrows(
+            RecursoNoEncontradoException.class,
+            () ->
+                servicio.pesajes(
+                    filtroPesajes("ABC1234", "2026-03-01", "2026-03-31")
+                )
+        );
+        assertEquals(CodigoError.VEHICULO_NO_ENCONTRADO, e.codigo());
+        verifyNoInteractions(servicio.balanzas);
+    }
+
+    @Test
+    void elEncargadoDeLaEmpresaVeLosPesajes() {
+        comoEncargado(true);
+        when(servicio.vehiculoRepositorio.porMatricula(any())).thenReturn(
+            Optional.of(vehiculo)
+        );
+        when(servicio.balanzas.pesajesDe(any(), any(), any())).thenReturn(
+            new ConsultaPesajes(List.of(), List.of())
+        );
+
+        assertEquals(
+            List.of(),
+            servicio
+                .pesajes(filtroPesajes("ABC1234", "2026-03-01", "2026-03-31"))
+                .pesajes()
+        );
+    }
+
+    private static FiltroPesajesParams filtroPesajes(
+        String matricula,
+        String desde,
+        String hasta
+    ) {
+        FiltroPesajesParams filtro = new FiltroPesajesParams();
+        filtro.setMatricula(matricula);
+        filtro.setDesde(desde);
+        filtro.setHasta(hasta);
+        return filtro;
     }
 
     /** El caller pasa a tener solo ese rol. */

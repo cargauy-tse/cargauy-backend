@@ -27,7 +27,9 @@ import uy.carga.tse.datatypes.vehiculo.CrearVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.DetalleItvDto;
 import uy.carga.tse.datatypes.vehiculo.DetallePncDto;
 import uy.carga.tse.datatypes.vehiculo.DetalleVehiculoDto;
+import uy.carga.tse.datatypes.vehiculo.FiltroPesajesParams;
 import uy.carga.tse.datatypes.vehiculo.ModificarVehiculoDto;
+import uy.carga.tse.datatypes.vehiculo.PesajesVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.ReemplazarItvDto;
 import uy.carga.tse.datatypes.vehiculo.ReemplazarPncDto;
 import uy.carga.tse.datatypes.vehiculo.ResumenVehiculoDto;
@@ -81,6 +83,15 @@ class VehiculoResourceTest {
         assertThrows(BadRequestException.class, () ->
             recurso.listar(Recursos.params("empresa"))
         );
+    }
+
+    @Test
+    void pesajesDelegaEnLaLogica() {
+        FiltroPesajesParams filtro = new FiltroPesajesParams();
+        PesajesVehiculoDto pesajes = mock(PesajesVehiculoDto.class);
+        when(recurso.vehiculoServicio.pesajes(filtro)).thenReturn(pesajes);
+
+        assertSame(pesajes, recurso.pesajes(filtro));
     }
 
     @Test
