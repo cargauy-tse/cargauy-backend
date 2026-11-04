@@ -34,7 +34,8 @@ public class NodoPeriferico extends EntidadBase {
     @Column(nullable = false)
     private TipoNodoPeriferico tipo;
 
-    // En los de tracking, igual al campo proveedor de sus eventos
+    // En los de tracking, igual al campo proveedor de sus eventos. En los de
+    // balanzas identifica la balanza en la evidencia de las infracciones
     @Column(nullable = false, length = 100)
     private String nombre;
 
@@ -52,4 +53,9 @@ public class NodoPeriferico extends EntidadBase {
     // salio bien
     @Column(name = "ultimo_error", length = 500)
     private String ultimoError;
+
+    // Solo en los de balanzas: inicio de la ultima auditoria de pesajes en la
+    // que respondio (ver AuditoriaPesaje); null si nunca se audito
+    @Column(name = "ultima_auditoria_pesaje")
+    private Instant ultimaAuditoriaPesaje;
 }

@@ -260,6 +260,13 @@ class ReglasAuditoriaViajeTest {
             List.of(carga.getId().toString()),
             ids(infraccion.evidencia().get("eventos"))
         );
+        // Cada pesaje dice en que balanza (nodo) se registro
+        assertEquals(
+            "balanzas-este",
+            ((Map<?, ?>) infraccion.evidencia().get("pesajeAnterior")).get(
+                "balanza"
+            )
+        );
     }
 
     @Test
@@ -362,7 +369,12 @@ class ReglasAuditoriaViajeTest {
     }
 
     private static Pesaje pesaje(String hora, String peso) {
-        return new Pesaje("SAB1234", hora(hora), new BigDecimal(peso));
+        return new Pesaje(
+            "SAB1234",
+            hora(hora),
+            new BigDecimal(peso),
+            "balanzas-este"
+        );
     }
 
     private static PosicionTracking posicion(

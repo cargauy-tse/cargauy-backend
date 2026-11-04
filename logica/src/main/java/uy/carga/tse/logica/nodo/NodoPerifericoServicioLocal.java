@@ -12,9 +12,11 @@ import uy.carga.tse.datatypes.nodo.DetalleNodoPerifericoDto;
 import uy.carga.tse.datatypes.nodo.ModificarNodoPerifericoDto;
 
 /**
- * Nodos perifericos registrados por los administradores. Los de tracking se
- * pueden encender, apagar y consultar por su API de control; el resto, por
- * ahora, solo se registran.
+ * Nodos perifericos registrados por los administradores. Todos (tracking y
+ * balanzas) se pueden encender, apagar y consultar por su API de control.
+ * Un nodo de tracking apagado deja de publicar eventos; uno de balanzas
+ * apagado deja de atender las consultas de pesajes (como si estuviera
+ * caido).
  */
 @Local
 public interface NodoPerifericoServicioLocal {
@@ -37,13 +39,14 @@ public interface NodoPerifericoServicioLocal {
     void eliminar(UUID id);
 
     /**
-     * Le pide al nodo que empiece a reportar y guarda el estado que
+     * Le pide al nodo que empiece a reportar (tracking) o a atender
+     * consultas (balanzas) y guarda el estado que
      * devuelve. Si no responde, queda SIN_RESPUESTA y se lanza
      * ServicioNoDisponibleException.
      */
     DetalleNodoPerifericoDto encender(UUID id);
 
-    /** Como {@link #encender}, pero para que deje de reportar. */
+    /** Como {@link #encender}, pero para que deje de reportar o atender. */
     DetalleNodoPerifericoDto apagar(UUID id);
 
     /** Consulta el estado del nodo en el momento (lo usa tambien el monitor). */

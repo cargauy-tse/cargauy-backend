@@ -34,7 +34,7 @@ import org.slf4j.LoggerFactory;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.tarea.ResultadoAuditoriaPesajeDto;
 import uy.carga.tse.entidades.ConfiguracionSistema;
-import uy.carga.tse.entidades.EjecucionTarea;
+import uy.carga.tse.entidades.NodoPeriferico;
 import uy.carga.tse.entidades.enums.TipoInfraccion;
 import uy.carga.tse.logica.comun.EjecucionTareaRepositorio;
 import uy.carga.tse.logica.comun.excepciones.ConflictoException;
@@ -43,6 +43,7 @@ import uy.carga.tse.logica.comun.excepciones.ServicioNoDisponibleException;
 import uy.carga.tse.logica.configuracion.ConfiguracionRepositorio;
 import uy.carga.tse.logica.infraccion.InfraccionServicioLocal;
 import uy.carga.tse.logica.infraccion.NuevaInfraccion;
+import uy.carga.tse.logica.nodo.NodoPerifericoRepositorio;
 import uy.carga.tse.logica.vehiculo.PesoVehiculo;
 import uy.carga.tse.logica.vehiculo.VehiculoRepositorio;
 
@@ -50,9 +51,11 @@ import uy.carga.tse.logica.vehiculo.VehiculoRepositorio;
  * Caso de uso Auditar eventos de pesaje (3.4.6, diagrama 6.3.3): detecta
  * automaticamente el Exceso de carga explicito (DA010).
  * <p>
- * Corre todos los dias a las 03:00 (hora de Uruguay), si hay sistema de
- * balanzas configurado (ver {@link BalanzasConfig}); tambien se puede correr
- * a mano ({@link #ejecutar}, POST /tareas/auditoria-pesaje). Pide al Sistema de Balanzas los pesajes desde el dia de la ultima ejecucion
+ * Corre todos los dias a las 03:00 (hora de Uruguay), si hay al menos un
+ * nodo de balanzas registrado (pagina de nodos perifericos); tambien se
+ * puede correr a mano ({@link #ejecutar}, POST /tareas/auditoria-pesaje).
+ * Pide a cada nodo de balanzas los pesajes desde el dia de su ultima
+ * auditoria
  * (menos {@link #DIAS_MARGEN}) hasta hoy, busca los vehiculos registrados y,
  * para cada vehiculo y dia, toma el pesaje de mayor peso. Si supera la tara
  * mas la capacidad declarada mas la tolerancia configurada, registra la
@@ -65,9 +68,12 @@ import uy.carga.tse.logica.vehiculo.VehiculoRepositorio;
  * de este tipo por dia; la evidencia es el pesaje mas pesado que se conocia
  * al detectarla.
  * <p>
- * Si el Sistema de Balanzas no responde, la corrida se aborta sin mover la
- * ultima ejecucion: la siguiente vuelve a pedir el mismo rango (AC10).
- * Tampoco se mueve si fallo el registro de alguna infraccion.
+ * Cada nodo lleva su propia marca ({@code NodoPeriferico.ultimaAuditoriaPesaje}).
+ * Si un nodo no responde, se audita igual con los demas (AC10) y su marca no
+ * se mueve: cuando vuelva, la corrida siguiente le pide los dias que faltaron,
+ * asi que sus pesajes no se pierden. El resultado dice que nodos faltaron. Si
+ * no responde ninguno, la corrida falla con BALANZAS_NO_DISPONIBLE. Las marcas
+ * tampoco se mueven si fallo el registro de alguna infraccion.
  * <p>
  * La exclusion entre la corrida programada y la manual la da solo el
  * arriendo, por eso la concurrencia es BEAN: con el lock WRITE por defecto,
@@ -104,6 +110,9 @@ public class AuditoriaPesaje implements AuditoriaPesajeLocal {
     SistemaBalanzas balanzas;
 
     @Inject
+    NodoPerifericoRepositorio nodoRepositorio;
+
+    @Inject
     VehiculoRepositorio vehiculoRepositorio;
 
     @Inject
@@ -122,12 +131,14 @@ public class AuditoriaPesaje implements AuditoriaPesajeLocal {
     /**
      * Resumen de una corrida.
      *
-     * @param pesajes      pesajes recibidos del Sistema de Balanzas
+     * @param pesajes      pesajes recibidos de los nodos de balanzas
      * @param sinVehiculo  matriculas pesadas que no son de ningun vehiculo
      *                     registrado (no se pueden auditar)
      * @param excesos      vehiculo-dia con exceso de carga: infracciones
      *                     registradas o que ya existian
      * @param errores      excesos cuya infraccion no se pudo registrar
+     * @param nodosSinRespuesta nodos de balanzas que no respondieron: sus
+     *                     dias se auditan en una corrida siguiente
      */
     public record Resultado(
         LocalDate desde,
@@ -135,7 +146,8 @@ public class AuditoriaPesaje implements AuditoriaPesajeLocal {
         int pesajes,
         int sinVehiculo,
         int excesos,
-        int errores
+        int errores,
+        List<String> nodosSinRespuesta
     ) {}
 
     @PostConstruct
@@ -143,13 +155,10 @@ public class AuditoriaPesaje implements AuditoriaPesajeLocal {
         iniciar(System::getenv);
     }
 
+    // Si hay nodos de balanzas se ve en cada corrida: se registran desde el
+    // backoffice, sin redesplegar
     void iniciar(Function<String, String> entorno) {
         config = BalanzasConfig.fromLookup(entorno);
-        if (!balanzas.configurado()) {
-            log.info(
-                "Auditoria de pesajes desactivada: no hay sistema de balanzas"
-            );
-        }
     }
 
     // No persistente: si el servidor estaba caido a esa hora, se audita en
@@ -161,10 +170,14 @@ public class AuditoriaPesaje implements AuditoriaPesajeLocal {
     @Schedule(hour = "3", timezone = "America/Montevideo", persistent = false)
     @TransactionAttribute(TransactionAttributeType.NOT_SUPPORTED)
     void programado() {
-        if (!balanzas.configurado()) {
-            return;
-        }
         try {
+            if (!balanzas.configurado()) {
+                log.info(
+                    "Auditoria de pesajes: no hay nodos de balanzas" +
+                        " registrados, no se corre"
+                );
+                return;
+            }
             auditar();
         } catch (RuntimeException e) {
             log.warn(
@@ -184,7 +197,8 @@ public class AuditoriaPesaje implements AuditoriaPesajeLocal {
         if (!balanzas.configurado()) {
             throw new ServicioNoDisponibleException(
                 CodigoError.BALANZAS_NO_DISPONIBLE,
-                "No hay sistema de balanzas configurado (BALANZAS_URL)"
+                "No hay nodos de balanzas registrados (pagina de nodos" +
+                    " perifericos)"
             );
         }
         Resultado r = auditar().orElseThrow(() ->
@@ -199,7 +213,8 @@ public class AuditoriaPesaje implements AuditoriaPesajeLocal {
             r.pesajes(),
             r.sinVehiculo(),
             r.excesos(),
-            r.errores()
+            r.errores(),
+            r.nodosSinRespuesta()
         );
     }
 
@@ -227,19 +242,24 @@ public class AuditoriaPesaje implements AuditoriaPesajeLocal {
             return Optional.empty();
         }
 
+        // La ultima ejecucion de la tarea queda solo como dato: el rango de
+        // cada nodo sale de su propia marca
         boolean completa = false;
         try {
-            Resultado resultado = auditarDesde(inicio, ultimaEjecucion());
-            completa = resultado.errores() == 0;
+            Resultado resultado = auditarNodos(inicio);
+            completa = true;
             log.info(
                 "Auditoria de pesajes {} a {}: {} pesajes, {} excesos de" +
-                    " carga, {} matriculas sin vehiculo, {} errores",
+                    " carga, {} matriculas sin vehiculo, {} errores{}",
                 resultado.desde(),
                 resultado.hasta(),
                 resultado.pesajes(),
                 resultado.excesos(),
                 resultado.sinVehiculo(),
-                resultado.errores()
+                resultado.errores(),
+                resultado.nodosSinRespuesta().isEmpty()
+                    ? ""
+                    : ", sin respuesta de " + resultado.nodosSinRespuesta()
             );
             return Optional.of(resultado);
         } finally {
@@ -251,24 +271,26 @@ public class AuditoriaPesaje implements AuditoriaPesajeLocal {
         }
     }
 
-    private Instant ultimaEjecucion() {
-        return ejecucionRepositorio
-            .porNombre(TAREA)
-            .map(EjecucionTarea::getUltimaEjecucion)
-            .orElse(null);
-    }
-
-    private Resultado auditarDesde(Instant inicio, Instant ultimaEjecucion) {
-        LocalDate hasta = LocalDate.ofInstant(inicio, ZONA);
+    /** Dia desde el que hay que auditar un nodo, segun su marca. */
+    LocalDate desde(Instant ultimaAuditoria, LocalDate hasta) {
         LocalDate desde =
-            ultimaEjecucion == null
+            ultimaAuditoria == null
                 ? hasta.minusDays(config.diasIniciales())
-                : LocalDate.ofInstant(ultimaEjecucion, ZONA).minusDays(
+                : LocalDate.ofInstant(ultimaAuditoria, ZONA).minusDays(
                       DIAS_MARGEN
                   );
-        if (desde.isAfter(hasta)) {
-            // Reloj atrasado respecto de la ultima corrida
-            desde = hasta;
+        // Reloj atrasado respecto de la ultima corrida
+        return desde.isAfter(hasta) ? hasta : desde;
+    }
+
+    private Resultado auditarNodos(Instant inicio) {
+        LocalDate hasta = LocalDate.ofInstant(inicio, ZONA);
+        List<NodoPeriferico> nodos = balanzas.nodos();
+        if (nodos.isEmpty()) {
+            throw new ServicioNoDisponibleException(
+                CodigoError.BALANZAS_NO_DISPONIBLE,
+                "No hay nodos de balanzas registrados"
+            );
         }
         BigDecimal tolerancia = configuracionRepositorio
             .actual()
@@ -280,7 +302,39 @@ public class AuditoriaPesaje implements AuditoriaPesajeLocal {
                 )
             );
 
-        List<Pesaje> pesajes = balanzas.pesajes(desde, hasta);
+        List<Pesaje> recibidos = new ArrayList<>();
+        List<NodoPeriferico> respondieron = new ArrayList<>();
+        List<String> sinRespuesta = new ArrayList<>();
+        LocalDate desde = hasta;
+        for (NodoPeriferico nodo : nodos) {
+            LocalDate desdeNodo = desde(nodo.getUltimaAuditoriaPesaje(), hasta);
+            try {
+                recibidos.addAll(
+                    balanzas.pesajesDelNodo(nodo, desdeNodo, hasta)
+                );
+                respondieron.add(nodo);
+                if (desdeNodo.isBefore(desde)) {
+                    desde = desdeNodo;
+                }
+            } catch (ServicioNoDisponibleException e) {
+                sinRespuesta.add(nodo.getNombre());
+                log.warn(
+                    "Auditoria de pesajes sin el nodo {} (se audita cuando" +
+                        " vuelva): {}",
+                    nodo.getNombre(),
+                    e.getMessage()
+                );
+            }
+        }
+        if (respondieron.isEmpty()) {
+            throw new ServicioNoDisponibleException(
+                CodigoError.BALANZAS_NO_DISPONIBLE,
+                "No respondio ningun nodo de balanzas (" +
+                    String.join(", ", sinRespuesta) +
+                    ")"
+            );
+        }
+        List<Pesaje> pesajes = Pesaje.juntar(recibidos);
         Map<String, PesoVehiculo> vehiculos = vehiculos(pesajes);
         Map<String, Pesaje> mayores = mayorPorVehiculoYDia(pesajes);
 
@@ -316,13 +370,19 @@ public class AuditoriaPesaje implements AuditoriaPesajeLocal {
                 );
             }
         }
+        if (errores == 0) {
+            for (NodoPeriferico nodo : respondieron) {
+                nodoRepositorio.marcarAuditoriaPesaje(nodo.getId(), inicio);
+            }
+        }
         return new Resultado(
             desde,
             hasta,
             pesajes.size(),
             sinVehiculo,
             excesos,
-            errores
+            errores,
+            sinRespuesta
         );
     }
 
@@ -350,6 +410,7 @@ public class AuditoriaPesaje implements AuditoriaPesajeLocal {
         evidencia.put("matricula", vehiculo.matricula());
         evidencia.put("fechaPesaje", pesaje.timestamp().toString());
         evidencia.put("pesoRegistrado", pesaje.peso());
+        evidencia.put("balanza", pesaje.balanza());
         evidencia.put("pesoVehiculo", vehiculo.peso());
         evidencia.put("capacidad", vehiculo.capacidad());
         evidencia.put("toleranciaKg", tolerancia);

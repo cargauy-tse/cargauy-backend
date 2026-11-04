@@ -22,12 +22,14 @@ public interface NodoPerifericoMapper {
     @Mapping(target = "estado", ignore = true)
     @Mapping(target = "ultimoChequeo", ignore = true)
     @Mapping(target = "ultimoError", ignore = true)
+    @Mapping(target = "ultimaAuditoriaPesaje", ignore = true)
     NodoPeriferico aEntidad(CrearNodoPerifericoDto dto);
 
     @Mapping(target = "tipo", ignore = true)
     @Mapping(target = "estado", ignore = true)
     @Mapping(target = "ultimoChequeo", ignore = true)
     @Mapping(target = "ultimoError", ignore = true)
+    @Mapping(target = "ultimaAuditoriaPesaje", ignore = true)
     void actualizar(
         ModificarNodoPerifericoDto dto,
         @MappingTarget NodoPeriferico nodo

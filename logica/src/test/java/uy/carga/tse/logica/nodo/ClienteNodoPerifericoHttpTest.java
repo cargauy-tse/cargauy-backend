@@ -13,15 +13,16 @@ import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.entidades.enums.EstadoNodoPeriferico;
 import uy.carga.tse.logica.comun.excepciones.ServicioNoDisponibleException;
 
-class ClienteNodoTrackingHttpTest {
+class ClienteNodoPerifericoHttpTest {
 
     @Test
     void interpretaLaRespuestaDelNodo() {
-        RespuestaNodoTracking respuesta = ClienteNodoTrackingHttp.interpretar(
-            """
-            {"nombre":"sur","estado":"ENCENDIDO","vehiculos":10,\
-            "eventosEnviados":3,"ultimoEnvio":null,"ultimoError":null}"""
-        );
+        RespuestaNodoPeriferico respuesta =
+            ClienteNodoPerifericoHttp.interpretar(
+                """
+                {"nombre":"sur","estado":"ENCENDIDO","vehiculos":10,\
+                "eventosEnviados":3,"ultimoEnvio":null,"ultimoError":null}"""
+            );
 
         assertEquals("sur", respuesta.nombre());
         assertEquals(EstadoNodoPeriferico.ENCENDIDO, respuesta.estado());
@@ -40,7 +41,7 @@ class ClienteNodoTrackingHttpTest {
     void unaRespuestaIlegibleEsSinRespuesta(String cuerpo) {
         ServicioNoDisponibleException e = assertThrows(
             ServicioNoDisponibleException.class,
-            () -> ClienteNodoTrackingHttp.interpretar(cuerpo)
+            () -> ClienteNodoPerifericoHttp.interpretar(cuerpo)
         );
 
         assertEquals(CodigoError.NODO_PERIFERICO_SIN_RESPUESTA, e.codigo());
@@ -48,8 +49,8 @@ class ClienteNodoTrackingHttpTest {
 
     @Test
     void unNodoInalcanzableEsSinRespuesta() {
-        ClienteNodoTrackingHttp cliente = new ClienteNodoTrackingHttp();
-        cliente.iniciar(Map.of("NODOS_TRACKING_TIMEOUT_MS", "500")::get);
+        ClienteNodoPerifericoHttp cliente = new ClienteNodoPerifericoHttp();
+        cliente.iniciar(Map.of("NODOS_PERIFERICOS_TIMEOUT_MS", "500")::get);
 
         // Puerto 1: nadie escucha, la conexion se rechaza enseguida
         ServicioNoDisponibleException e = assertThrows(
@@ -62,7 +63,7 @@ class ClienteNodoTrackingHttpTest {
 
     @Test
     void leeLaConfiguracionConDefaults() {
-        NodosTrackingConfig config = NodosTrackingConfig.fromLookup(
+        NodosPerifericosConfig config = NodosPerifericosConfig.fromLookup(
             Map.<String, String>of()::get
         );
 
@@ -73,9 +74,51 @@ class ClienteNodoTrackingHttpTest {
     @Test
     void unTimeoutInvalidoFallaAlDesplegar() {
         assertThrows(IllegalStateException.class, () ->
-            NodosTrackingConfig.fromLookup(
-                Map.of("NODOS_TRACKING_TIMEOUT_MS", "0")::get
+            NodosPerifericosConfig.fromLookup(
+                Map.of("NODOS_PERIFERICOS_TIMEOUT_MS", "0")::get
             )
         );
+    }
+
+    @Test
+    void aceptaLosNombresAnterioresDeLasVariables() {
+        NodosPerifericosConfig config = NodosPerifericosConfig.fromLookup(
+            Map.of(
+                "NODOS_TRACKING_TOKEN",
+                "viejo",
+                "NODOS_TRACKING_TIMEOUT_MS",
+                "1500"
+            )::get
+        );
+
+        assertEquals("viejo", config.token());
+        assertEquals(Duration.ofMillis(1500), config.timeout());
+    }
+
+    @Test
+    void elNombreNuevoGanaAlAnterior() {
+        NodosPerifericosConfig config = NodosPerifericosConfig.fromLookup(
+            Map.of(
+                "NODOS_PERIFERICOS_TOKEN",
+                "nuevo",
+                "NODOS_TRACKING_TOKEN",
+                "viejo"
+            )::get
+        );
+
+        assertEquals("nuevo", config.token());
+    }
+
+    @Test
+    void interpretaLaRespuestaDeUnNodoDeBalanzas() {
+        RespuestaNodoPeriferico respuesta =
+            ClienteNodoPerifericoHttp.interpretar(
+                """
+                {"nombre":"este","estado":"APAGADO","pesajes":22,\
+                "consultasAtendidas":3,"ultimaConsulta":null}"""
+            );
+
+        assertEquals("este", respuesta.nombre());
+        assertEquals(EstadoNodoPeriferico.APAGADO, respuesta.estado());
     }
 }

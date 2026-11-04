@@ -876,4 +876,12 @@ insert into nodos_perifericos (id, tipo, nombre, url_api, estado, creado, actual
    'https://p01--sistema-tracking--xcqgswkxdrlg.code.run', 'DESCONOCIDO', now(), now())
 on conflict do nothing;
 
+-- Nodo de balanzas local (sistema-balanzas con PORT=3200, ver su README).
+-- Reemplaza a la variable BALANZAS_URL: los nodos de balanzas se registran
+-- aca (pagina de nodos perifericos) y puede haber varios
+insert into nodos_perifericos (id, tipo, nombre, url_api, estado, creado, actualizado) values
+  ('85000000-0000-0000-0000-000000000002', 'BALANZAS', 'balanzas-local',
+   'http://host.docker.internal:3200', 'DESCONOCIDO', now(), now())
+on conflict do nothing;
+
 commit;

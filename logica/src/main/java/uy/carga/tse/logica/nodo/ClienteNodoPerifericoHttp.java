@@ -19,7 +19,10 @@ import uy.carga.tse.entidades.enums.EstadoNodoPeriferico;
 import uy.carga.tse.logica.comun.excepciones.ServicioNoDisponibleException;
 
 /**
- * Cliente HTTP de la API de control de los nodos de tracking.
+ * Cliente HTTP de la API de control de los nodos perifericos. Los de
+ * tracking (repo sistema-tracking) y los de balanzas (repo sistema-balanzas)
+ * exponen la misma: {@code GET /estado}, {@code POST /encender} y
+ * {@code POST /apagar}.
  * <p>
  * Resiliencia (AC10): timeouts de conexion y de pedido, sin reintentos ni
  * circuit breaker. Un nodo que no responde queda SIN_RESPUESTA y el monitor
@@ -27,15 +30,15 @@ import uy.carga.tse.logica.comun.excepciones.ServicioNoDisponibleException;
  * demoraria la corrida y la respuesta al administrador.
  */
 @ApplicationScoped
-public class ClienteNodoTrackingHttp implements ClienteNodoTracking {
+public class ClienteNodoPerifericoHttp implements ClienteNodoPeriferico {
 
     static final String HEADER_TOKEN = "x-admin-token";
 
     private static final Logger log = LoggerFactory.getLogger(
-        ClienteNodoTrackingHttp.class
+        ClienteNodoPerifericoHttp.class
     );
 
-    NodosTrackingConfig config;
+    NodosPerifericosConfig config;
     HttpClient http;
 
     @PostConstruct
@@ -44,32 +47,32 @@ public class ClienteNodoTrackingHttp implements ClienteNodoTracking {
     }
 
     void iniciar(Function<String, String> entorno) {
-        config = NodosTrackingConfig.fromLookup(entorno);
+        config = NodosPerifericosConfig.fromLookup(entorno);
         http = HttpClient.newBuilder().connectTimeout(config.timeout()).build();
         if (config.token() == null) {
             log.warn(
-                "Nodos de tracking: sin NODOS_TRACKING_TOKEN, los pedidos" +
+                "Nodos perifericos: sin NODOS_PERIFERICOS_TOKEN, los pedidos" +
                     " van sin x-admin-token"
             );
         }
     }
 
     @Override
-    public RespuestaNodoTracking estado(String urlApi) {
+    public RespuestaNodoPeriferico estado(String urlApi) {
         return pedir(urlApi, "/estado", "GET");
     }
 
     @Override
-    public RespuestaNodoTracking encender(String urlApi) {
+    public RespuestaNodoPeriferico encender(String urlApi) {
         return pedir(urlApi, "/encender", "POST");
     }
 
     @Override
-    public RespuestaNodoTracking apagar(String urlApi) {
+    public RespuestaNodoPeriferico apagar(String urlApi) {
         return pedir(urlApi, "/apagar", "POST");
     }
 
-    private RespuestaNodoTracking pedir(
+    private RespuestaNodoPeriferico pedir(
         String urlApi,
         String ruta,
         String metodo
@@ -100,7 +103,7 @@ public class ClienteNodoTrackingHttp implements ClienteNodoTracking {
         }
         if (respuesta.statusCode() == 401) {
             throw sinRespuesta(
-                "HTTP 401: el nodo rechazo el token (NODOS_TRACKING_TOKEN)",
+                "HTTP 401: el nodo rechazo el token (NODOS_PERIFERICOS_TOKEN)",
                 null
             );
         }
@@ -111,7 +114,7 @@ public class ClienteNodoTrackingHttp implements ClienteNodoTracking {
     }
 
     /** {@code { nombre, estado: "ENCENDIDO" | "APAGADO", ... }} */
-    static RespuestaNodoTracking interpretar(String cuerpo) {
+    static RespuestaNodoPeriferico interpretar(String cuerpo) {
         try (var lector = Json.createReader(new StringReader(cuerpo))) {
             JsonObject json = lector.readObject();
             EstadoNodoPeriferico estado = switch (json.getString("estado")) {
@@ -121,7 +124,10 @@ public class ClienteNodoTrackingHttp implements ClienteNodoTracking {
                     "estado desconocido"
                 );
             };
-            return new RespuestaNodoTracking(json.getString("nombre"), estado);
+            return new RespuestaNodoPeriferico(
+                json.getString("nombre"),
+                estado
+            );
         } catch (RuntimeException e) {
             // JsonException, ClassCastException, NullPointerException (campo
             // faltante), estado desconocido...
@@ -138,7 +144,7 @@ public class ClienteNodoTrackingHttp implements ClienteNodoTracking {
     ) {
         return new ServicioNoDisponibleException(
             CodigoError.NODO_PERIFERICO_SIN_RESPUESTA,
-            "Nodo de tracking: " + detalle,
+            "Nodo periferico: " + detalle,
             causa
         );
     }

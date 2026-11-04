@@ -51,7 +51,7 @@ class NodoPerifericoServicioTest {
         servicio.configuracionRepositorio = mock(
             ConfiguracionRepositorio.class
         );
-        servicio.clienteTracking = mock(ClienteNodoTracking.class);
+        servicio.clienteNodos = mock(ClienteNodoPeriferico.class);
         servicio.eventosTracking = mock(EventosTrackingRepositorio.class);
         servicio.reloj = new MutableClock(AHORA);
         when(servicio.nodoRepositorio.insert(any())).thenAnswer(i ->
@@ -156,8 +156,8 @@ class NodoPerifericoServicioTest {
     void encenderGuardaElEstadoQueInformaElNodo() {
         NodoPeriferico nodo = nodo(TipoNodoPeriferico.TRACKING, "sur");
         nodo.setUltimoError("error viejo");
-        when(servicio.clienteTracking.encender(URL)).thenReturn(
-            new RespuestaNodoTracking("sur", EstadoNodoPeriferico.ENCENDIDO)
+        when(servicio.clienteNodos.encender(URL)).thenReturn(
+            new RespuestaNodoPeriferico("sur", EstadoNodoPeriferico.ENCENDIDO)
         );
 
         DetalleNodoPerifericoDto resultado = servicio.encender(nodo.getId());
@@ -172,7 +172,7 @@ class NodoPerifericoServicioTest {
     void unNodoQueNoRespondeQuedaSinRespuestaYSeLanzaLaExcepcion() {
         NodoPeriferico nodo = nodo(TipoNodoPeriferico.TRACKING, "sur");
         nodo.setEstado(EstadoNodoPeriferico.ENCENDIDO);
-        when(servicio.clienteTracking.apagar(URL)).thenThrow(
+        when(servicio.clienteNodos.apagar(URL)).thenThrow(
             new ServicioNoDisponibleException(
                 CodigoError.NODO_PERIFERICO_SIN_RESPUESTA,
                 "Nodo de tracking: HTTP 500"
@@ -192,8 +192,8 @@ class NodoPerifericoServicioTest {
     @Test
     void avisaSiElNodoInformaOtroNombre() {
         NodoPeriferico nodo = nodo(TipoNodoPeriferico.TRACKING, "sur");
-        when(servicio.clienteTracking.estado(URL)).thenReturn(
-            new RespuestaNodoTracking("norte", EstadoNodoPeriferico.APAGADO)
+        when(servicio.clienteNodos.estado(URL)).thenReturn(
+            new RespuestaNodoPeriferico("norte", EstadoNodoPeriferico.APAGADO)
         );
 
         DetalleNodoPerifericoDto resultado = servicio.verificar(nodo.getId());
@@ -203,19 +203,37 @@ class NodoPerifericoServicioTest {
     }
 
     @Test
-    void soloSePuedenControlarLosNodosDeTracking() {
-        NodoPeriferico balanzas = nodo(TipoNodoPeriferico.BALANZAS, "mtop");
-
-        ValidacionNegocioException e = assertThrows(
-            ValidacionNegocioException.class,
-            () -> servicio.encender(balanzas.getId())
+    void losNodosDeBalanzasTambienSeControlan() {
+        NodoPeriferico balanzas = nodo(TipoNodoPeriferico.BALANZAS, "este");
+        when(servicio.clienteNodos.apagar(URL)).thenReturn(
+            new RespuestaNodoPeriferico("este", EstadoNodoPeriferico.APAGADO)
         );
 
-        assertEquals(
-            CodigoError.NODO_PERIFERICO_ACCION_NO_SOPORTADA,
-            e.codigo()
+        DetalleNodoPerifericoDto resultado = servicio.apagar(balanzas.getId());
+
+        assertEquals("APAGADO", resultado.estado());
+        assertNull(resultado.ultimoError());
+        // Los de balanzas no tienen actividad de tracking
+        assertNull(resultado.eventosUltimaHora());
+        verifyNoInteractions(servicio.eventosTracking);
+    }
+
+    @Test
+    void enLosNodosDeBalanzasNoSeComparaElNombre() {
+        NodoPeriferico balanzas = nodo(TipoNodoPeriferico.BALANZAS, "este");
+        when(servicio.clienteNodos.estado(URL)).thenReturn(
+            new RespuestaNodoPeriferico(
+                "balanzas",
+                EstadoNodoPeriferico.ENCENDIDO
+            )
         );
-        verifyNoInteractions(servicio.clienteTracking);
+
+        DetalleNodoPerifericoDto resultado = servicio.verificar(
+            balanzas.getId()
+        );
+
+        assertEquals("ENCENDIDO", resultado.estado());
+        assertNull(resultado.ultimoError());
     }
 
     @Test
