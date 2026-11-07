@@ -58,6 +58,14 @@ Stack: Java 25, Jakarta EE 11 on WildFly 41, Hibernate 7 + Jakarta Data reposito
 - `MonitorNodosPerifericos`: fixed 10 s tick + `ejecuciones_tareas` lease `MONITOR_NODOS_PERIFERICOS`; each run only checks nodes whose `ultimo_chequeo` is older than `ConfiguracionSistema.intervaloChequeoNodos`, which the admin edits at `GET/PUT /nodos-perifericos/configuracion` (10-3600 s), so a change applies without redeploying or rescheduling the timer. `ConfiguracionMapper.actualizar` ignores that field.
 - Local testing on Linux: `wildfly-logica` has `extra_hosts: host.docker.internal:host-gateway`, so a node on the host is registered as `http://host.docker.internal:<PORT>`. If the host runs `ufw`, it drops container-to-host traffic (connect timeout -> `SIN_RESPUESTA`) until the port range is allowed.
 
+## Logs and correlation id (`datatypes/.../traza/Traza`)
+
+- WildFly logs JSON (`json-formatter` in both `configuracion.cli`); `traceId` / `spanId` go in the SLF4J MDC and show up under `mdc`. The id travels between components in the W3C `traceparent` header (HTTP and Kafka), so the nodes and the mobile app log the same `traceId`.
+- Entry points open a `Traza.Ambito` (try-with-resources, restores the MDC on close): `FiltroTraza` (every HTTP request, returns `X-Trace-Id`), `ConsumidorMensajes` / `ConsumidorTracking` (per Kafka message, from its header) and `InterceptorTraza` (`@Interceptors` on every bean with `@Schedule` / `@Timeout`; add it to new timer beans). Code that runs in another thread or outside these needs its own `Ambito`, or its logs go without id.
+- `ColaMensajes` stores the current `traceparent` in `mensajes_salientes.traceparent` and `PublicadorMensajes` sends it as a Kafka header. Outgoing HTTP to nodes adds `traceparent` (`Traza.traceparentActual()`).
+- A log inside a `catch` of the try-with-resources that opened the `Ambito` runs after it closed: keep the try/catch inside the block.
+- Tests use `slf4j-jdk14` (test scope) only because without a provider the MDC is a no-op; JUL is silenced by `logging-tests.properties` (surefire config in the root pom).
+
 ## Auth
 
 - JWT via a Jakarta Security `HttpAuthenticationMechanism` (`servicios/.../seguridad/`). Missing/invalid tokens continue as anonymous and `@RolesAllowed` rejects them.

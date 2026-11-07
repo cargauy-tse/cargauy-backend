@@ -29,6 +29,7 @@ import java.util.function.LongConsumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import uy.carga.tse.datatypes.error.CodigoError;
+import uy.carga.tse.datatypes.traza.Traza;
 import uy.carga.tse.entidades.NodoPeriferico;
 import uy.carga.tse.entidades.enums.TipoNodoPeriferico;
 import uy.carga.tse.logica.autenticacion.gubuy.CircuitBreaker;
@@ -279,6 +280,11 @@ public class SistemaBalanzasHttp implements SistemaBalanzas {
             .GET();
         if (token != null) {
             pedido.header(HEADER_TOKEN, token);
+        }
+        // El nodo loguea la consulta con la traza de la operacion que la pide
+        String traceparent = Traza.traceparentActual();
+        if (traceparent != null) {
+            pedido.header(Traza.HEADER, traceparent);
         }
         HttpResponse<String> respuesta;
         try {

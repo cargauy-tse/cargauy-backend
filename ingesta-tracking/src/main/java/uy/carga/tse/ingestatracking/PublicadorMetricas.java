@@ -15,6 +15,7 @@ import jakarta.ejb.Schedule;
 import jakarta.ejb.Singleton;
 import jakarta.ejb.Startup;
 import jakarta.inject.Inject;
+import jakarta.interceptor.Interceptors;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.time.Clock;
@@ -29,6 +30,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import uy.carga.tse.datatypes.metricas.Medicion;
 import uy.carga.tse.datatypes.metricas.MedicionDto;
+import uy.carga.tse.datatypes.traza.InterceptorTraza;
 
 /**
  * Publica cada {@link #INTERVALO} las metricas de esta instancia en la
@@ -44,6 +46,7 @@ import uy.carga.tse.datatypes.metricas.MedicionDto;
  * instancia que ya no existe.
  */
 @Singleton
+@Interceptors(InterceptorTraza.class)
 @Startup
 @DependsOn("ConsumidorTracking")
 public class PublicadorMetricas {

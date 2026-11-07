@@ -23,6 +23,7 @@ import static uy.carga.tse.logica.testsupport.Entidades.conId;
 import jakarta.data.Limit;
 import jakarta.ejb.TimerConfig;
 import jakarta.ejb.TimerService;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -37,16 +38,21 @@ import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.clients.producer.RecordMetadata;
 import org.apache.kafka.common.errors.SerializationException;
 import org.apache.kafka.common.errors.TimeoutException;
+import org.apache.kafka.common.header.Header;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import uy.carga.tse.datatypes.traza.Traza;
 import uy.carga.tse.entidades.EjecucionTarea;
 import uy.carga.tse.entidades.MensajeSaliente;
 import uy.carga.tse.logica.comun.EjecucionTareaRepositorio;
 import uy.carga.tse.logica.testsupport.MutableClock;
 
 class PublicadorMensajesTest {
+
+    private static final String TRACEPARENT =
+        "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
 
     private static final Instant AHORA = Instant.parse("2026-10-20T12:00:00Z");
 
@@ -161,6 +167,27 @@ class PublicadorMensajesTest {
         );
         publicador.productor = kafka;
         return kafka;
+    }
+
+    @Test
+    void mandaLaTrazaDelMensajeComoHeader() {
+        MockProducer<String, String> kafka = kafkaQueConfirma();
+        MensajeSaliente conTraza = mensaje("a");
+        conTraza.setTraceparent(TRACEPARENT);
+        pendientes(conTraza, mensaje("b"));
+
+        publicador.publicar();
+
+        Header header = kafka
+            .history()
+            .getFirst()
+            .headers()
+            .lastHeader(Traza.HEADER);
+        assertEquals(
+            TRACEPARENT,
+            new String(header.value(), StandardCharsets.UTF_8)
+        );
+        assertNull(kafka.history().get(1).headers().lastHeader(Traza.HEADER));
     }
 
     @Test

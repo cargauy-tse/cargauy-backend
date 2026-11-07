@@ -1,6 +1,7 @@
 package uy.carga.tse.logica.mensajeria;
 
 import jakarta.ejb.EJBException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.OptionalLong;
@@ -13,10 +14,12 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.header.Header;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import uy.carga.tse.datatypes.metricas.Medicion;
+import uy.carga.tse.datatypes.traza.Traza;
 
 /**
  * Loop que consume un topico con un grupo de consumidores y le pasa cada
@@ -178,43 +181,69 @@ public class ConsumidorMensajes {
         if (registros.isEmpty()) {
             return;
         }
+        // El mensaje en proceso, para loguear la falla con su traza
+        ConsumerRecord<String, String> enProceso = null;
         try {
             for (ConsumerRecord<String, String> registro : registros) {
+                enProceso = registro;
                 procesar(registro);
             }
+            enProceso = null;
             consumidor.commitSync();
         } catch (RuntimeException e) {
             medicion.error(tipo(e));
-            log.warn(
-                "El consumidor {} no pudo procesar un lote de {} mensajes;" +
-                    " se reintenta en {}: {}",
-                grupo,
-                registros.count(),
-                esperaReintento,
-                e.getMessage(),
-                e
-            );
+            try (
+                Traza.Ambito _ = Traza.continuar(traceparent(enProceso))
+            ) {
+                log.warn(
+                    "El consumidor {} no pudo procesar un lote de {} mensajes;" +
+                        " se reintenta en {}: {}",
+                    grupo,
+                    registros.count(),
+                    esperaReintento,
+                    e.getMessage(),
+                    e
+                );
+            }
             rebobinar(registros);
             esperar(esperaReintento);
         }
     }
 
+    /**
+     * Procesa el mensaje con la traza que trae en el header, la de la
+     * operacion que lo encolo.
+     */
     private void procesar(ConsumerRecord<String, String> registro) {
-        long inicio = System.nanoTime();
-        try {
-            procesador.accept(registro.key(), registro.value());
-            medicion.procesado(System.nanoTime() - inicio);
-        } catch (MensajeInvalidoException e) {
-            medicion.descartado(tipo(e));
-            log.warn(
-                "El consumidor {} descarta el mensaje {}-{} (clave {}): {}",
-                grupo,
-                registro.partition(),
-                registro.offset(),
-                registro.key(),
-                e.getMessage()
-            );
+        try (Traza.Ambito _ = Traza.continuar(traceparent(registro))) {
+            long inicio = System.nanoTime();
+            try {
+                procesador.accept(registro.key(), registro.value());
+                medicion.procesado(System.nanoTime() - inicio);
+            } catch (MensajeInvalidoException e) {
+                medicion.descartado(tipo(e));
+                log.warn(
+                    "El consumidor {} descarta el mensaje {}-{} (clave {}): {}",
+                    grupo,
+                    registro.partition(),
+                    registro.offset(),
+                    registro.key(),
+                    e.getMessage()
+                );
+            }
         }
+    }
+
+    /** El header traceparent del mensaje, o null si no lo trae. */
+    static String traceparent(ConsumerRecord<String, String> registro) {
+        if (registro == null) {
+            return null;
+        }
+        Header header = registro.headers().lastHeader(Traza.HEADER);
+        if (header == null || header.value() == null) {
+            return null;
+        }
+        return new String(header.value(), StandardCharsets.UTF_8);
     }
 
     /**

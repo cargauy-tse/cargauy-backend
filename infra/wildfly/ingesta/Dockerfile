@@ -11,6 +11,11 @@ RUN mvn -B -pl ingesta-tracking -am -DskipTests package
 
 FROM quay.io/wildfly/wildfly:41.0.0.Final-jdk25 AS server
 
+COPY --chown=jboss:jboss infra/wildfly/ingesta/configuracion.cli /tmp/
+
+RUN /opt/jboss/wildfly/bin/jboss-cli.sh --file=/tmp/configuracion.cli \
+    && rm -rf /tmp/configuracion.cli /opt/jboss/wildfly/standalone/configuration/standalone_xml_history
+
 EXPOSE 8080
 
 CMD ["/opt/jboss/wildfly/bin/standalone.sh", \

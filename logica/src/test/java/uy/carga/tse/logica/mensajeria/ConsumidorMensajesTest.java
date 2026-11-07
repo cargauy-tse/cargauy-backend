@@ -3,6 +3,7 @@ package uy.carga.tse.logica.mensajeria;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -10,6 +11,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.spy;
 
 import jakarta.ejb.EJBException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,8 +26,10 @@ import org.apache.kafka.common.KafkaException;
 import org.apache.kafka.common.TopicPartition;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.MDC;
 import uy.carga.tse.datatypes.metricas.Medicion;
 import uy.carga.tse.datatypes.metricas.MedicionDto;
+import uy.carga.tse.datatypes.traza.Traza;
 
 class ConsumidorMensajesTest {
 
@@ -39,12 +43,14 @@ class ConsumidorMensajesTest {
         TOPICO,
         1
     );
+    private static final String TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736";
     private static final Duration LIMITE = Duration.ofSeconds(5);
 
     private final MockConsumer<String, String> kafka = new MockConsumer<>(
         "earliest"
     );
     private final List<String> procesados = new ArrayList<>();
+    private final List<String> trazas = new ArrayList<>();
     private RuntimeException fallaCon;
 
     private final ConsumidorMensajes consumidor = new ConsumidorMensajes(
@@ -56,6 +62,7 @@ class ConsumidorMensajesTest {
                 throw fallaCon;
             }
             procesados.add(valor);
+            trazas.add(MDC.get(Traza.MDC_TRACE_ID));
         },
         Duration.ZERO
     );
@@ -87,6 +94,35 @@ class ConsumidorMensajesTest {
 
         assertEquals(List.of("a", "b"), procesados);
         assertEquals(2L, confirmado());
+    }
+
+    @Test
+    void procesaCadaMensajeConLaTrazaQueTrae() {
+        ConsumerRecord<String, String> conTraza = new ConsumerRecord<>(
+            TOPICO,
+            0,
+            0,
+            "clave",
+            "a"
+        );
+        conTraza
+            .headers()
+            .add(
+                Traza.HEADER,
+                ("00-" + TRACE_ID + "-00f067aa0ba902b7-01").getBytes(
+                    StandardCharsets.UTF_8
+                )
+            );
+        kafka.addRecord(conTraza);
+        llega(1, "b");
+
+        consumidor.procesarLote();
+
+        assertEquals(TRACE_ID, trazas.get(0));
+        // Sin header: una operacion nueva
+        assertTrue(trazas.get(1).matches("[0-9a-f]{32}"));
+        assertNotEquals(TRACE_ID, trazas.get(1));
+        assertNull(MDC.get(Traza.MDC_TRACE_ID));
     }
 
     @Test
