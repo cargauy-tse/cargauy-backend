@@ -5,11 +5,13 @@ import jakarta.ejb.Singleton;
 import jakarta.ejb.TransactionAttribute;
 import jakarta.ejb.TransactionAttributeType;
 import jakarta.inject.Inject;
+import jakarta.interceptor.Interceptors;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import uy.carga.tse.datatypes.traza.InterceptorTraza;
 
 /**
  * Borra todos los dias los archivos que quedaron sin adjuntar a ninguna
@@ -18,6 +20,7 @@ import org.slf4j.LoggerFactory;
  * adjuntar.
  */
 @Singleton
+@Interceptors(InterceptorTraza.class)
 public class LimpiezaArchivos {
 
     static final Duration ANTIGUEDAD_MINIMA = Duration.ofDays(1);

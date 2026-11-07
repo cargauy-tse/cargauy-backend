@@ -13,6 +13,7 @@ import jakarta.ejb.Startup;
 import jakarta.enterprise.concurrent.ManagedExecutorService;
 import jakarta.enterprise.concurrent.ManagedExecutors;
 import jakarta.enterprise.concurrent.ManagedTask;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -35,11 +36,13 @@ import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.config.SaslConfigs;
 import org.apache.kafka.common.config.SslConfigs;
+import org.apache.kafka.common.header.Header;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import uy.carga.tse.datatypes.metricas.Medicion;
 import uy.carga.tse.datatypes.metricas.MedicionDto;
+import uy.carga.tse.datatypes.traza.Traza;
 
 /**
  * Consume los eventos del topic de tracking y los guarda en Mongo.
@@ -225,6 +228,14 @@ public class ConsumidorTracking {
         if (registros.isEmpty()) {
             return;
         }
+        // El lote es una operacion propia; cada evento ademas se valida con
+        // la traza con la que lo publico el nodo
+        try (Traza.Ambito _ = Traza.iniciar()) {
+            guardarLote(registros);
+        }
+    }
+
+    private void guardarLote(ConsumerRecords<String, String> registros) {
         long inicio = System.nanoTime();
         try {
             List<EventoTracking> eventos = eventos(registros);
@@ -298,20 +309,31 @@ public class ConsumidorTracking {
     ) {
         List<EventoTracking> eventos = new ArrayList<>();
         for (ConsumerRecord<String, String> registro : registros) {
-            try {
-                eventos.add(EventoTracking.desdeJson(registro.value()));
-            } catch (EventoInvalidoException e) {
-                medicion.descartado(e.getClass().getSimpleName());
-                log.warn(
-                    "Se descarta el mensaje {}-{} (clave {}): {}",
-                    registro.partition(),
-                    registro.offset(),
-                    registro.key(),
-                    e.getMessage()
-                );
+            try (Traza.Ambito _ = Traza.continuar(traceparent(registro))) {
+                try {
+                    eventos.add(EventoTracking.desdeJson(registro.value()));
+                } catch (EventoInvalidoException e) {
+                    medicion.descartado(e.getClass().getSimpleName());
+                    log.warn(
+                        "Se descarta el mensaje {}-{} (clave {}): {}",
+                        registro.partition(),
+                        registro.offset(),
+                        registro.key(),
+                        e.getMessage()
+                    );
+                }
             }
         }
         return eventos;
+    }
+
+    /** El header traceparent del mensaje, o null si no lo trae. */
+    static String traceparent(ConsumerRecord<String, String> registro) {
+        Header header = registro.headers().lastHeader(Traza.HEADER);
+        if (header == null || header.value() == null) {
+            return null;
+        }
+        return new String(header.value(), StandardCharsets.UTF_8);
     }
 
     private void rebobinar(ConsumerRecords<String, String> registros) {

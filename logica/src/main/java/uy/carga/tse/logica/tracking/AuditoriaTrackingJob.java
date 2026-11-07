@@ -7,6 +7,7 @@ import jakarta.ejb.Singleton;
 import jakarta.ejb.TransactionAttribute;
 import jakarta.ejb.TransactionAttributeType;
 import jakarta.inject.Inject;
+import jakarta.interceptor.Interceptors;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -22,6 +23,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.tarea.ResultadoAuditoriaTrackingDto;
+import uy.carga.tse.datatypes.traza.InterceptorTraza;
 import uy.carga.tse.entidades.ConfiguracionSistema;
 import uy.carga.tse.entidades.EjecucionTarea;
 import uy.carga.tse.entidades.Guia;
@@ -76,6 +78,7 @@ import uy.carga.tse.logica.vehiculo.VehiculoRepositorio;
  * vez, en lugar de ignorarse.
  */
 @Singleton
+@Interceptors(InterceptorTraza.class)
 @ConcurrencyManagement(ConcurrencyManagementType.BEAN)
 public class AuditoriaTrackingJob implements AuditoriaTrackingJobLocal {
 

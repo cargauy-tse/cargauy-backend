@@ -9,6 +9,7 @@ import jakarta.ejb.Startup;
 import jakarta.ejb.TransactionAttribute;
 import jakarta.ejb.TransactionAttributeType;
 import jakarta.inject.Inject;
+import jakarta.interceptor.Interceptors;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
@@ -33,6 +34,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.tarea.ResultadoAuditoriaPesajeDto;
+import uy.carga.tse.datatypes.traza.InterceptorTraza;
 import uy.carga.tse.entidades.ConfiguracionSistema;
 import uy.carga.tse.entidades.NodoPeriferico;
 import uy.carga.tse.entidades.enums.TipoInfraccion;
@@ -81,6 +83,7 @@ import uy.carga.tse.logica.vehiculo.VehiculoRepositorio;
  * despues correria otra vez, en lugar de ignorarse.
  */
 @Singleton
+@Interceptors(InterceptorTraza.class)
 @Startup
 @ConcurrencyManagement(ConcurrencyManagementType.BEAN)
 public class AuditoriaPesaje implements AuditoriaPesajeLocal {

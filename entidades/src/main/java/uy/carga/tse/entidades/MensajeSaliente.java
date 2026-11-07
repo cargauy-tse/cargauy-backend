@@ -29,4 +29,7 @@ public class MensajeSaliente extends EntidadBase {
 
     @Column(nullable = false, columnDefinition = "text")
     private String valor;
+
+    /** Traza de la operacion que lo encolo (header W3C traceparent). */
+    private String traceparent;
 }

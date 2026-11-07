@@ -5,6 +5,7 @@ import jakarta.ejb.Singleton;
 import jakarta.ejb.TransactionAttribute;
 import jakarta.ejb.TransactionAttributeType;
 import jakarta.inject.Inject;
+import jakarta.interceptor.Interceptors;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -12,6 +13,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import uy.carga.tse.datatypes.traza.InterceptorTraza;
 import uy.carga.tse.entidades.ConfiguracionSistema;
 import uy.carga.tse.entidades.enums.EstadoGuia;
 import uy.carga.tse.logica.configuracion.ConfiguracionRepositorio;
@@ -22,6 +24,7 @@ import uy.carga.tse.logica.configuracion.ConfiguracionRepositorio;
  * el chofer, su fin lo reemplaza (ver {@link ReglasEvento}).
  */
 @Singleton
+@Interceptors(InterceptorTraza.class)
 public class FinalizacionViajes {
 
     private static final Logger log = LoggerFactory.getLogger(

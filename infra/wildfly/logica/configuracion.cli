@@ -32,4 +32,11 @@ data-source add \
 # ahi (el build de antrun, por ejemplo). Solo se despliega el ear
 /subsystem=deployment-scanner/scanner=default:write-attribute(name=auto-deploy-xml, value=false)
 
+# Logs en JSON, en consola y en server.log. El MDC lleva traceId y spanId
+# (uy.carga.tse.datatypes.traza.Traza), el identificador de correlacion de
+# cada operacion entre componentes
+/subsystem=logging/json-formatter=JSON:add(exception-output-type=formatted, meta-data={servicio=cargauy})
+/subsystem=logging/console-handler=CONSOLE:write-attribute(name=named-formatter, value=JSON)
+/subsystem=logging/periodic-rotating-file-handler=FILE:write-attribute(name=named-formatter, value=JSON)
+
 stop-embedded-server

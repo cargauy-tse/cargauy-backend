@@ -15,6 +15,7 @@ import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import uy.carga.tse.datatypes.error.CodigoError;
+import uy.carga.tse.datatypes.traza.Traza;
 import uy.carga.tse.entidades.enums.EstadoNodoPeriferico;
 import uy.carga.tse.logica.comun.excepciones.ServicioNoDisponibleException;
 
@@ -85,6 +86,11 @@ public class ClienteNodoPerifericoHttp implements ClienteNodoPeriferico {
             .method(metodo, HttpRequest.BodyPublishers.noBody());
         if (config.token() != null) {
             pedido.header(HEADER_TOKEN, config.token());
+        }
+        // El nodo loguea la consulta con la traza de la operacion que la pide
+        String traceparent = Traza.traceparentActual();
+        if (traceparent != null) {
+            pedido.header(Traza.HEADER, traceparent);
         }
         HttpResponse<String> respuesta;
         try {

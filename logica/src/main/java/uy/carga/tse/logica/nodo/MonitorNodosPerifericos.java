@@ -10,6 +10,7 @@ import jakarta.ejb.TimerService;
 import jakarta.ejb.TransactionAttribute;
 import jakarta.ejb.TransactionAttributeType;
 import jakarta.inject.Inject;
+import jakarta.interceptor.Interceptors;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -18,6 +19,7 @@ import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import uy.carga.tse.datatypes.traza.InterceptorTraza;
 import uy.carga.tse.logica.comun.EjecucionTareaRepositorio;
 import uy.carga.tse.logica.comun.excepciones.ExcepcionNegocio;
 import uy.carga.tse.logica.configuracion.ConfiguracionRepositorio;
@@ -38,6 +40,7 @@ import uy.carga.tse.logica.configuracion.ConfiguracionRepositorio;
  * hace que chequee una sola a la vez.
  */
 @Singleton
+@Interceptors(InterceptorTraza.class)
 @Startup
 public class MonitorNodosPerifericos {
 

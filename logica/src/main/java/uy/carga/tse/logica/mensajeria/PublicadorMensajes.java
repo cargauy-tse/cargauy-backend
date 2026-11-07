@@ -12,6 +12,8 @@ import jakarta.ejb.TimerService;
 import jakarta.ejb.TransactionAttribute;
 import jakarta.ejb.TransactionAttributeType;
 import jakarta.inject.Inject;
+import jakarta.interceptor.Interceptors;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -29,6 +31,8 @@ import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import uy.carga.tse.datatypes.traza.InterceptorTraza;
+import uy.carga.tse.datatypes.traza.Traza;
 import uy.carga.tse.entidades.MensajeSaliente;
 import uy.carga.tse.logica.comun.EjecucionTareaRepositorio;
 
@@ -45,9 +49,13 @@ import uy.carga.tse.logica.comun.EjecucionTareaRepositorio;
  * con el Sistema de Balanzas). Con varias instancias del nucleo (AC06), el
  * arriendo de {@link EjecucionTareaRepositorio} (fila
  * {@code PUBLICACION_MENSAJES}) hace que publique una sola a la vez.
+ * <p>
+ * Cada mensaje sale con la traza de la operacion que lo encolo en el header
+ * {@code traceparent}.
  */
 @Singleton
 @Startup
+@Interceptors(InterceptorTraza.class)
 public class PublicadorMensajes {
 
     static final String TAREA = "PUBLICACION_MENSAJES";
@@ -207,15 +215,32 @@ public class PublicadorMensajes {
 
     /** @return true si el broker confirmo el mensaje */
     private boolean enviar(MensajeSaliente mensaje) {
+        ProducerRecord<String, String> registro = new ProducerRecord<>(
+            mensaje.getTopico(),
+            mensaje.getClave(),
+            mensaje.getValor()
+        );
+        if (mensaje.getTraceparent() != null) {
+            registro
+                .headers()
+                .add(
+                    Traza.HEADER,
+                    mensaje.getTraceparent().getBytes(StandardCharsets.UTF_8)
+                );
+        }
+        // Lo que se loguee sobre el mensaje va con la traza que lo origino
+        try (Traza.Ambito _ = Traza.continuar(mensaje.getTraceparent())) {
+            return enviar(mensaje, registro);
+        }
+    }
+
+    private boolean enviar(
+        MensajeSaliente mensaje,
+        ProducerRecord<String, String> registro
+    ) {
         try {
             productor
-                .send(
-                    new ProducerRecord<>(
-                        mensaje.getTopico(),
-                        mensaje.getClave(),
-                        mensaje.getValor()
-                    )
-                )
+                .send(registro)
                 .get(ESPERA_CONFIRMACION.toMillis(), TimeUnit.MILLISECONDS);
             return true;
         } catch (InterruptedException e) {
