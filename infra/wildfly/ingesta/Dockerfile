@@ -16,6 +16,13 @@ COPY --chown=jboss:jboss infra/wildfly/ingesta/configuracion.cli /tmp/
 RUN /opt/jboss/wildfly/bin/jboss-cli.sh --file=/tmp/configuracion.cli \
     && rm -rf /tmp/configuracion.cli /opt/jboss/wildfly/standalone/configuration/standalone_xml_history
 
+# Si la JVM se queda sin memoria, termina en vez de seguir con hilos internos
+# muertos (por ejemplo el del consumidor de Kafka) que WildFly no reemplaza; el
+# orquestador (restart del compose) la levanta sana. Se agrega en
+# standalone.conf para conservar los JAVA_OPTS por defecto (heap, etc.), que
+# se pierden si se define la variable JAVA_OPTS.
+RUN echo 'JAVA_OPTS="$JAVA_OPTS -XX:+ExitOnOutOfMemoryError"' >> /opt/jboss/wildfly/bin/standalone.conf
+
 EXPOSE 8080
 
 CMD ["/opt/jboss/wildfly/bin/standalone.sh", \

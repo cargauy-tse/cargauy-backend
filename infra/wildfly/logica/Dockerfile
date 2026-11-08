@@ -28,6 +28,13 @@ RUN /opt/jboss/wildfly/bin/jboss-cli.sh --command="module add --name=org.postgre
     && if [ "$ENTORNO" = "windows" ]; then /opt/jboss/wildfly/bin/jboss-cli.sh --file=/tmp/configuracion-windows.cli; fi \
     && rm -rf /tmp/postgresql.jar /tmp/configuracion.cli /tmp/configuracion-windows.cli /opt/jboss/wildfly/standalone/configuration/standalone_xml_history
 
+# Si la JVM se queda sin memoria, termina en vez de seguir con hilos internos
+# muertos (I/O de Undertow, productor de Kafka) que WildFly no reemplaza; el
+# orquestador (restart del compose) la levanta sana. Se agrega en
+# standalone.conf para conservar los JAVA_OPTS por defecto (heap, etc.), que
+# se pierden si se define la variable JAVA_OPTS.
+RUN echo 'JAVA_OPTS="$JAVA_OPTS -XX:+ExitOnOutOfMemoryError"' >> /opt/jboss/wildfly/bin/standalone.conf
+
 EXPOSE 8080
 
 CMD ["/opt/jboss/wildfly/bin/standalone.sh", \

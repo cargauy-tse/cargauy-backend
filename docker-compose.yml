@@ -258,6 +258,7 @@ services:
       context: .
       dockerfile: infra/wildfly/logica/Dockerfile
       target: dev
+    restart: unless-stopped
     depends_on:
       flyway:
         condition: service_completed_successfully
@@ -375,6 +376,7 @@ services:
       context: .
       dockerfile: infra/wildfly/ingesta/Dockerfile
       target: dev
+    restart: unless-stopped
     depends_on:
       mongodb:
         condition: service_healthy
