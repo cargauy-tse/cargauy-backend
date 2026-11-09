@@ -32,18 +32,37 @@ public interface EstadisticaRepositorio extends DataRepository<Empresa, UUID> {
 
     /**
      * Guias en ese estado con fecha entre desde y hasta (inclusive), por
-     * empresa, dia y tipo de carga. Incluye las de empresas dadas de baja: el
-     * viaje se hizo igual.
+     * empresa y mes. Incluye las de empresas dadas de baja: el viaje se hizo
+     * igual.
      */
     @Query(
-        "select new uy.carga.tse.logica.estadistica.FilaViajePublica(" +
-            " e.id, g.fecha, g.tipoCarga, count(g), sum(g.pesoCarga))" +
+        "select new uy.carga.tse.logica.estadistica.FilaViajeMensualPublica(" +
+            " e.id, year(g.fecha), month(g.fecha), count(g), sum(g.pesoCarga))" +
             " from Guia g join g.empresa e" +
             " where g.estado = :estado" +
             " and g.fecha >= :desde and g.fecha <= :hasta" +
-            " group by e.id, g.fecha, g.tipoCarga"
+            " group by e.id, year(g.fecha), month(g.fecha)"
     )
-    List<FilaViajePublica> viajes(
+    List<FilaViajeMensualPublica> viajesPorMes(
+        EstadoGuia estado,
+        LocalDate desde,
+        LocalDate hasta
+    );
+
+    /**
+     * Guias en ese estado con fecha entre desde y hasta (inclusive), por
+     * empresa y tipo de carga. Incluye las de empresas dadas de baja: el viaje
+     * se hizo igual.
+     */
+    @Query(
+        "select new uy.carga.tse.logica.estadistica.FilaViajeTipoCargaPublica(" +
+            " e.id, g.tipoCarga, count(g), sum(g.pesoCarga))" +
+            " from Guia g join g.empresa e" +
+            " where g.estado = :estado" +
+            " and g.fecha >= :desde and g.fecha <= :hasta" +
+            " group by e.id, g.tipoCarga"
+    )
+    List<FilaViajeTipoCargaPublica> viajesPorTipoCarga(
         EstadoGuia estado,
         LocalDate desde,
         LocalDate hasta
