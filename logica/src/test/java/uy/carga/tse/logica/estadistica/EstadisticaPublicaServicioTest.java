@@ -2,8 +2,13 @@ package uy.carga.tse.logica.estadistica;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -175,5 +180,50 @@ class EstadisticaPublicaServicioTest {
         );
         assertEquals(15L, exceso.cantidad());
         assertNull(exceso.valor());
+    }
+
+    @Test
+    void noVuelveAConsultarLaBaseEntreRecalculos() {
+        EstadisticasPublicasDto primera = servicio.obtener();
+        EstadisticasPublicasDto segunda = servicio.obtener();
+
+        assertSame(primera, segunda);
+        verify(servicio.repositorio, times(1)).empresasActivas();
+    }
+
+    @Test
+    void recalcularReemplazaLoQueSeSirve() {
+        EstadisticasPublicasDto anterior = servicio.obtener();
+        Instant despues = AHORA.plusSeconds(300);
+        servicio.reloj = Clock.fixed(despues, ZoneOffset.UTC);
+
+        servicio.recalcular();
+
+        assertNotSame(anterior, servicio.obtener());
+        assertEquals(despues, servicio.obtener().generadoEn());
+        verify(servicio.repositorio, times(2)).empresasActivas();
+    }
+
+    @Test
+    void siFallaElRecalculoSigueSirviendoElAnterior() {
+        EstadisticasPublicasDto anterior = servicio.obtener();
+        when(servicio.repositorio.empresasActivas()).thenThrow(
+            new IllegalStateException("base caida")
+        );
+
+        servicio.recalcular();
+
+        assertSame(anterior, servicio.obtener());
+    }
+
+    @Test
+    void siFallaElPrimerCalculoElSiguientePedidoReintenta() {
+        when(servicio.repositorio.empresasActivas())
+            .thenThrow(new IllegalStateException("base caida"))
+            .thenReturn(empresas);
+
+        assertThrows(IllegalStateException.class, servicio::obtener);
+
+        assertEquals(AHORA, servicio.obtener().generadoEn());
     }
 }
