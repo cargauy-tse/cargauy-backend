@@ -28,7 +28,9 @@ import uy.carga.tse.datatypes.vehiculo.CrearVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.DetalleItvDto;
 import uy.carga.tse.datatypes.vehiculo.DetallePncDto;
 import uy.carga.tse.datatypes.vehiculo.DetalleVehiculoDto;
+import uy.carga.tse.datatypes.vehiculo.FiltroPesajesParams;
 import uy.carga.tse.datatypes.vehiculo.ModificarVehiculoDto;
+import uy.carga.tse.datatypes.vehiculo.PesajesVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.ReemplazarItvDto;
 import uy.carga.tse.datatypes.vehiculo.ReemplazarPncDto;
 import uy.carga.tse.datatypes.vehiculo.ResumenVehiculoDto;
@@ -71,6 +73,24 @@ public class VehiculoResource {
                 params.toSorts(CAMPOS_ORDENABLES)
             )
         );
+    }
+
+    /**
+     * Pesajes del vehiculo con esa matricula entre dos fechas, inclusive
+     * ({@code ?matricula=ABC1234&desde=2026-01-01&hasta=2026-01-31}). Los
+     * encargados solo consultan los vehiculos de sus empresas (se chequea en
+     * la logica).
+     */
+    @GET
+    @Path("/pesajes")
+    @RolesAllowed({
+        Roles.ADMINISTRADOR,
+        Roles.AUTORIDAD,
+        Roles.FUNCIONARIO,
+        Roles.ENCARGADO_EMPRESA,
+    })
+    public PesajesVehiculoDto pesajes(@BeanParam FiltroPesajesParams filtro) {
+        return vehiculoServicio.pesajes(filtro);
     }
 
     /**

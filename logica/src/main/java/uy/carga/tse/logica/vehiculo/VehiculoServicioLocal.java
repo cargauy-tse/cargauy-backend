@@ -10,7 +10,9 @@ import uy.carga.tse.datatypes.vehiculo.CrearVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.DetalleItvDto;
 import uy.carga.tse.datatypes.vehiculo.DetallePncDto;
 import uy.carga.tse.datatypes.vehiculo.DetalleVehiculoDto;
+import uy.carga.tse.datatypes.vehiculo.FiltroPesajesParams;
 import uy.carga.tse.datatypes.vehiculo.ModificarVehiculoDto;
+import uy.carga.tse.datatypes.vehiculo.PesajesVehiculoDto;
 import uy.carga.tse.datatypes.vehiculo.ReemplazarItvDto;
 import uy.carga.tse.datatypes.vehiculo.ReemplazarPncDto;
 import uy.carga.tse.datatypes.vehiculo.ResumenVehiculoDto;
@@ -69,4 +71,18 @@ public interface VehiculoServicioLocal {
         ReemplazarPncDto dto,
         ArchivoSubido archivo
     );
+
+    /**
+     * Pesajes del vehiculo con esa matricula entre las dos fechas (dias
+     * calendario en hora de Uruguay, inclusive en ambos extremos), segun los
+     * nodos de balanzas que respondan. Los encargados solo pueden consultar
+     * los vehiculos de sus empresas; administradores, autoridades y
+     * funcionarios, cualquiera.
+     *
+     * @throws RecursoNoEncontradoException con VEHICULO_NO_ENCONTRADO si no
+     *     hay un vehiculo con esa matricula o el caller no puede verlo
+     * @throws uy.carga.tse.logica.comun.excepciones.ServicioNoDisponibleException
+     *     con BALANZAS_NO_DISPONIBLE si no respondio ningun nodo de balanzas
+     */
+    PesajesVehiculoDto pesajes(FiltroPesajesParams filtro);
 }

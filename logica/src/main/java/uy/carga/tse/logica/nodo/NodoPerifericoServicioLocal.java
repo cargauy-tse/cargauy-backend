@@ -31,10 +31,7 @@ public interface NodoPerifericoServicioLocal {
 
     DetalleNodoPerifericoDto crear(CrearNodoPerifericoDto dto);
 
-    DetalleNodoPerifericoDto modificar(
-        UUID id,
-        ModificarNodoPerifericoDto dto
-    );
+    DetalleNodoPerifericoDto modificar(UUID id, ModificarNodoPerifericoDto dto);
 
     void eliminar(UUID id);
 

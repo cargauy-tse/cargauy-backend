@@ -134,4 +134,7 @@ public enum CodigoError {
 
     // Tareas programadas
     TAREA_EN_EJECUCION,
+
+    // Pesajes de un vehiculo
+    MATRICULA_REQUERIDA,
 }
