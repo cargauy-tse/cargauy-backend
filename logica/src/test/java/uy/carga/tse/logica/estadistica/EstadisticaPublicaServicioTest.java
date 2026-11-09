@@ -43,7 +43,10 @@ class EstadisticaPublicaServicioTest {
     private final EstadisticaPublicaServicio servicio =
         new EstadisticaPublicaServicio();
     private final List<FilaEmpresaPublica> empresas = new ArrayList<>();
-    private final List<FilaViajePublica> viajes = new ArrayList<>();
+    private final List<FilaViajeMensualPublica> viajesPorMes =
+        new ArrayList<>();
+    private final List<FilaViajeTipoCargaPublica> viajesPorTipoCarga =
+        new ArrayList<>();
     private final List<FilaInfraccionPublica> infracciones = new ArrayList<>();
 
     @BeforeEach
@@ -52,8 +55,15 @@ class EstadisticaPublicaServicioTest {
         servicio.reloj = Clock.fixed(AHORA, ZoneOffset.UTC);
         when(servicio.repositorio.empresasActivas()).thenReturn(empresas);
         when(
-            servicio.repositorio.viajes(EstadoGuia.FINALIZADA, DESDE, HOY)
-        ).thenReturn(viajes);
+            servicio.repositorio.viajesPorMes(EstadoGuia.FINALIZADA, DESDE, HOY)
+        ).thenReturn(viajesPorMes);
+        when(
+            servicio.repositorio.viajesPorTipoCarga(
+                EstadoGuia.FINALIZADA,
+                DESDE,
+                HOY
+            )
+        ).thenReturn(viajesPorTipoCarga);
         when(
             servicio.repositorio.infracciones(
                 EstadoInfraccion.CONFIRMADA,
@@ -128,19 +138,26 @@ class EstadisticaPublicaServicioTest {
     void sumaLosViajesPorMesYPorTipoDeCarga() {
         for (int i = 0; i < 5; i++) {
             UUID empresa = UUID.randomUUID();
-            viajes.add(
-                new FilaViajePublica(
+            viajesPorMes.add(
+                new FilaViajeMensualPublica(
                     empresa,
-                    LocalDate.of(2026, 9, 1 + i),
+                    2026,
+                    9,
+                    3L,
+                    new BigDecimal("1500.5")
+                )
+            );
+            viajesPorTipoCarga.add(
+                new FilaViajeTipoCargaPublica(
+                    empresa,
                     TipoCarga.GRANEL,
                     2L,
                     new BigDecimal("1000.5")
                 )
             );
-            viajes.add(
-                new FilaViajePublica(
+            viajesPorTipoCarga.add(
+                new FilaViajeTipoCargaPublica(
                     empresa,
-                    LocalDate.of(2026, 9, 10),
                     TipoCarga.GENERAL,
                     1L,
                     new BigDecimal("500")

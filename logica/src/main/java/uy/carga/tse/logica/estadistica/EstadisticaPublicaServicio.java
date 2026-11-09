@@ -126,22 +126,27 @@ public class EstadisticaPublicaServicio
             TipoCarga::name,
             true
         );
-        for (FilaViajePublica fila : repositorio.viajes(
+        for (FilaViajeMensualPublica fila : repositorio.viajesPorMes(
             EstadoGuia.FINALIZADA,
             desde,
             hoy
         )) {
-            long viajes = fila.viajes() == null ? 0 : fila.viajes();
             porMes.sumar(
-                YearMonth.from(fila.fecha()),
+                YearMonth.of(fila.anio(), fila.mes()),
                 fila.empresaId(),
-                viajes,
+                fila.viajes() == null ? 0 : fila.viajes(),
                 fila.peso()
             );
+        }
+        for (FilaViajeTipoCargaPublica fila : repositorio.viajesPorTipoCarga(
+            EstadoGuia.FINALIZADA,
+            desde,
+            hoy
+        )) {
             porTipoCarga.sumar(
                 fila.tipoCarga(),
                 fila.empresaId(),
-                viajes,
+                fila.viajes() == null ? 0 : fila.viajes(),
                 fila.peso()
             );
         }
