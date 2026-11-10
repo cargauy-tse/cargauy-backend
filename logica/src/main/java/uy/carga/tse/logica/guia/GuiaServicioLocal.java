@@ -11,6 +11,7 @@ import uy.carga.tse.datatypes.chofer.ChoferDisponibleDto;
 import uy.carga.tse.datatypes.guia.CrearGuiaDto;
 import uy.carga.tse.datatypes.guia.DetalleGuiaDto;
 import uy.carga.tse.datatypes.guia.ModificarGuiaDto;
+import uy.carga.tse.datatypes.guia.RecorridoGuiaDto;
 import uy.carga.tse.datatypes.guia.ResumenGuiaDto;
 import uy.carga.tse.datatypes.guia.ResumenGuiaFuncionarioDto;
 import uy.carga.tse.datatypes.guia.RutaGuiaDto;
@@ -45,6 +46,15 @@ public interface GuiaServicioLocal {
      *     es anterior a que se guardaran las rutas
      */
     RutaGuiaDto obtenerRuta(UUID id);
+
+    /**
+     * Recorrido real de la guia, con los mismos permisos que el detalle. Si el
+     * viaje esta en curso, hasta ahora.
+     *
+     * @throws RecursoNoEncontradoException con RECORRIDO_NO_ENCONTRADO si el
+     *     viaje no empezo o no hay posiciones de tracking
+     */
+    RecorridoGuiaDto obtenerRecorrido(UUID id);
 
     /**
      * Guias de la empresa. Los funcionarios ven las de cualquier empresa, los

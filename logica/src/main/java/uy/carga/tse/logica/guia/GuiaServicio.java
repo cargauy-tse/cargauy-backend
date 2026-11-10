@@ -30,6 +30,7 @@ import uy.carga.tse.datatypes.guia.CoordenadaDto;
 import uy.carga.tse.datatypes.guia.CrearGuiaDto;
 import uy.carga.tse.datatypes.guia.DetalleGuiaDto;
 import uy.carga.tse.datatypes.guia.ModificarGuiaDto;
+import uy.carga.tse.datatypes.guia.RecorridoGuiaDto;
 import uy.carga.tse.datatypes.guia.ResumenGuiaDto;
 import uy.carga.tse.datatypes.guia.ResumenGuiaFuncionarioDto;
 import uy.carga.tse.datatypes.guia.RutaGuiaDto;
@@ -57,6 +58,7 @@ import uy.carga.tse.logica.empresa.AccesoEmpresa;
 import uy.carga.tse.logica.empresa.EmpresaRepositorio;
 import uy.carga.tse.logica.usuario.ChoferRepositorio;
 import uy.carga.tse.logica.vehiculo.VehiculoRepositorio;
+import uy.carga.tse.logica.viaje.ConsultaRecorrido;
 
 @Stateless
 public class GuiaServicio implements GuiaServicioLocal {
@@ -94,6 +96,9 @@ public class GuiaServicio implements GuiaServicioLocal {
 
     @Inject
     RutaGuiaRepositorio rutaGuiaRepositorio;
+
+    @Inject
+    ConsultaRecorrido consultaRecorrido;
 
     @Inject
     GuiaMapper guiaMapper;
@@ -186,6 +191,22 @@ public class GuiaServicio implements GuiaServicioLocal {
                 new RecursoNoEncontradoException(
                     CodigoError.RUTA_NO_ENCONTRADA,
                     "La guia no tiene ruta guardada: " + id
+                )
+            );
+    }
+
+    @Override
+    public RecorridoGuiaDto obtenerRecorrido(UUID id) {
+        guiaRepositorio
+            .conChofer(id)
+            .filter(this::puedeVer)
+            .orElseThrow(() -> guiaNoEncontrada(id));
+        return consultaRecorrido
+            .de(id)
+            .orElseThrow(() ->
+                new RecursoNoEncontradoException(
+                    CodigoError.RECORRIDO_NO_ENCONTRADO,
+                    "La guia no tiene recorrido: " + id
                 )
             );
     }

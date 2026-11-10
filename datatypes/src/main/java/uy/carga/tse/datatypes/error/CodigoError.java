@@ -137,4 +137,7 @@ public enum CodigoError {
 
     // Pesajes de un vehiculo
     MATRICULA_REQUERIDA,
+
+    // Recorrido real de una guia
+    RECORRIDO_NO_ENCONTRADO,
 }

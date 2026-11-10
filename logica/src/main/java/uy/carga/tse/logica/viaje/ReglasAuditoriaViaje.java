@@ -9,7 +9,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.LineString;
 import org.locationtech.jts.geom.Point;
 import uy.carga.tse.entidades.EventoCarga;
@@ -22,7 +21,7 @@ import uy.carga.tse.entidades.enums.TipoInfraccion;
 import uy.carga.tse.logica.comun.Polilineas;
 import uy.carga.tse.logica.infraccion.NuevaInfraccion;
 import uy.carga.tse.logica.pesaje.Pesaje;
-import uy.carga.tse.logica.tracking.PosicionTracking;
+import uy.carga.tse.logica.tracking.PosicionAuditada;
 
 /**
  * Reglas de las auditorias de un viaje finalizado , sin acceso a la
@@ -205,7 +204,8 @@ public final class ReglasAuditoriaViaje {
 
     /**
      * Desvio de ruta (DA011): alguna posicion del viaje esta mas lejos de la
-     * ruta esperada que la tolerancia. La evidencia lleva la ruta esperada
+     * ruta esperada que la tolerancia. Las distancias vienen medidas por
+     * PostGIS ({@link RecorridosGuia}). La evidencia lleva la ruta esperada
      * (Encoded Polyline, como la devuelve GET /guias/{id}/ruta) y todos los
      * eventos de tracking del viaje, cada uno marcando si quedo fuera de
      * tolerancia.
@@ -213,7 +213,7 @@ public final class ReglasAuditoriaViaje {
     public static Optional<NuevaInfraccion> desvioDeRuta(
         ViajeAuditable viaje,
         LineString rutaEsperada,
-        List<PosicionTracking> posiciones,
+        List<PosicionAuditada> posiciones,
         BigDecimal toleranciaMetros
     ) {
         String matricula = viaje.vehiculo().getMatricula();
@@ -221,17 +221,16 @@ public final class ReglasAuditoriaViaje {
         double mayorDistancia = 0;
         int fueraDeTolerancia = 0;
         List<Map<String, Object>> eventosTracking = new ArrayList<>();
-        for (PosicionTracking posicion : posiciones) {
-            double distancia = Polilineas.distanciaMetros(
-                new Coordinate(posicion.longitud(), posicion.latitud()),
-                rutaEsperada
-            );
+        for (PosicionAuditada auditada : posiciones) {
+            double distancia = auditada.distanciaMetros();
             boolean fuera = distancia > tolerancia;
             if (fuera) {
                 fueraDeTolerancia++;
             }
             mayorDistancia = Math.max(mayorDistancia, distancia);
-            Map<String, Object> evento = posicion.aEvidencia(matricula);
+            Map<String, Object> evento = auditada
+                .posicion()
+                .aEvidencia(matricula);
             evento.put("fueraDeTolerancia", fuera);
             eventosTracking.add(evento);
         }
