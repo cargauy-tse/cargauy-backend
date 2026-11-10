@@ -37,12 +37,6 @@
       <artifactId>hibernate-spatial</artifactId>
     </dependency>
 
-    <!-- GraphHopper: calculo de ruta/desvio para deteccion de infracciones -->
-    <dependency>
-      <groupId>com.graphhopper</groupId>
-      <artifactId>graphhopper-core</artifactId>
-    </dependency>
-
     <!-- Mongo: leer eventos de tracking -->
     <dependency>
       <groupId>org.mongodb</groupId>
