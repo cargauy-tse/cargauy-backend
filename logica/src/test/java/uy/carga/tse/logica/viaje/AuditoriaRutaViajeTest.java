@@ -3,6 +3,7 @@ package uy.carga.tse.logica.viaje;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -36,6 +37,7 @@ import uy.carga.tse.logica.infraccion.InfraccionServicioLocal;
 import uy.carga.tse.logica.infraccion.NuevaInfraccion;
 import uy.carga.tse.logica.mensajeria.MensajeInvalidoException;
 import uy.carga.tse.logica.tracking.EventosTrackingRepositorio;
+import uy.carga.tse.logica.tracking.PosicionAuditada;
 import uy.carga.tse.logica.tracking.PosicionTracking;
 
 class AuditoriaRutaViajeTest {
@@ -82,6 +84,7 @@ class AuditoriaRutaViajeTest {
             ConfiguracionRepositorio.class
         );
         auditoria.infraccionServicio = mock(InfraccionServicioLocal.class);
+        auditoria.recorridos = mock(RecorridosGuia.class);
 
         guia.setEmpresa(conId(new Empresa()));
         vehiculo.setMatricula("SAB1234");
@@ -108,28 +111,32 @@ class AuditoriaRutaViajeTest {
         when(auditoria.configuracionRepositorio.actual()).thenReturn(
             Optional.of(configuracion)
         );
+        when(
+            auditoria.trackingRepositorio.posiciones("SAB1234", INICIO, FIN)
+        ).thenReturn(List.of(EN_RUTA, A_UN_KM));
+    }
+
+    private void medidas(PosicionAuditada... posiciones) {
+        when(auditoria.recorridos.almacenadas(guia.getId())).thenReturn(
+            List.of(posiciones)
+        );
     }
 
     @Test
-    void consultaLasPosicionesDelVehiculoEntreElInicioYElFin() {
-        when(
-            auditoria.trackingRepositorio.posiciones("SAB1234", INICIO, FIN)
-        ).thenReturn(List.of(EN_RUTA));
+    void guardaElRecorridoDelVehiculoEntreElInicioYElFin() {
+        medidas();
 
         auditoria.auditar(mensaje);
 
-        verify(auditoria.trackingRepositorio).posiciones(
-            "SAB1234",
-            INICIO,
-            FIN
+        verify(auditoria.recorridos).reemplazar(
+            guia.getId(),
+            List.of(EN_RUTA, A_UN_KM)
         );
     }
 
     @Test
     void sinDesvioNoRegistraInfraccion() {
-        when(
-            auditoria.trackingRepositorio.posiciones("SAB1234", INICIO, FIN)
-        ).thenReturn(List.of(EN_RUTA));
+        medidas(new PosicionAuditada(EN_RUTA, 0.0));
 
         auditoria.auditar(mensaje);
 
@@ -138,9 +145,10 @@ class AuditoriaRutaViajeTest {
 
     @Test
     void conDesvioRegistraLaInfraccionDeLaGuia() {
-        when(
-            auditoria.trackingRepositorio.posiciones("SAB1234", INICIO, FIN)
-        ).thenReturn(List.of(EN_RUTA, A_UN_KM));
+        medidas(
+            new PosicionAuditada(EN_RUTA, 0.0),
+            new PosicionAuditada(A_UN_KM, 1_000.0)
+        );
 
         auditoria.auditar(mensaje);
 
@@ -166,9 +174,10 @@ class AuditoriaRutaViajeTest {
     @Test
     void usaLaToleranciaDeLaConfiguracion() {
         configuracion.setToleranciaDesvioRuta(new BigDecimal("2000"));
-        when(
-            auditoria.trackingRepositorio.posiciones("SAB1234", INICIO, FIN)
-        ).thenReturn(List.of(EN_RUTA, A_UN_KM));
+        medidas(
+            new PosicionAuditada(EN_RUTA, 0.0),
+            new PosicionAuditada(A_UN_KM, 1_000.0)
+        );
 
         auditoria.auditar(mensaje);
 
@@ -177,9 +186,7 @@ class AuditoriaRutaViajeTest {
 
     @Test
     void sinPosicionesNoRegistraInfraccion() {
-        when(
-            auditoria.trackingRepositorio.posiciones("SAB1234", INICIO, FIN)
-        ).thenReturn(List.of());
+        medidas();
 
         auditoria.auditar(mensaje);
 
@@ -199,23 +206,39 @@ class AuditoriaRutaViajeTest {
         verifyNoInteractions(
             auditoria.rutaRepositorio,
             auditoria.trackingRepositorio,
+            auditoria.recorridos,
             auditoria.configuracionRepositorio,
             auditoria.infraccionServicio
         );
     }
 
     @Test
-    void noAuditaUnaGuiaSinRutaGuardada() {
+    void guardaElRecorridoDeUnaGuiaSinRutaPeroNoLaAudita() {
         when(auditoria.rutaRepositorio.findById(guia.getId())).thenReturn(
             Optional.empty()
         );
 
         auditoria.auditar(mensaje);
 
-        verifyNoInteractions(
-            auditoria.trackingRepositorio,
-            auditoria.infraccionServicio
+        verify(auditoria.recorridos).reemplazar(
+            guia.getId(),
+            List.of(EN_RUTA, A_UN_KM)
         );
+        verify(auditoria.recorridos, never()).almacenadas(any());
+        verifyNoInteractions(auditoria.infraccionServicio);
+    }
+
+    @Test
+    void siNoSePuedeGuardarElRecorridoFallaParaReintentar() {
+        doThrow(new IllegalStateException("base caida"))
+            .when(auditoria.recorridos)
+            .reemplazar(any(), any());
+
+        assertThrows(IllegalStateException.class, () ->
+            auditoria.auditar(mensaje)
+        );
+
+        verifyNoInteractions(auditoria.infraccionServicio);
     }
 
     @Test
@@ -230,10 +253,7 @@ class AuditoriaRutaViajeTest {
         );
 
         assertEquals(CodigoError.CONFIGURACION_NO_ENCONTRADA, e.codigo());
-        verifyNoInteractions(
-            auditoria.trackingRepositorio,
-            auditoria.infraccionServicio
-        );
+        verifyNoInteractions(auditoria.infraccionServicio);
     }
 
     @Test
@@ -246,6 +266,9 @@ class AuditoriaRutaViajeTest {
             auditoria.auditar(mensaje)
         );
 
-        verifyNoInteractions(auditoria.infraccionServicio);
+        verifyNoInteractions(
+            auditoria.recorridos,
+            auditoria.infraccionServicio
+        );
     }
 }

@@ -29,6 +29,7 @@ import uy.carga.tse.entidades.enums.TipoInfraccion;
 import uy.carga.tse.logica.comun.Polilineas;
 import uy.carga.tse.logica.infraccion.NuevaInfraccion;
 import uy.carga.tse.logica.pesaje.Pesaje;
+import uy.carga.tse.logica.tracking.PosicionAuditada;
 import uy.carga.tse.logica.tracking.PosicionTracking;
 
 class ReglasAuditoriaViajeTest {
@@ -289,9 +290,9 @@ class ReglasAuditoriaViajeTest {
 
     @Test
     void noHayDesvioSiTodasLasPosicionesEstanCercaDeLaRuta() {
-        List<PosicionTracking> posiciones = List.of(
-            posicion("11:00", -56.1645, -34.9011),
-            posicion("12:00", -56.2242, -34.7120)
+        List<PosicionAuditada> posiciones = List.of(
+            posicion("11:00", -56.1645, -34.9011, 0),
+            posicion("12:00", -56.2242, -34.7120, 120)
         );
 
         assertTrue(
@@ -306,12 +307,10 @@ class ReglasAuditoriaViajeTest {
 
     @Test
     void detectaElDesvioConTodosLosEventosDeTracking() {
-        List<PosicionTracking> posiciones = List.of(
-            posicion("11:00", -56.1645, -34.9011),
-            // ~1 km al este de la ruta
-            posicion("12:00", -56.2130, -34.7120),
-            // ~10 km al este de la ruta
-            posicion("13:00", -56.1150, -34.7120)
+        List<PosicionAuditada> posiciones = List.of(
+            posicion("11:00", -56.1645, -34.9011, 0),
+            posicion("12:00", -56.2130, -34.7120, 1_002.5),
+            posicion("13:00", -56.1150, -34.7120, 9_876.543)
         );
 
         NuevaInfraccion infraccion = ReglasAuditoriaViaje.desvioDeRuta(
@@ -352,13 +351,9 @@ class ReglasAuditoriaViajeTest {
             ),
             eventos.get(2)
         );
-        BigDecimal distancia = (BigDecimal) infraccion
-            .evidencia()
-            .get("mayorDesvioMetros");
-        assertTrue(
-            distancia.compareTo(new BigDecimal("9000")) > 0 &&
-                distancia.compareTo(new BigDecimal("11000")) < 0,
-            "distancia " + distancia
+        assertEquals(
+            new BigDecimal("9876.54"),
+            infraccion.evidencia().get("mayorDesvioMetros")
         );
         assertEquals(
             RUTA,
@@ -377,12 +372,16 @@ class ReglasAuditoriaViajeTest {
         );
     }
 
-    private static PosicionTracking posicion(
+    private static PosicionAuditada posicion(
         String hora,
         double longitud,
-        double latitud
+        double latitud,
+        double distanciaMetros
     ) {
-        return new PosicionTracking(hora(hora), longitud, latitud);
+        return new PosicionAuditada(
+            new PosicionTracking(hora(hora), longitud, latitud),
+            distanciaMetros
+        );
     }
 
     @SuppressWarnings("unchecked")

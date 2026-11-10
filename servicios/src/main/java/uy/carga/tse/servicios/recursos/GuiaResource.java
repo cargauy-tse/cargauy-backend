@@ -37,6 +37,7 @@ import uy.carga.tse.datatypes.guia.CrearGuiaDto;
 import uy.carga.tse.datatypes.guia.DetalleGuiaDto;
 import uy.carga.tse.datatypes.guia.FiltroGuiaParams;
 import uy.carga.tse.datatypes.guia.ModificarGuiaDto;
+import uy.carga.tse.datatypes.guia.RecorridoGuiaDto;
 import uy.carga.tse.datatypes.guia.ResumenGuiaFuncionarioDto;
 import uy.carga.tse.datatypes.guia.RutaGuiaDto;
 import uy.carga.tse.datatypes.paginacion.PaginaDto;
@@ -171,6 +172,18 @@ public class GuiaResource {
     @RolesAllowed({ Roles.FUNCIONARIO, Roles.ENCARGADO_EMPRESA, Roles.CHOFER })
     public RutaGuiaDto obtenerRuta(@PathParam("id") UUID id) {
         return guiaServicio.obtenerRuta(id);
+    }
+
+    /**
+     * Recorrido real de la guia (polilinea y tramos fuera de la ruta
+     * esperada), con los mismos permisos que el detalle. Mientras el viaje
+     * esta en curso se lee del Sistema de Tracking y va creciendo.
+     */
+    @GET
+    @Path("/{id}/recorrido")
+    @RolesAllowed({ Roles.FUNCIONARIO, Roles.ENCARGADO_EMPRESA, Roles.CHOFER })
+    public RecorridoGuiaDto obtenerRecorrido(@PathParam("id") UUID id) {
+        return guiaServicio.obtenerRecorrido(id);
     }
 
     /**

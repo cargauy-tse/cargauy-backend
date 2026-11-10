@@ -40,6 +40,7 @@ import uy.carga.tse.datatypes.guia.CoordenadaDto;
 import uy.carga.tse.datatypes.guia.CrearGuiaDto;
 import uy.carga.tse.datatypes.guia.DetalleGuiaDto;
 import uy.carga.tse.datatypes.guia.ModificarGuiaDto;
+import uy.carga.tse.datatypes.guia.RecorridoGuiaDto;
 import uy.carga.tse.datatypes.guia.ResumenGuiaDto;
 import uy.carga.tse.datatypes.guia.ResumenGuiaFuncionarioDto;
 import uy.carga.tse.datatypes.guia.RutaGuiaDto;
@@ -67,6 +68,7 @@ import uy.carga.tse.logica.empresa.EmpresaRepositorio;
 import uy.carga.tse.logica.testsupport.MutableClock;
 import uy.carga.tse.logica.usuario.ChoferRepositorio;
 import uy.carga.tse.logica.vehiculo.VehiculoRepositorio;
+import uy.carga.tse.logica.viaje.ConsultaRecorrido;
 
 class GuiaServicioTest {
 
@@ -104,6 +106,7 @@ class GuiaServicioTest {
     void preparar() {
         servicio.guiaRepositorio = mock(GuiaRepositorio.class);
         servicio.rutaGuiaRepositorio = mock(RutaGuiaRepositorio.class);
+        servicio.consultaRecorrido = mock(ConsultaRecorrido.class);
         servicio.empresaRepositorio = mock(EmpresaRepositorio.class);
         servicio.vehiculoRepositorio = mock(VehiculoRepositorio.class);
         servicio.choferRepositorio = mock(ChoferRepositorio.class);
@@ -353,6 +356,49 @@ class GuiaServicioTest {
             () -> servicio.obtenerRuta(guia.getId())
         );
         assertEquals(CodigoError.RUTA_NO_ENCONTRADA, e.codigo());
+    }
+
+    @Test
+    void devuelveElRecorridoDeLaGuia() {
+        RecorridoGuiaDto recorrido = new RecorridoGuiaDto(
+            BigDecimal.ONE,
+            AHORA,
+            AHORA,
+            false,
+            List.of()
+        );
+        when(servicio.consultaRecorrido.de(guia.getId())).thenReturn(
+            Optional.of(recorrido)
+        );
+
+        assertEquals(recorrido, servicio.obtenerRecorrido(guia.getId()));
+    }
+
+    @Test
+    void noEncuentraElRecorridoDeUnViajeSinPosiciones() {
+        when(servicio.consultaRecorrido.de(guia.getId())).thenReturn(
+            Optional.empty()
+        );
+
+        RecursoNoEncontradoException e = assertThrows(
+            RecursoNoEncontradoException.class,
+            () -> servicio.obtenerRecorrido(guia.getId())
+        );
+        assertEquals(CodigoError.RECORRIDO_NO_ENCONTRADO, e.codigo());
+    }
+
+    @Test
+    void noEncuentraElRecorridoDeUnaGuiaQueNoPuedeVer() {
+        when(servicio.accesoEmpresa.esEncargadoDe(empresa.getId())).thenReturn(
+            false
+        );
+
+        RecursoNoEncontradoException e = assertThrows(
+            RecursoNoEncontradoException.class,
+            () -> servicio.obtenerRecorrido(guia.getId())
+        );
+        assertEquals(CodigoError.GUIA_NO_ENCONTRADA, e.codigo());
+        verifyNoInteractions(servicio.consultaRecorrido);
     }
 
     @Test

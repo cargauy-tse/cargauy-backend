@@ -21,10 +21,11 @@ import uy.carga.tse.logica.tracking.EventosTrackingRepositorio;
 import uy.carga.tse.logica.tracking.PosicionTracking;
 
 /**
- * Compara las posiciones que
- * reporto el Sistema de Tracking entre el inicio y el fin del viaje con la
- * ruta esperada de la guia ({@link RutaGuia}, calculada al crearla) y
- * registra un Desvio de ruta si alguna supera la tolerancia (DA011).
+ * Copia a PostGIS las posiciones que reporto el Sistema de Tracking entre el
+ * inicio y el fin del viaje ({@link RecorridosGuia}), las compara con la ruta
+ * esperada de la guia ({@link RutaGuia}, calculada al crearla) y registra un
+ * Desvio de ruta si alguna supera la tolerancia (DA011). Cada auditoria
+ * reemplaza el recorrido guardado, asi que corresponde al fin vigente.
  */
 @Stateless
 public class AuditoriaRutaViaje {
@@ -48,6 +49,9 @@ public class AuditoriaRutaViaje {
     @Inject
     InfraccionServicioLocal infraccionServicio;
 
+    @Inject
+    RecorridosGuia recorridos;
+
     @TransactionAttribute(TransactionAttributeType.NOT_SUPPORTED)
     public void auditar(ViajeFinalizado mensaje) {
         Optional<ViajeAuditable> cargado = viajes.cargar(mensaje);
@@ -55,6 +59,14 @@ public class AuditoriaRutaViaje {
             return;
         }
         ViajeAuditable viaje = cargado.get();
+        List<PosicionTracking> posiciones = trackingRepositorio.posiciones(
+            viaje.vehiculo().getMatricula(),
+            viaje.inicio().getTimestamp(),
+            viaje.fin().getTimestamp()
+        );
+        // Se guarda aunque la guia no tenga ruta esperada, para mostrarlo
+        recorridos.reemplazar(mensaje.guiaId(), posiciones);
+
         Optional<RutaGuia> ruta = rutaRepositorio.findById(mensaje.guiaId());
         if (ruta.isEmpty()) {
             // Guias creadas antes de que se guardara la ruta (V21)
@@ -74,15 +86,10 @@ public class AuditoriaRutaViaje {
                 )
             );
 
-        List<PosicionTracking> posiciones = trackingRepositorio.posiciones(
-            viaje.vehiculo().getMatricula(),
-            viaje.inicio().getTimestamp(),
-            viaje.fin().getTimestamp()
-        );
         Optional<NuevaInfraccion> desvio = ReglasAuditoriaViaje.desvioDeRuta(
             viaje,
             ruta.get().getTrazado(),
-            posiciones,
+            recorridos.almacenadas(mensaje.guiaId()),
             tolerancia
         );
         desvio.ifPresent(infraccionServicio::registrar);

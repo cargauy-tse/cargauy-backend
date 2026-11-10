@@ -46,6 +46,7 @@ import uy.carga.tse.datatypes.guia.CrearGuiaDto;
 import uy.carga.tse.datatypes.guia.DetalleGuiaDto;
 import uy.carga.tse.datatypes.guia.FiltroGuiaParams;
 import uy.carga.tse.datatypes.guia.ModificarGuiaDto;
+import uy.carga.tse.datatypes.guia.RecorridoGuiaDto;
 import uy.carga.tse.datatypes.guia.ResumenGuiaFuncionarioDto;
 import uy.carga.tse.datatypes.guia.RutaGuiaDto;
 import uy.carga.tse.datatypes.paginacion.PaginaDto;
@@ -251,15 +252,18 @@ class GuiaResourceTest {
     void obtenerModificarRutaYEventosDelegan() {
         DetalleGuiaDto guia = mock(DetalleGuiaDto.class);
         RutaGuiaDto ruta = new RutaGuiaDto("abc", BigDecimal.ONE, 60);
+        RecorridoGuiaDto recorrido = mock(RecorridoGuiaDto.class);
         ModificarGuiaDto dto = mock(ModificarGuiaDto.class);
         List<DetalleEventoViajeDto> eventos = List.of(evento());
         when(recurso.guiaServicio.obtener(GUIA)).thenReturn(guia);
         when(recurso.guiaServicio.obtenerRuta(GUIA)).thenReturn(ruta);
+        when(recurso.guiaServicio.obtenerRecorrido(GUIA)).thenReturn(recorrido);
         when(recurso.guiaServicio.modificarGuia(GUIA, dto)).thenReturn(guia);
         when(recurso.eventoServicio.listar(GUIA)).thenReturn(eventos);
 
         assertSame(guia, recurso.obtener(GUIA));
         assertSame(ruta, recurso.obtenerRuta(GUIA));
+        assertSame(recorrido, recurso.obtenerRecorrido(GUIA));
         assertSame(guia, recurso.modificar(GUIA, dto));
         assertSame(eventos, recurso.listarEventos(GUIA));
     }
