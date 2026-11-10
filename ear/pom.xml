@@ -11,7 +11,7 @@
 
   <!-- EAR que se despliega en el WildFly de logica: logica como modulo ejb,
   servicios como modulo web, y el resto de las dependencias (datatypes, entidades,
-  graphhopper, mongo, jjwt...) en lib/ -->
+  mongo, jjwt...) en lib/ -->
   <dependencies>
     <dependency>
       <groupId>uy.carga.tse.logica</groupId>
@@ -95,7 +95,7 @@
       <!-- ear-work queda fuera de target/ y hay que limpiarlo aparte: el plugin
       del ear solo copia una dependencia si es mas nueva que la que ya esta, y
       como los nombres no llevan version, al cambiar de version puede quedar la
-      vieja (paso con commons-io 1.3.1 de graphhopper en vez de la 2.x de Tika) -->
+      vieja (paso con una commons-io 1.3.1 que pisaba la 2.x de Tika) -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-clean-plugin</artifactId>
