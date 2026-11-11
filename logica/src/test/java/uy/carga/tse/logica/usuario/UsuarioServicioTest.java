@@ -286,16 +286,64 @@ class UsuarioServicioTest {
     }
 
     @Test
-    void agregarEncargadoRechazaUnaCedulaYaRegistrada() {
-        registrado("12345678");
+    void agregarEncargadoLeAsignaElRolAUnUsuarioExistenteSinConsultarLaPdi() {
+        Usuario usuario = registrado("12345678");
+
+        DetalleUsuarioDto detalle = servicio.agregarEncargado(
+            "1.234.567-8",
+            EMPRESA_ID
+        );
+
+        assertEquals(usuario.getId(), detalle.id());
+        EncargadoEmpresa encargado = encargadoInsertado();
+        assertSame(usuario, encargado.getUsuario());
+        verify(servicio.encargadoEmpresaRepositorio).asociar(
+            encargado.getId(),
+            EMPRESA_ID
+        );
+        verifyNoInteractions(servicio.pdi);
+        verify(servicio.usuarioRepositorio, never()).insert(any(Usuario.class));
+    }
+
+    @Test
+    void agregarEncargadoReusaElRolDeQuienYaEsEncargadoDeOtraEmpresa() {
+        Usuario usuario = registrado("12345678");
+        EncargadoEmpresa existente = conId(new EncargadoEmpresa());
+        when(
+            servicio.encargadoEmpresaRepositorio.porUsuario(usuario)
+        ).thenReturn(Optional.of(existente));
+
+        servicio.agregarEncargado("12345678", EMPRESA_ID);
+
+        verify(servicio.encargadoEmpresaRepositorio, never()).insert(any());
+        verify(servicio.encargadoEmpresaRepositorio).asociar(
+            existente.getId(),
+            EMPRESA_ID
+        );
+    }
+
+    @Test
+    void agregarEncargadoRechazaAQuienYaEsEncargadoDeLaEmpresa() {
+        Usuario usuario = registrado("12345678");
+        when(
+            servicio.encargadoEmpresaRepositorio.porUsuario(usuario)
+        ).thenReturn(Optional.of(conId(new EncargadoEmpresa())));
+        when(
+            servicio.encargadoEmpresaRepositorio.gestiona(
+                usuario.getId(),
+                EMPRESA_ID
+            )
+        ).thenReturn(true);
 
         ConflictoException e = assertThrows(ConflictoException.class, () ->
             servicio.agregarEncargado("12345678", EMPRESA_ID)
         );
 
-        assertEquals(CodigoError.CI_EN_USO, e.codigo());
-        verifyNoInteractions(servicio.pdi);
-        verify(servicio.encargadoEmpresaRepositorio, never()).insert(any());
+        assertEquals(CodigoError.YA_TIENE_ROL, e.codigo());
+        verify(servicio.encargadoEmpresaRepositorio, never()).asociar(
+            any(),
+            any()
+        );
     }
 
     @Test
@@ -424,16 +472,74 @@ class UsuarioServicioTest {
     }
 
     @Test
-    void agregarChoferRechazaUnaCedulaYaRegistrada() {
-        registrado("12345678");
+    void agregarChoferLeAsignaElRolAUnUsuarioExistenteSinConsultarLaPdi() {
+        Usuario usuario = registrado("12345678");
+
+        DetalleUsuarioDto detalle = servicio.agregarChofer(
+            "12345678",
+            EMPRESA_ID
+        );
+
+        assertEquals(usuario.getId(), detalle.id());
+        ArgumentCaptor<Chofer> captor = ArgumentCaptor.forClass(Chofer.class);
+        verify(servicio.choferRepositorio).insert(captor.capture());
+        assertSame(usuario, captor.getValue().getUsuario());
+        verify(servicio.choferRepositorio).asociar(
+            captor.getValue().getId(),
+            EMPRESA_ID
+        );
+        verifyNoInteractions(servicio.pdi);
+        verify(servicio.usuarioRepositorio, never()).insert(any(Usuario.class));
+    }
+
+    @Test
+    void agregarChoferReusaElRolDeQuienYaEsChoferDeOtraEmpresa() {
+        Usuario usuario = registrado("12345678");
+        Chofer existente = conId(new Chofer());
+        when(servicio.choferRepositorio.porUsuario(usuario)).thenReturn(
+            Optional.of(existente)
+        );
+
+        servicio.agregarChofer("12345678", EMPRESA_ID);
+
+        verify(servicio.choferRepositorio, never()).insert(any());
+        verify(servicio.choferRepositorio).asociar(
+            existente.getId(),
+            EMPRESA_ID
+        );
+    }
+
+    @Test
+    void agregarChoferRechazaAQuienYaEsChoferDeLaEmpresa() {
+        Usuario usuario = registrado("12345678");
+        Chofer existente = conId(new Chofer());
+        when(servicio.choferRepositorio.porUsuario(usuario)).thenReturn(
+            Optional.of(existente)
+        );
+        when(
+            servicio.choferRepositorio.deEmpresa(usuario.getId(), EMPRESA_ID)
+        ).thenReturn(Optional.of(existente));
 
         ConflictoException e = assertThrows(ConflictoException.class, () ->
             servicio.agregarChofer("12345678", EMPRESA_ID)
         );
 
-        assertEquals(CodigoError.CI_EN_USO, e.codigo());
-        verifyNoInteractions(servicio.pdi);
-        verify(servicio.choferRepositorio, never()).insert(any());
+        assertEquals(CodigoError.YA_TIENE_ROL, e.codigo());
+        verify(servicio.choferRepositorio, never()).asociar(any(), any());
+    }
+
+    @Test
+    void agregarChoferDeUnUsuarioExistenteRechazaUnaEmpresaQueElEncargadoNoGestiona() {
+        registrado("12345678");
+        comoEncargado(false);
+
+        RecursoNoEncontradoException e = assertThrows(
+            RecursoNoEncontradoException.class,
+            () -> servicio.agregarChofer("12345678", EMPRESA_ID)
+        );
+
+        assertEquals(CodigoError.EMPRESA_NO_ENCONTRADA, e.codigo());
+        verify(servicio.choferRepositorio, never()).asociar(any(), any());
     }
 
     @Test

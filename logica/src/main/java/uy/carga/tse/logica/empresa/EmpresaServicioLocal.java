@@ -23,7 +23,7 @@ import uy.carga.tse.logica.comun.excepciones.ValidacionNegocioException;
 public interface EmpresaServicioLocal {
     /**
      * Caso de uso 3.4.8: registra la empresa y le asocia como encargado al
-     * ciudadano de la cedula indicada (ver
+     * ciudadano de la cedula indicada, ya tenga usuario o no (ver
      * {@code UsuarioServicioLocal.agregarEncargado}).
      *
      * @throws ValidacionNegocioException con CI_INVALIDA, RUBRO_INVALIDO,

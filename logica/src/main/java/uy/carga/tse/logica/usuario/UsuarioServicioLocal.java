@@ -71,15 +71,17 @@ public interface UsuarioServicioLocal {
     DetalleUsuarioDto agregarFuncionario(String ci);
 
     /**
-     * Caso de uso 3.4.8, paso 5.b: registra a la persona como encargado de la
-     * empresa, con los datos de la PDI y sin correo ni contrasenia.
+     * Caso de uso 3.4.8, pasos 5 a 5.b: asocia a la persona de la cedula como
+     * encargado de la empresa. Si ya tiene usuario le crea el rol si no lo
+     * tenia, sin tocar sus otros roles (igual que {@link #asignarRol}); si no,
+     * la registra con los datos de la PDI y sin correo ni contrasenia.
      * <p>
      * Un encargado solo puede hacerlo en sus propias empresas.
      *
      * @throws RecursoNoEncontradoException con EMPRESA_NO_ENCONTRADA si la
      *         empresa no existe o el caller es un encargado que no la gestiona
-     * @throws ConflictoException con CI_EN_USO si la cedula ya tiene usuario,
-     *         o EMPRESA_DADA_DE_BAJA
+     * @throws ConflictoException con EMPRESA_DADA_DE_BAJA, o YA_TIENE_ROL si
+     *         ya es encargado de la empresa
      * @throws ValidacionNegocioException con CI_INVALIDA, PERSONA_NO_ENCONTRADA
      *         o MENOR_DE_EDAD
      * @throws ServicioNoDisponibleException con PDI_NO_DISPONIBLE

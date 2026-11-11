@@ -26,7 +26,6 @@ import uy.carga.tse.datatypes.tarea.ResultadoAuditoriaTrackingDto;
 import uy.carga.tse.datatypes.traza.InterceptorTraza;
 import uy.carga.tse.entidades.ConfiguracionSistema;
 import uy.carga.tse.entidades.EjecucionTarea;
-import uy.carga.tse.entidades.Guia;
 import uy.carga.tse.entidades.MatriculaNoIdentificada;
 import uy.carga.tse.entidades.Vehiculo;
 import uy.carga.tse.entidades.enums.EstadoGuia;
@@ -35,6 +34,7 @@ import uy.carga.tse.logica.comun.EjecucionTareaRepositorio;
 import uy.carga.tse.logica.comun.excepciones.ConflictoException;
 import uy.carga.tse.logica.configuracion.ConfiguracionRepositorio;
 import uy.carga.tse.logica.guia.GuiaRepositorio;
+import uy.carga.tse.logica.guia.ViajeDelVehiculo;
 import uy.carga.tse.logica.infraccion.InfraccionServicioLocal;
 import uy.carga.tse.logica.infraccion.NuevaInfraccion;
 import uy.carga.tse.logica.infraccion.ResultadoInfraccion;
@@ -62,14 +62,15 @@ import uy.carga.tse.logica.vehiculo.VehiculoRepositorio;
  * notificar): se registra en {@link MatriculaNoIdentificada} para revision
  * manual.
  *
- * <p>Un viaje puede durar mas de un dia, asi que para decidir si una Guia
- * cubre la fecha auditada no se compara contra {@code Guia.fecha} (que es
- * solo la fecha programada): se usa el EventoInicio real y, si todavia esta
- * EN_CURSO sin EventoFin, se acota con el periodo maximo de viaje de la
- * configuracion (el mismo limite que aplica
+ * <p>VIAJE_SIN_GUIA se genera si algun evento de tracking del dia no cae
+ * dentro de un viaje en curso del vehiculo a la hora de su timestamp. Un
+ * viaje puede durar mas de un dia, asi que no se compara contra
+ * {@code Guia.fecha} (que es solo la fecha programada): se usan el
+ * EventoInicio y el EventoFin reales y, si todavia esta EN_CURSO sin
+ * EventoFin, se acota con el periodo maximo de viaje de la configuracion (el
+ * mismo limite que aplica
  * {@link uy.carga.tse.logica.evento.FinalizacionViajes} para cerrarlo
- * automaticamente). Ver {@link uy.carga.tse.logica.guia.GuiaRepositorio#
- * conViajeQueCubre}.
+ * automaticamente). Ver {@link GuiaRepositorio#viajesDelDia}.
  *
  * <p>Tambien se puede correr a mano ({@link #ejecutar}, POST
  * /tareas/auditoria-tracking). La exclusion la da solo el arriendo, por eso
@@ -381,24 +382,39 @@ public class AuditoriaTrackingJob implements AuditoriaTrackingJobLocal {
                 ? Instant.EPOCH
                 : inicioDia.minus(periodoMaximoViaje);
 
-        List<Guia> guias = guiaRepositorio.conViajeQueCubre(
+        List<ViajeDelVehiculo> viajes = guiaRepositorio.viajesDelDia(
             vehiculo.getId(),
             GUIA_VALIDA,
             inicioDia,
             finDia,
             cotaMinimaSiEnCurso
         );
-        Optional<Guia> guiaValida = guias.stream().findFirst();
+        // Mongo guarda milisegundos: el ultimo instante del dia
+        List<PosicionTracking> posiciones =
+            eventosTrackingRepositorio.posiciones(
+                vehiculo.getMatricula(),
+                inicioDia,
+                finDia.minusMillis(1)
+            );
+        // Lo que importa es si habia un viaje en curso a la hora de cada
+        // evento, no si hubo un viaje en algun momento del dia
+        List<PosicionTracking> sinViaje = posiciones
+            .stream()
+            .filter(posicion ->
+                viajes
+                    .stream()
+                    .noneMatch(viaje ->
+                        viaje.contiene(posicion.timestamp(), periodoMaximoViaje)
+                    )
+            )
+            .toList();
 
-        if (guiaValida.isEmpty()) {
+        if (viajes.isEmpty() || !sinViaje.isEmpty()) {
             Map<String, Object> evidencia = new LinkedHashMap<>();
             evidencia.put("matricula", vehiculo.getMatricula());
             evidencia.put("fecha", fecha.toString());
             evidencia.put("cantidadEventosTracking", cantidadEventos);
-            evidencia.put(
-                "eventosTracking",
-                eventosTracking(vehiculo, inicioDia, finDia)
-            );
+            evidencia.put("eventosTracking", aEvidencia(vehiculo, sinViaje));
             ResultadoInfraccion resultado = infraccionServicio.registrar(
                 new NuevaInfraccion(
                     TipoInfraccion.VIAJE_SIN_GUIA,
@@ -415,7 +431,7 @@ public class AuditoriaTrackingJob implements AuditoriaTrackingJobLocal {
             return resultado.nueva() ? TipoInfraccion.VIAJE_SIN_GUIA : null;
         }
 
-        Guia guia = guiaValida.get();
+        ViajeDelVehiculo viaje = viajes.get(0);
         LocalDate vencimientoPnc =
             vehiculo.getPermisoNacionalDeCirculacion() == null
                 ? null
@@ -454,10 +470,7 @@ public class AuditoriaTrackingJob implements AuditoriaTrackingJobLocal {
         );
         evidencia.put("inspeccionTecnicaVehicularVigente", !itvVencida);
         evidencia.put("cantidadEventosTracking", cantidadEventos);
-        evidencia.put(
-            "eventosTracking",
-            eventosTracking(vehiculo, inicioDia, finDia)
-        );
+        evidencia.put("eventosTracking", aEvidencia(vehiculo, posiciones));
         ResultadoInfraccion resultado = infraccionServicio.registrar(
             new NuevaInfraccion(
                 TipoInfraccion.VEHICULO_SIN_HABILITACION_VIGENTE,
@@ -465,7 +478,7 @@ public class AuditoriaTrackingJob implements AuditoriaTrackingJobLocal {
                 vehiculo.getId(),
                 NuevaInfraccion.clave(
                     TipoInfraccion.VEHICULO_SIN_HABILITACION_VIGENTE,
-                    guia.getId()
+                    viaje.guiaId()
                 ),
                 evidencia
             )
@@ -475,18 +488,11 @@ public class AuditoriaTrackingJob implements AuditoriaTrackingJobLocal {
             : null;
     }
 
-    private List<Map<String, Object>> eventosTracking(
+    private static List<Map<String, Object>> aEvidencia(
         Vehiculo vehiculo,
-        Instant inicioDia,
-        Instant finDia
+        List<PosicionTracking> posiciones
     ) {
-        // Mongo guarda milisegundos: el ultimo instante del dia
-        return eventosTrackingRepositorio
-            .posiciones(
-                vehiculo.getMatricula(),
-                inicioDia,
-                finDia.minusMillis(1)
-            )
+        return posiciones
             .stream()
             .map(posicion -> posicion.aEvidencia(vehiculo.getMatricula()))
             .toList();

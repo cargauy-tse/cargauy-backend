@@ -104,28 +104,21 @@ public interface GuiaRepositorio extends CrudRepository<Guia, UUID> {
     );
 
     /**
-     * Guias del vehiculo cuyo viaje real pudo haber cubierto ese dia, para la
-     * auditoria de tracking.
+     * Viajes reales del vehiculo que se superponen con ese dia, con su inicio
+     * y su fin, para la auditoria de tracking. Un viaje en curso sin fin se
+     * considera si empezo despues de cotaMinimaSiEnCurso.
      */
     @Query(
-        "from Guia g" +
+        "select new uy.carga.tse.logica.guia.ViajeDelVehiculo(" +
+            " g.id, i.timestamp, f.timestamp)" +
+            " from Guia g join EventoInicio i on i.guia = g" +
+            " left join EventoFin f on f.guia = g" +
             " where g.vehiculo.id = :vehiculoId and g.estado in :estados" +
-            " and exists (" +
-            "   select 1 from EventoInicio i where i.guia = g" +
-            "     and i.timestamp < :finDia" +
-            "     and (" +
-            "       exists (" +
-            "         select 1 from EventoFin f" +
-            "           where f.guia = g and f.timestamp > :inicioDia" +
-            "       )" +
-            "       or (" +
-            "         not exists (select 1 from EventoFin f where f.guia = g)" +
-            "         and i.timestamp > :cotaMinimaSiEnCurso" +
-            "       )" +
-            "     )" +
-            " )"
+            " and i.timestamp < :finDia" +
+            " and (f.timestamp > :inicioDia" +
+            "   or (f.id is null and i.timestamp > :cotaMinimaSiEnCurso))"
     )
-    List<Guia> conViajeQueCubre(
+    List<ViajeDelVehiculo> viajesDelDia(
         UUID vehiculoId,
         Collection<EstadoGuia> estados,
         Instant inicioDia,
