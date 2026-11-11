@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Module layout, `logica` package shape and naming conventions: @README.md
+Module layout, `logica` package shape and naming conventions: @CONVENCIONES.md
 
 Stack: Java 25, Jakarta EE 11 on WildFly 41, Hibernate 7 + Jakarta Data repositories, Lombok. Multi-module Maven (`datatypes`, `entidades`, `logica` ejb, `servicios` war, `ingesta-tracking` war, `ear`).
 
@@ -29,7 +29,7 @@ Stack: Java 25, Jakarta EE 11 on WildFly 41, Hibernate 7 + Jakarta Data reposito
 - `CodigoError` (`datatypes/.../error/CodigoError.java`) is a client contract: only add values, never rename or remove.
 - From `logica`, throw only subclasses of the `comun.excepciones` categories (`ExcepcionNegocio`, rollback=true); the category decides the HTTP status in `ExcepcionNegocioMapper`. Never throw raw exceptions or `WebApplicationException` from `logica`.
 - Pagination is 1-based; use `Persistencia.orden()` / `Persistencia.mapear()`.
-- Mappers are MapStruct with `@Mapper(config = ConfiguracionMappers.class)`, injected as CDI beans; see README › Mappers. Jakarta Data repos run on a `StatelessSession` (no lazy loading), so whatever a mapper reads beyond an association's id must be loaded up front. `findById` joins EAGER to-one associations; queries don't (N+1) unless they `join fetch`. Archivos go to mappers as `@Context Adjuntos` (`servicioArchivos.adjuntos(...)`, one query).
+- Mappers are MapStruct with `@Mapper(config = ConfiguracionMappers.class)`, injected as CDI beans; see CONVENCIONES › Mappers. Jakarta Data repos run on a `StatelessSession` (no lazy loading), so whatever a mapper reads beyond an association's id must be loaded up front. `findById` joins EAGER to-one associations; queries don't (N+1) unless they `join fetch`. Archivos go to mappers as `@Context Adjuntos` (`servicioArchivos.adjuntos(...)`, one query).
 - Archivos are attached polymorphically without FKs: when deleting an owner, call `servicioArchivos.eliminarTodos(...)` explicitly (see `VehiculoServicio.eliminarVehiculo`).
 - `servicios` depends on `logica` with `provided` scope; keep runtime-only libs (e.g. jjwt-impl) in `logica`'s pom so they don't land in the WAR.
 
