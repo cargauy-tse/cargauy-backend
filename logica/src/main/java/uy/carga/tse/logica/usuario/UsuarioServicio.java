@@ -168,8 +168,14 @@ public class UsuarioServicio implements UsuarioServicioLocal {
 
     @Override
     public DetalleUsuarioDto agregarEncargado(String ci, UUID empresaId) {
+        String cedula = cedulaValida(ci);
+        Optional<Usuario> existente = usuarioRepositorio.porCi(cedula);
+        if (existente.isPresent()) {
+            asociarEncargado(existente.get(), empresaId);
+            return detalle(existente.get());
+        }
         exigirEmpresaAsignable(empresaId);
-        Usuario usuario = nuevoUsuarioGubUy(ci);
+        Usuario usuario = registrarDesdePdi(cedula);
         EncargadoEmpresa encargado = nuevoEncargado(usuario);
         encargadoEmpresaRepositorio.asociar(encargado.getId(), empresaId);
         return detalle(usuario);
@@ -177,8 +183,14 @@ public class UsuarioServicio implements UsuarioServicioLocal {
 
     @Override
     public DetalleUsuarioDto agregarChofer(String ci, UUID empresaId) {
+        String cedula = cedulaValida(ci);
+        Optional<Usuario> existente = usuarioRepositorio.porCi(cedula);
+        if (existente.isPresent()) {
+            asociarChofer(existente.get(), empresaId);
+            return detalle(existente.get());
+        }
         exigirEmpresaAsignable(empresaId);
-        Usuario usuario = nuevoUsuarioGubUy(ci);
+        Usuario usuario = registrarDesdePdi(cedula);
         Chofer chofer = nuevoChofer(usuario);
         choferRepositorio.asociar(chofer.getId(), empresaId);
         return detalle(usuario);
@@ -286,13 +298,7 @@ public class UsuarioServicio implements UsuarioServicioLocal {
      * cedula que ya tiene usuario.
      */
     private Usuario nuevoUsuarioGubUy(String ci) {
-        String cedula = Cedula.normalizar(ci);
-        if (!Cedula.tieneFormatoValido(cedula)) {
-            throw new ValidacionNegocioException(
-                CodigoError.CI_INVALIDA,
-                "La cedula tiene que tener entre 6 y 8 digitos"
-            );
-        }
+        String cedula = cedulaValida(ci);
         if (usuarioRepositorio.porCi(cedula).isPresent()) {
             throw new ConflictoException(
                 CodigoError.CI_EN_USO,
@@ -300,6 +306,18 @@ public class UsuarioServicio implements UsuarioServicioLocal {
             );
         }
         return registrarDesdePdi(cedula);
+    }
+
+    /** La cedula normalizada, o CI_INVALIDA si no tiene entre 6 y 8 digitos. */
+    private static String cedulaValida(String ci) {
+        String cedula = Cedula.normalizar(ci);
+        if (!Cedula.tieneFormatoValido(cedula)) {
+            throw new ValidacionNegocioException(
+                CodigoError.CI_INVALIDA,
+                "La cedula tiene que tener entre 6 y 8 digitos"
+            );
+        }
+        return cedula;
     }
 
     private void exigirEmpresaAsignable(UUID empresaId) {

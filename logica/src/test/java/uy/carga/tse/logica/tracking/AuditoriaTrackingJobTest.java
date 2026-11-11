@@ -26,7 +26,6 @@ import uy.carga.tse.datatypes.error.CodigoError;
 import uy.carga.tse.datatypes.tarea.ResultadoAuditoriaTrackingDto;
 import uy.carga.tse.entidades.ConfiguracionSistema;
 import uy.carga.tse.entidades.EjecucionTarea;
-import uy.carga.tse.entidades.Guia;
 import uy.carga.tse.entidades.InspeccionTecnicaVehicular;
 import uy.carga.tse.entidades.MatriculaNoIdentificada;
 import uy.carga.tse.entidades.PermisoNacionalDeCirculacion;
@@ -37,6 +36,7 @@ import uy.carga.tse.logica.comun.EjecucionTareaRepositorio;
 import uy.carga.tse.logica.comun.excepciones.ConflictoException;
 import uy.carga.tse.logica.configuracion.ConfiguracionRepositorio;
 import uy.carga.tse.logica.guia.GuiaRepositorio;
+import uy.carga.tse.logica.guia.ViajeDelVehiculo;
 import uy.carga.tse.logica.infraccion.InfraccionServicioLocal;
 import uy.carga.tse.logica.infraccion.NuevaInfraccion;
 import uy.carga.tse.logica.infraccion.ResultadoInfraccion;
@@ -96,16 +96,129 @@ class AuditoriaTrackingJobTest {
         ).thenReturn(List.of(actividad));
     }
 
-    private void conGuia(UUID vehiculoId, Guia... guias) {
+    private void conViajes(UUID vehiculoId, ViajeDelVehiculo... viajes) {
         when(
-            job.guiaRepositorio.conViajeQueCubre(
+            job.guiaRepositorio.viajesDelDia(
                 eq(vehiculoId),
                 any(),
                 any(),
                 any(),
                 any()
             )
-        ).thenReturn(List.of(guias));
+        ).thenReturn(List.of(viajes));
+    }
+
+    private static ViajeDelVehiculo viajeDe(String inicio, String fin) {
+        return new ViajeDelVehiculo(
+            UUID.randomUUID(),
+            Instant.parse(inicio),
+            fin == null ? null : Instant.parse(fin)
+        );
+    }
+
+    private void conPosiciones(PosicionTracking... posiciones) {
+        when(
+            job.eventosTrackingRepositorio.posiciones(
+                MATRICULA,
+                FECHA.atStartOfDay(ZONA).toInstant(),
+                FECHA.plusDays(1).atStartOfDay(ZONA).toInstant().minusMillis(1)
+            )
+        ).thenReturn(List.of(posiciones));
+    }
+
+    @Test
+    void posicionFueraDelViajeDelMismoDiaGeneraViajeSinGuia() {
+        Instant dentro = Instant.parse("2026-10-15T12:00:00Z");
+        Instant fuera = Instant.parse("2026-10-15T23:00:00Z");
+        conPosiciones(
+            new PosicionTracking(dentro, -56.2, -34.8),
+            new PosicionTracking(fuera, -56.3, -34.9)
+        );
+        conActividad(new MatriculaConActividad(MATRICULA, Set.of(FECHA), 2));
+        when(job.vehiculoRepositorio.porMatricula(MATRICULA)).thenReturn(
+            Optional.of(vehiculo)
+        );
+        conViajes(
+            vehiculo.getId(),
+            viajeDe("2026-10-15T11:00:00Z", "2026-10-15T13:00:00Z")
+        );
+
+        job.auditar();
+
+        ArgumentCaptor<NuevaInfraccion> captor = ArgumentCaptor.forClass(
+            NuevaInfraccion.class
+        );
+        verify(job.infraccionServicio).registrar(captor.capture());
+        assertEquals(TipoInfraccion.VIAJE_SIN_GUIA, captor.getValue().tipo());
+        assertEquals(
+            List.of(
+                Map.of(
+                    "matricula",
+                    MATRICULA,
+                    "timestamp",
+                    fuera.toString(),
+                    "ubicacion",
+                    Map.of("latitud", -34.9, "longitud", -56.3)
+                )
+            ),
+            captor.getValue().evidencia().get("eventosTracking")
+        );
+    }
+
+    @Test
+    void posicionesDentroDeAlgunViajeDelDiaNoGeneranViajeSinGuia() {
+        PermisoNacionalDeCirculacion permiso =
+            new PermisoNacionalDeCirculacion();
+        permiso.setFechaVencimiento(FECHA.plusDays(30));
+        InspeccionTecnicaVehicular itv = new InspeccionTecnicaVehicular();
+        itv.setFechaVencimiento(FECHA.plusDays(30));
+        vehiculo.setPermisoNacionalDeCirculacion(permiso);
+        vehiculo.setInspeccionTecnicaVehicular(itv);
+        conPosiciones(
+            new PosicionTracking(
+                Instant.parse("2026-10-15T12:00:00Z"),
+                -56.2,
+                -34.8
+            ),
+            new PosicionTracking(
+                Instant.parse("2026-10-15T20:00:00Z"),
+                -56.3,
+                -34.9
+            )
+        );
+        conActividad(new MatriculaConActividad(MATRICULA, Set.of(FECHA), 2));
+        when(job.vehiculoRepositorio.porMatricula(MATRICULA)).thenReturn(
+            Optional.of(vehiculo)
+        );
+        conViajes(
+            vehiculo.getId(),
+            viajeDe("2026-10-15T11:00:00Z", "2026-10-15T13:00:00Z"),
+            viajeDe("2026-10-15T19:00:00Z", null)
+        );
+
+        job.auditar();
+
+        verify(job.infraccionServicio, never()).registrar(any());
+    }
+
+    @Test
+    void viajeEnCursoSinFinSoloCubreHastaElPeriodoMaximo() {
+        Instant fuera = Instant.parse("2026-10-15T13:00:01Z");
+        conPosiciones(new PosicionTracking(fuera, -56.2, -34.8));
+        conActividad(new MatriculaConActividad(MATRICULA, Set.of(FECHA), 1));
+        when(job.vehiculoRepositorio.porMatricula(MATRICULA)).thenReturn(
+            Optional.of(vehiculo)
+        );
+        // Empezo hace mas del periodo maximo (48 h) antes de la posicion
+        conViajes(vehiculo.getId(), viajeDe("2026-10-13T13:00:00Z", null));
+
+        job.auditar();
+
+        ArgumentCaptor<NuevaInfraccion> captor = ArgumentCaptor.forClass(
+            NuevaInfraccion.class
+        );
+        verify(job.infraccionServicio).registrar(captor.capture());
+        assertEquals(TipoInfraccion.VIAJE_SIN_GUIA, captor.getValue().tipo());
     }
 
     @Test
@@ -134,7 +247,7 @@ class AuditoriaTrackingJobTest {
         when(job.vehiculoRepositorio.porMatricula(MATRICULA)).thenReturn(
             Optional.of(vehiculo)
         );
-        conGuia(vehiculo.getId());
+        conViajes(vehiculo.getId());
 
         job.auditar();
 
@@ -164,9 +277,7 @@ class AuditoriaTrackingJobTest {
 
     @Test
     void vehiculoConGuiaYPermisoVencidoGeneraSinHabilitacion() {
-        Guia guia = conId(new Guia());
-        guia.setEstado(EstadoGuia.EN_CURSO);
-        guia.setFecha(FECHA);
+        ViajeDelVehiculo viaje = viajeDe("2026-10-15T12:00:00Z", null);
         PermisoNacionalDeCirculacion permiso =
             new PermisoNacionalDeCirculacion();
         permiso.setFechaVencimiento(FECHA.minusDays(1));
@@ -179,7 +290,7 @@ class AuditoriaTrackingJobTest {
         when(job.vehiculoRepositorio.porMatricula(MATRICULA)).thenReturn(
             Optional.of(vehiculo)
         );
-        conGuia(vehiculo.getId(), guia);
+        conViajes(vehiculo.getId(), viaje);
 
         job.auditar();
 
@@ -194,7 +305,7 @@ class AuditoriaTrackingJobTest {
         assertEquals(
             NuevaInfraccion.clave(
                 TipoInfraccion.VEHICULO_SIN_HABILITACION_VIGENTE,
-                guia.getId()
+                viaje.guiaId()
             ),
             captor.getValue().claveHecho()
         );
@@ -220,9 +331,10 @@ class AuditoriaTrackingJobTest {
 
     @Test
     void sinHabilitacionGuardaLosEventosDeTrackingDelDia() {
-        Guia guia = conId(new Guia());
-        guia.setEstado(EstadoGuia.EN_CURSO);
-        guia.setFecha(FECHA);
+        ViajeDelVehiculo viaje = viajeDe(
+            "2026-10-15T12:00:00Z",
+            "2026-10-15T18:00:00Z"
+        );
         Instant cuando = Instant.parse("2026-10-15T15:00:00Z");
         when(
             job.eventosTrackingRepositorio.posiciones(
@@ -235,7 +347,7 @@ class AuditoriaTrackingJobTest {
         when(job.vehiculoRepositorio.porMatricula(MATRICULA)).thenReturn(
             Optional.of(vehiculo)
         );
-        conGuia(vehiculo.getId(), guia);
+        conViajes(vehiculo.getId(), viaje);
 
         job.auditar();
 
@@ -276,7 +388,7 @@ class AuditoriaTrackingJobTest {
         when(job.vehiculoRepositorio.porMatricula(MATRICULA)).thenReturn(
             Optional.of(vehiculo)
         );
-        conGuia(vehiculo.getId());
+        conViajes(vehiculo.getId());
 
         job.auditar();
 
@@ -301,8 +413,10 @@ class AuditoriaTrackingJobTest {
 
     @Test
     void vehiculoConGuiaYPermisosVigentesNoGeneraInfraccion() {
-        Guia guia = conId(new Guia());
-        guia.setEstado(EstadoGuia.FINALIZADA);
+        ViajeDelVehiculo viaje = viajeDe(
+            "2026-10-15T12:00:00Z",
+            "2026-10-15T18:00:00Z"
+        );
         PermisoNacionalDeCirculacion permiso =
             new PermisoNacionalDeCirculacion();
         permiso.setFechaVencimiento(FECHA.plusDays(30));
@@ -315,7 +429,7 @@ class AuditoriaTrackingJobTest {
         when(job.vehiculoRepositorio.porMatricula(MATRICULA)).thenReturn(
             Optional.of(vehiculo)
         );
-        conGuia(vehiculo.getId(), guia);
+        conViajes(vehiculo.getId(), viaje);
 
         job.auditar();
 
@@ -328,13 +442,13 @@ class AuditoriaTrackingJobTest {
         when(job.vehiculoRepositorio.porMatricula(MATRICULA)).thenReturn(
             Optional.of(vehiculo)
         );
-        conGuia(vehiculo.getId());
+        conViajes(vehiculo.getId());
 
         job.auditar();
 
         Instant inicioDia = FECHA.atStartOfDay(ZONA).toInstant();
         Instant finDia = FECHA.plusDays(1).atStartOfDay(ZONA).toInstant();
-        verify(job.guiaRepositorio).conViajeQueCubre(
+        verify(job.guiaRepositorio).viajesDelDia(
             vehiculo.getId(),
             Set.of(EstadoGuia.EN_CURSO, EstadoGuia.FINALIZADA),
             inicioDia,
@@ -352,11 +466,11 @@ class AuditoriaTrackingJobTest {
         when(job.vehiculoRepositorio.porMatricula(MATRICULA)).thenReturn(
             Optional.of(vehiculo)
         );
-        conGuia(vehiculo.getId());
+        conViajes(vehiculo.getId());
 
         job.auditar();
 
-        verify(job.guiaRepositorio).conViajeQueCubre(
+        verify(job.guiaRepositorio).viajesDelDia(
             eq(vehiculo.getId()),
             any(),
             any(),
@@ -381,7 +495,7 @@ class AuditoriaTrackingJobTest {
         when(job.vehiculoRepositorio.porMatricula(otraMatricula)).thenReturn(
             Optional.of(otroVehiculo)
         );
-        conGuia(otroVehiculo.getId());
+        conViajes(otroVehiculo.getId());
 
         job.auditar();
 
@@ -492,7 +606,7 @@ class AuditoriaTrackingJobTest {
         when(job.vehiculoRepositorio.porMatricula(MATRICULA)).thenReturn(
             Optional.of(vehiculo)
         );
-        conGuia(vehiculo.getId());
+        conViajes(vehiculo.getId());
 
         ResultadoAuditoriaTrackingDto r = job.ejecutar();
 
