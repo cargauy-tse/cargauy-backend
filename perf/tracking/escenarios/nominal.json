@@ -1,0 +1,7 @@
+{
+  "descripcion": "Volumen normal de DA013: 3000 vehiculos cada 30 s = 100 ev/s durante 15 minutos. 1 % de duplicados (at-least-once) y 1 % fuera de orden",
+  "vehiculos": 3000,
+  "duplicados": 0.01,
+  "desordenados": 0.01,
+  "etapas": [{ "segundos": 900, "eventosPorSegundo": 100 }]
+}

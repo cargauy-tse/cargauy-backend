@@ -1,0 +1,11 @@
+{
+  "descripcion": "Rampa de 100 a 3000 ev/s en 20 minutos (30 veces el volumen normal). El quiebre de la ingesta es la tasa a partir de la cual el lag de Kafka crece sin parar (ver monitor) o la tasa confirmada queda por debajo de la objetivo",
+  "vehiculos": 25000,
+  "duplicados": 0,
+  "desordenados": 0,
+  "maxEnVuelo": 100,
+  "etapas": [
+    { "segundos": 1200, "desde": 100, "eventosPorSegundo": 3000 },
+    { "segundos": 120, "desde": 0, "eventosPorSegundo": 0 }
+  ]
+}

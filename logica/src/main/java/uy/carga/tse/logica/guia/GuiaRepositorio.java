@@ -57,19 +57,44 @@ public interface GuiaRepositorio extends CrudRepository<Guia, UUID> {
     );
 
     /**
-     * Guias de todas las empresas en alguno de esos estados cuya matricula o
-     * nombre de empresa contiene el patron (ver Busqueda#patron).
+     * Guias de todas las empresas en alguno de esos estados, con esos rubros
+     * y tipos de carga, sin filtrar por texto. Sin joins en el where: el
+     * conteo del Page recorre solo guias (los left join a uno sin usar los
+     * descarta Postgres; la empresa es obligatoria, asi que da lo mismo que
+     * un inner join).
      */
     @Query(
-        "select g from Guia g join fetch g.empresa left join fetch g.chofer" +
-            " join g.empresa e left join g.vehiculo v" +
+        "select g from Guia g left join fetch g.empresa left join fetch g.chofer" +
+            " where g.estado in :estados" +
+            " and g.rubroCliente in :rubros" +
+            " and g.tipoCarga in :tiposCarga"
+    )
+    Page<Guia> todas(
+        Collection<EstadoGuia> estados,
+        Collection<Rubro> rubros,
+        Collection<TipoCarga> tiposCarga,
+        PageRequest pageRequest,
+        Order<Guia> orden
+    );
+
+    /**
+     * Como {@link #todas}, pero solo las guias cuya matricula o nombre de
+     * empresa (sin tildes) contiene el patron (ver Busqueda#patron; no
+     * llamar con Busqueda#SIN_FILTRO). Las subconsultas filtran las tablas
+     * chicas y las guias se buscan por indice de la clave foranea.
+     */
+    @Query(
+        "select g from Guia g left join fetch g.empresa left join fetch g.chofer" +
             " where g.estado in :estados" +
             " and g.rubroCliente in :rubros" +
             " and g.tipoCarga in :tiposCarga" +
-            " and (coalesce(lower(v.matricula), '') like :patron escape '\\'" +
-            " or lower(e.nombre) like :patron escape '\\')"
+            " and (g.vehiculo.id in (select v.id from Vehiculo v" +
+            " where lower(v.matricula) like :patron escape '\\')" +
+            " or g.empresa.id in (select e.id from Empresa e" +
+            " where cast(function('unaccent', lower(e.nombre)) as String)" +
+            " like :patron escape '\\'))"
     )
-    Page<Guia> todas(
+    Page<Guia> todasConBusqueda(
         Collection<EstadoGuia> estados,
         Collection<Rubro> rubros,
         Collection<TipoCarga> tiposCarga,

@@ -279,14 +279,27 @@ public class GuiaServicio implements GuiaServicioLocal {
         PageRequest pageRequest,
         List<Sort<Object>> sorts
     ) {
-        Page<Guia> pagina = guiaRepositorio.todas(
-            parsearEstados(estados),
-            parsearRubros(rubros),
-            parsearTiposCarga(tiposCarga),
-            Busqueda.patron(search),
-            pageRequest,
-            Persistencia.orden(sorts)
-        );
+        Set<EstadoGuia> filtroEstados = parsearEstados(estados);
+        Set<Rubro> filtroRubros = parsearRubros(rubros);
+        Set<TipoCarga> filtroTipos = parsearTiposCarga(tiposCarga);
+        String patron = Busqueda.patron(search);
+        Order<Guia> orden = Persistencia.orden(sorts);
+        Page<Guia> pagina = Busqueda.SIN_FILTRO.equals(patron)
+            ? guiaRepositorio.todas(
+                  filtroEstados,
+                  filtroRubros,
+                  filtroTipos,
+                  pageRequest,
+                  orden
+              )
+            : guiaRepositorio.todasConBusqueda(
+                  filtroEstados,
+                  filtroRubros,
+                  filtroTipos,
+                  patron,
+                  pageRequest,
+                  orden
+              );
         Map<UUID, AsignacionGuia> porGuia = asignaciones(pagina.content());
         return Persistencia.mapear(pagina, g ->
             guiaMapper.aResumenFuncionario(g, porGuia.get(g.getId()))

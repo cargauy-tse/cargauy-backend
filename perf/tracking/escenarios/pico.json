@@ -1,0 +1,12 @@
+{
+  "descripcion": "Pico de DA013 (x3 = 300 ev/s) y descarga de lo acumulado: 3 min a 100 ev/s, 5 min a 300 ev/s, 3 min a 100 ev/s. En el minuto 4 la mitad de la flota pierde cobertura 2 minutos y al recuperarla manda todo junto (~12.000 eventos de golpe)",
+  "vehiculos": 3000,
+  "duplicados": 0.01,
+  "desordenados": 0.01,
+  "etapas": [
+    { "segundos": 180, "eventosPorSegundo": 100 },
+    { "segundos": 300, "desde": 300, "eventosPorSegundo": 300 },
+    { "segundos": 180, "desde": 100, "eventosPorSegundo": 100 }
+  ],
+  "parones": [{ "desdeSegundo": 240, "duracionSegundos": 120, "fraccionVehiculos": 0.5 }]
+}
