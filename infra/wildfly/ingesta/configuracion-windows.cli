@@ -1,0 +1,15 @@
+# Workaround de desarrollo para Docker Desktop en Windows. Se aplica ENCIMA de
+# configuracion.cli solo cuando la imagen se construye con ENTORNO=windows
+# (ver docker-compose.windows.yml). La imagen normal no lo incluye.
+embed-server --server-config=standalone.xml --std-out=echo
+
+# El scanner de deployments mira ./ingesta-tracking/target (montado como
+# volumen). En Docker Desktop sobre Windows los timestamps del volumen cambian
+# solos y el WAR se redespliega en bucle (~15 s): cada vez se reconecta el
+# consumidor de Kafka y quedan clases cargadas, hasta llenar el heap y dejar al
+# GC usando varios nucleos (04/11, prueba de performance). Con scan-interval=0
+# solo despliega al arrancar: despues de compilar hay que reiniciar el
+# contenedor (docker compose restart wildfly-ingesta).
+/subsystem=deployment-scanner/scanner=default:write-attribute(name=scan-interval, value=0)
+
+stop-embedded-server

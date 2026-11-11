@@ -1,0 +1,9 @@
+{
+  "name": "cargauy-perf-tracking",
+  "private": true,
+  "type": "module",
+  "description": "Generador de carga de tracking para la prueba de performance (ver perf/README.md)",
+  "dependencies": {
+    "kafkajs": "^2.2.4"
+  }
+}

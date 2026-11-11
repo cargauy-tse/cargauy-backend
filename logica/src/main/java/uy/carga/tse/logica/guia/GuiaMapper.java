@@ -76,7 +76,7 @@ public interface GuiaMapper {
     @Mapping(target = "choferApellido", source = "asignacion.choferApellido")
     ResumenGuiaDto aResumen(Guia guia, AsignacionGuia asignacion);
 
-    // La empresa tiene que venir cargada (ver GuiaRepositorio#todas)
+    // La empresa tiene que venir cargada (ver GuiaRepositorio#todas y #todasConBusqueda)
     @Mapping(target = "empresaId", source = "guia.empresa.id")
     @Mapping(target = "empresaNombre", source = "guia.empresa.nombre")
     @Mapping(target = "vehiculoId", source = "guia.vehiculo.id")

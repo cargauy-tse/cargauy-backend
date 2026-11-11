@@ -1,0 +1,12 @@
+{
+  "descripcion": "Version corta de pico, para verificar el script: 2 minutos a 20 ev/s; a los 30 s la mitad de la flota pierde cobertura 30 s y despues manda todo junto",
+  "vehiculos": 200,
+  "duplicados": 0.01,
+  "desordenados": 0.01,
+  "etapas": [
+    { "segundos": 30, "eventosPorSegundo": 20 },
+    { "segundos": 60, "desde": 60, "eventosPorSegundo": 60 },
+    { "segundos": 30, "desde": 20, "eventosPorSegundo": 20 }
+  ],
+  "parones": [{ "desdeSegundo": 30, "duracionSegundos": 30, "fraccionVehiculos": 0.5 }]
+}

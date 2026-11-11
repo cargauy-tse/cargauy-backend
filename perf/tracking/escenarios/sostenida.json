@@ -1,0 +1,7 @@
+{
+  "descripcion": "Volumen normal sostenido 60 minutos (100 ev/s), para correr junto con k6 frontoffice sostenida: AC08 y AC09 en la misma prueba",
+  "vehiculos": 3000,
+  "duplicados": 0.01,
+  "desordenados": 0.01,
+  "etapas": [{ "segundos": 3600, "eventosPorSegundo": 100 }]
+}

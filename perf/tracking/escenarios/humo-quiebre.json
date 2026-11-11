@@ -1,0 +1,11 @@
+{
+  "descripcion": "Version corta de quiebre, para verificar el script: rampa de 20 a 500 ev/s en 2 minutos y 30 s sin carga para que la ingesta se ponga al dia",
+  "vehiculos": 2000,
+  "duplicados": 0,
+  "desordenados": 0,
+  "maxEnVuelo": 100,
+  "etapas": [
+    { "segundos": 120, "desde": 20, "eventosPorSegundo": 500 },
+    { "segundos": 30, "desde": 0, "eventosPorSegundo": 0 }
+  ]
+}

@@ -1,9 +1,14 @@
 # Override para Docker Desktop en Windows. Se usa con:
 #   docker compose -f docker-compose.yml -f docker-compose.windows.yml up -d --build
 # o definiendo COMPOSE_FILE en el .env (ver .env.example).
-# Construye wildfly-logica con configuracion-windows.cli (sin hot redeploy).
+# Construye wildfly-logica y wildfly-ingesta con su configuracion-windows.cli
+# (sin hot redeploy).
 services:
   wildfly-logica:
+    build:
+      args:
+        ENTORNO: windows
+  wildfly-ingesta:
     build:
       args:
         ENTORNO: windows

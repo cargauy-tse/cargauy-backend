@@ -1,0 +1,7 @@
+{
+  "descripcion": "Prueba rapida del circuito: 50 vehiculos, 5 ev/s durante 1 minuto, con algunos duplicados y desordenados",
+  "vehiculos": 50,
+  "duplicados": 0.05,
+  "desordenados": 0.05,
+  "etapas": [{ "segundos": 60, "eventosPorSegundo": 5 }]
+}

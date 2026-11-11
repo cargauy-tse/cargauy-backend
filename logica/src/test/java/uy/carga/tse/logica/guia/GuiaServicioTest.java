@@ -1665,7 +1665,7 @@ class GuiaServicioTest {
     void elFuncionarioListaTodasLasGuiasConSuEmpresaYAsignacion() {
         empresa.setNombre("Transportes del Este");
         when(
-            servicio.guiaRepositorio.todas(
+            servicio.guiaRepositorio.todasConBusqueda(
                 eq(EnumSet.of(EstadoGuia.PENDIENTE)),
                 eq(EnumSet.of(Rubro.ALIMENTOS)),
                 eq(EnumSet.allOf(TipoCarga.class)),
@@ -1718,16 +1718,41 @@ class GuiaServicioTest {
     }
 
     @Test
+    void sinBusquedaNoFiltraPorTexto() {
+        when(
+            servicio.guiaRepositorio.todas(any(), any(), any(), any(), any())
+        ).thenReturn(pagina());
+
+        servicio.listarTodas(
+            "  ",
+            null,
+            null,
+            null,
+            PageRequest.ofPage(1),
+            List.of()
+        );
+
+        verify(servicio.guiaRepositorio).todas(
+            eq(EnumSet.allOf(EstadoGuia.class)),
+            eq(EnumSet.allOf(Rubro.class)),
+            eq(EnumSet.allOf(TipoCarga.class)),
+            any(),
+            any()
+        );
+        verify(servicio.guiaRepositorio, never()).todasConBusqueda(
+            any(),
+            any(),
+            any(),
+            any(),
+            any(),
+            any()
+        );
+    }
+
+    @Test
     void conAsignacionesRepetidasDeUnaGuiaUsaLaPrimera() {
         when(
-            servicio.guiaRepositorio.todas(
-                any(),
-                any(),
-                any(),
-                any(),
-                any(),
-                any()
-            )
+            servicio.guiaRepositorio.todas(any(), any(), any(), any(), any())
         ).thenReturn(pagina());
         when(servicio.guiaRepositorio.asignaciones(any())).thenReturn(
             List.of(
