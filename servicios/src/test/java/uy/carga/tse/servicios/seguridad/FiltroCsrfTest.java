@@ -33,13 +33,14 @@ class FiltroCsrfTest {
         String authorization,
         String encabezado
     ) {
+        // Fuera del when: mockear Cookie puede inicializar la clase, que llama
+        // al RuntimeDelegate falso y rompe el stubbing que este abierto
+        Map<String, Cookie> cookies = conCookie
+            ? Map.of(CookieSesion.NOMBRE, mock(Cookie.class))
+            : Map.of();
         ContainerRequestContext request = mock(ContainerRequestContext.class);
         when(request.getMethod()).thenReturn(metodo);
-        when(request.getCookies()).thenReturn(
-            conCookie
-                ? Map.of(CookieSesion.NOMBRE, mock(Cookie.class))
-                : Map.of()
-        );
+        when(request.getCookies()).thenReturn(cookies);
         when(request.getHeaderString("Authorization")).thenReturn(
             authorization
         );
