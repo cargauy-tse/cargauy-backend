@@ -264,10 +264,14 @@ public class EventoViajeServicio implements EventoViajeServicioLocal {
         }
     }
 
-    /** El chofer asignado y los encargados de la empresa de la guia. */
+    /**
+     * Funcionarios y autoridades, el chofer asignado y los encargados de la
+     * empresa de la guia.
+     */
     private boolean puedeVer(Guia guia) {
         return (
             contexto.isCallerInRole(Roles.FUNCIONARIO) ||
+            contexto.isCallerInRole(Roles.AUTORIDAD) ||
             esDelCaller(guia) ||
             accesoEmpresa.esEncargadoDe(guia.getEmpresa().getId())
         );

@@ -31,8 +31,9 @@ import uy.carga.tse.logica.infraccion.InfraccionServicioLocal;
 /**
  * Casos de fiscalizacion. Los de una empresa se listan en
  * {@link InfraccionEmpresaResource}. Los administradores solo pueden ver el
- * detalle y el acta (desde la pista de auditoria). Que el encargado sea de la empresa de la
- * infraccion se chequea en la logica.
+ * detalle y el acta (desde la pista de auditoria) y las autoridades, ademas,
+ * listar todas; ninguno de los dos presenta descargos ni resuelve. Que el
+ * encargado sea de la empresa de la infraccion se chequea en la logica.
  */
 @RolesAllowed(Roles.FUNCIONARIO)
 @Path("/infracciones")
@@ -50,9 +51,10 @@ public class InfraccionResource {
     /**
      * Bandeja de trabajo de los funcionarios. Filtros opcionales por estado
      * (NOTIFICADA, EN_DESCARGO, CONFIRMADA, DESESTIMADA), tipo y
-     * empresa.
+     * empresa. Las autoridades tambien las consultan, de solo lectura.
      */
     @GET
+    @RolesAllowed({ Roles.FUNCIONARIO, Roles.AUTORIDAD })
     public PaginaDto<ResumenInfraccionDto> bandeja(
         @QueryParam("estado") String estado,
         @QueryParam("tipo") String tipo,
@@ -76,6 +78,7 @@ public class InfraccionResource {
         Roles.FUNCIONARIO,
         Roles.ENCARGADO_EMPRESA,
         Roles.ADMINISTRADOR,
+        Roles.AUTORIDAD,
     })
     public DetalleInfraccionDto obtener(@PathParam("id") UUID id) {
         return infraccionServicio.obtener(id);
@@ -92,6 +95,7 @@ public class InfraccionResource {
         Roles.FUNCIONARIO,
         Roles.ENCARGADO_EMPRESA,
         Roles.ADMINISTRADOR,
+        Roles.AUTORIDAD,
     })
     public Response descargarActa(@PathParam("id") UUID id) {
         ActaInfraccion acta = infraccionServicio.acta(id);

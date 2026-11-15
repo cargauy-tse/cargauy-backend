@@ -27,10 +27,16 @@ import uy.carga.tse.entidades.enums.Roles;
 import uy.carga.tse.logica.guia.GuiaServicioLocal;
 
 /**
- * Guias de una empresa. Los encargados solo pueden ver las de sus empresas y
- * los choferes solo las que tienen asignadas (se chequea en la logica).
+ * Guias de una empresa. Los funcionarios y las autoridades ven las de
+ * cualquier empresa, los encargados solo las de sus empresas y los choferes
+ * solo las que tienen asignadas (se chequea en la logica).
  */
-@RolesAllowed({ Roles.FUNCIONARIO, Roles.ENCARGADO_EMPRESA, Roles.CHOFER })
+@RolesAllowed({
+    Roles.FUNCIONARIO,
+    Roles.AUTORIDAD,
+    Roles.ENCARGADO_EMPRESA,
+    Roles.CHOFER,
+})
 @Path("/empresas/{empresaId}/guias")
 @RequestScoped
 @Produces(MediaType.APPLICATION_JSON)

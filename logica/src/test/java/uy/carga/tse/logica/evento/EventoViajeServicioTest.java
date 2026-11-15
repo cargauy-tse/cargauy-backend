@@ -644,6 +644,25 @@ class EventoViajeServicioTest {
     }
 
     @Test
+    void listaLosEventosALaAutoridad() {
+        guia.setChofer(null);
+        when(servicio.contexto.isCallerInRole(Roles.AUTORIDAD)).thenReturn(
+            true
+        );
+        when(servicio.eventoRepositorio.deGuia(guia.getId())).thenReturn(
+            List.of(evento(new EventoInicio()))
+        );
+        when(
+            servicio.servicioArchivos.adjuntos(
+                eq(EventoIncidente.ADJUNTO_ARCHIVOS),
+                any(EntidadBase[].class)
+            )
+        ).thenReturn(Adjuntos.vacio());
+
+        assertEquals(1, servicio.listar(guia.getId()).size());
+    }
+
+    @Test
     void respondeNoEncontradaAlListarSiNoTieneAcceso() {
         Chofer otro = conId(new Chofer());
         otro.setUsuario(conId(new Usuario()));

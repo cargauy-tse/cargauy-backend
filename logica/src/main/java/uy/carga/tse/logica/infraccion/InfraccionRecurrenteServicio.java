@@ -77,10 +77,14 @@ public class InfraccionRecurrenteServicio
         UUID empresaId,
         PageRequest pageRequest
     ) {
-        if (!contexto.isCallerInRole(Roles.FUNCIONARIO)) {
+        // las autoridades tambien las consultan, de solo lectura
+        if (
+            !contexto.isCallerInRole(Roles.FUNCIONARIO) &&
+            !contexto.isCallerInRole(Roles.AUTORIDAD)
+        ) {
             throw new AccesoDenegadoException(
                 CodigoError.OPERACION_NO_PERMITIDA,
-                "Solo los funcionarios pueden fiscalizar infracciones"
+                "Solo los funcionarios y las autoridades consultan las infracciones recurrentes"
             );
         }
         Page<FilaInfraccionRecurrente> pagina = recurrenteRepositorio.listado(

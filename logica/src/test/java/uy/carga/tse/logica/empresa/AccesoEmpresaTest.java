@@ -75,6 +75,14 @@ class AccesoEmpresaTest {
     }
 
     @Test
+    void exigirAccesoAceptaALaAutoridad() {
+        conRol(Roles.AUTORIDAD);
+        assertDoesNotThrow(() -> acceso.exigirAcceso(empresa.getId()));
+
+        verifyNoInteractions(acceso.encargadoRepositorio);
+    }
+
+    @Test
     void exigirAccesoRespondeNoEncontradaSiNoExiste() {
         conRol(Roles.FUNCIONARIO);
         UUID otra = UUID.randomUUID();

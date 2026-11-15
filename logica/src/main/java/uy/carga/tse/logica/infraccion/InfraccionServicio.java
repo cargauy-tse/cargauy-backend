@@ -185,7 +185,16 @@ public class InfraccionServicio implements InfraccionServicioLocal {
         UUID empresaId,
         PageRequest pageRequest
     ) {
-        exigirFuncionario();
+        // las autoridades tambien las listan, de solo lectura
+        if (
+            !contexto.isCallerInRole(Roles.FUNCIONARIO) &&
+            !contexto.isCallerInRole(Roles.AUTORIDAD)
+        ) {
+            throw new AccesoDenegadoException(
+                CodigoError.OPERACION_NO_PERMITIDA,
+                "Solo los funcionarios y las autoridades listan todas las infracciones"
+            );
+        }
         return Persistencia.mapear(
             infraccionRepositorio.bandeja(
                 infraccionMapper.parsearEstado(estado),
@@ -366,8 +375,8 @@ public class InfraccionServicio implements InfraccionServicioLocal {
     }
 
     /**
-     * Funcionarios y administradores ven todas; encargados, las de sus
-     * empresas. Al resto se le responde como si no existiera, para no revelar
+     * Funcionarios, autoridades y administradores ven todas; encargados, las
+     * de sus empresas. Al resto se le responde como si no existiera, para no revelar
      * que existe.
      */
     private Infraccion buscarVisible(UUID id) {
@@ -378,11 +387,13 @@ public class InfraccionServicio implements InfraccionServicioLocal {
         return infraccion;
     }
 
-    // El administrador las consulta desde la pista de auditoria, solo para
-    // leer: no puede presentar descargos ni resolver
+    // El administrador las consulta desde la pista de auditoria y la
+    // autoridad desde sus listados, solo para leer: no pueden presentar
+    // descargos ni resolver
     private boolean veTodas() {
         return (
             contexto.isCallerInRole(Roles.FUNCIONARIO) ||
+            contexto.isCallerInRole(Roles.AUTORIDAD) ||
             contexto.isCallerInRole(Roles.ADMINISTRADOR)
         );
     }

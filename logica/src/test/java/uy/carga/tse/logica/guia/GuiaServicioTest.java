@@ -777,6 +777,13 @@ class GuiaServicioTest {
     }
 
     @Test
+    void laAutoridadVeCualquierGuia() {
+        comoRol(Roles.AUTORIDAD);
+
+        assertEquals(guia.getId(), servicio.obtener(guia.getId()).id());
+    }
+
+    @Test
     void elEncargadoVeLaGuiaDeSuEmpresa() {
         assertEquals(guia.getId(), servicio.obtener(guia.getId()).id());
     }
@@ -862,6 +869,35 @@ class GuiaServicioTest {
         );
 
         assertEquals(guia.getId(), resultado.content().getFirst().id());
+    }
+
+    @Test
+    void laAutoridadListaLasGuiasDeCualquierEmpresa() {
+        comoRol(Roles.AUTORIDAD);
+        when(
+            servicio.guiaRepositorio.porEmpresa(
+                eq(empresa.getId()),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any()
+            )
+        ).thenReturn(pagina());
+
+        Page<ResumenGuiaDto> resultado = servicio.listarPorEmpresa(
+            empresa.getId(),
+            null,
+            null,
+            null,
+            null,
+            PageRequest.ofPage(1),
+            List.of()
+        );
+
+        assertEquals(guia.getId(), resultado.content().getFirst().id());
+        verify(servicio.accesoEmpresa, never()).esEncargadoDe(any());
     }
 
     @Test

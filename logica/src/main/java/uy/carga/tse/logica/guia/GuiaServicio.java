@@ -226,7 +226,7 @@ public class GuiaServicio implements GuiaServicioLocal {
         Set<TipoCarga> filtroTipos = parsearTiposCarga(tiposCarga);
         Order<Guia> orden = Persistencia.orden(sorts);
         Page<Guia> pagina;
-        if (contexto.isCallerInRole(Roles.FUNCIONARIO)) {
+        if (veTodas()) {
             if (empresaRepositorio.findById(empresaId).isEmpty()) {
                 throw empresaNoEncontrada(empresaId);
             }
@@ -624,11 +624,11 @@ public class GuiaServicio implements GuiaServicioLocal {
     }
 
     /**
-     * Los funcionarios ven cualquier guia, los encargados las de sus empresas
-     * y los choferes las que tienen asignadas.
+     * Los funcionarios y las autoridades ven cualquier guia, los encargados
+     * las de sus empresas y los choferes las que tienen asignadas.
      */
     private boolean puedeVer(Guia guia) {
-        if (contexto.isCallerInRole(Roles.FUNCIONARIO)) {
+        if (veTodas()) {
             return true;
         }
         if (contexto.isCallerInRole(Roles.CHOFER)) {
@@ -638,6 +638,14 @@ public class GuiaServicio implements GuiaServicioLocal {
             );
         }
         return accesoEmpresa.esEncargadoDe(guia.getEmpresa().getId());
+    }
+
+    /** Funcionarios y autoridades ven las guias de cualquier empresa. */
+    private boolean veTodas() {
+        return (
+            contexto.isCallerInRole(Roles.FUNCIONARIO) ||
+            contexto.isCallerInRole(Roles.AUTORIDAD)
+        );
     }
 
     /**

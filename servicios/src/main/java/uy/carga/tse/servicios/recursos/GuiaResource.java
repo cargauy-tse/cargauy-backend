@@ -105,10 +105,10 @@ public class GuiaResource {
     /**
      * Guias de todas las empresas. Filtros opcionales: search (matricula o
      * nombre de la empresa), estado, rubro y tipoCarga (se
-     * repiten para pedir varios).
+     * repiten para pedir varios). Para funcionarios y autoridades.
      */
     @GET
-    @RolesAllowed(Roles.FUNCIONARIO)
+    @RolesAllowed({ Roles.FUNCIONARIO, Roles.AUTORIDAD })
     public PaginaDto<ResumenGuiaFuncionarioDto> listarTodas(
         @BeanParam @Valid PaginacionParams params,
         @BeanParam FiltroGuiaParams filtro
@@ -158,7 +158,12 @@ public class GuiaResource {
      */
     @GET
     @Path("/{id}")
-    @RolesAllowed({ Roles.FUNCIONARIO, Roles.ENCARGADO_EMPRESA, Roles.CHOFER })
+    @RolesAllowed({
+        Roles.FUNCIONARIO,
+        Roles.AUTORIDAD,
+        Roles.ENCARGADO_EMPRESA,
+        Roles.CHOFER,
+    })
     public DetalleGuiaDto obtener(@PathParam("id") UUID id) {
         return guiaServicio.obtener(id);
     }
@@ -169,7 +174,12 @@ public class GuiaResource {
      */
     @GET
     @Path("/{id}/ruta")
-    @RolesAllowed({ Roles.FUNCIONARIO, Roles.ENCARGADO_EMPRESA, Roles.CHOFER })
+    @RolesAllowed({
+        Roles.FUNCIONARIO,
+        Roles.AUTORIDAD,
+        Roles.ENCARGADO_EMPRESA,
+        Roles.CHOFER,
+    })
     public RutaGuiaDto obtenerRuta(@PathParam("id") UUID id) {
         return guiaServicio.obtenerRuta(id);
     }
@@ -181,7 +191,12 @@ public class GuiaResource {
      */
     @GET
     @Path("/{id}/recorrido")
-    @RolesAllowed({ Roles.FUNCIONARIO, Roles.ENCARGADO_EMPRESA, Roles.CHOFER })
+    @RolesAllowed({
+        Roles.FUNCIONARIO,
+        Roles.AUTORIDAD,
+        Roles.ENCARGADO_EMPRESA,
+        Roles.CHOFER,
+    })
     public RecorridoGuiaDto obtenerRecorrido(@PathParam("id") UUID id) {
         return guiaServicio.obtenerRecorrido(id);
     }
@@ -207,7 +222,12 @@ public class GuiaResource {
      */
     @GET
     @Path("/{id}/eventos")
-    @RolesAllowed({ Roles.FUNCIONARIO, Roles.ENCARGADO_EMPRESA, Roles.CHOFER })
+    @RolesAllowed({
+        Roles.FUNCIONARIO,
+        Roles.AUTORIDAD,
+        Roles.ENCARGADO_EMPRESA,
+        Roles.CHOFER,
+    })
     public List<DetalleEventoViajeDto> listarEventos(@PathParam("id") UUID id) {
         return eventoServicio.listar(id);
     }
