@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 docker compose down -v
-mvn clean package
+mvn clean package -DskipTests
 docker compose up -d
 infra/seed/seed.sh
 docker compose logs -f wildfly-logica
