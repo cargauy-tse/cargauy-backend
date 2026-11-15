@@ -62,12 +62,23 @@ public class AccesoEmpresa {
     }
 
     /**
-     * Para leer los datos de la empresa: los funcionarios ven
-     * cualquiera, los encargados solo las suyas. Si no
-     * existe o no tiene acceso, la empresa no se encuentra.
+     * Si el caller ve los datos de cualquier empresa: los funcionarios (que
+     * las fiscalizan) y las autoridades (que solo las consultan).
+     */
+    public boolean veTodas() {
+        return (
+            contexto.isCallerInRole(Roles.FUNCIONARIO) ||
+            contexto.isCallerInRole(Roles.AUTORIDAD)
+        );
+    }
+
+    /**
+     * Para leer los datos de la empresa: los funcionarios y las autoridades
+     * ven cualquiera, los encargados solo las suyas. Si no existe o no tiene
+     * acceso, la empresa no se encuentra.
      */
     public void exigirAcceso(UUID empresaId) {
-        boolean puedeVer = contexto.isCallerInRole(Roles.FUNCIONARIO)
+        boolean puedeVer = veTodas()
             ? empresaRepositorio.findById(empresaId).isPresent()
             : esEncargadoDe(empresaId);
         if (!puedeVer) {

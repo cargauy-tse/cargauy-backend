@@ -18,7 +18,11 @@ import uy.carga.tse.datatypes.paginacion.PaginacionParams;
 import uy.carga.tse.entidades.enums.Roles;
 import uy.carga.tse.logica.infraccion.InfraccionRecurrenteServicioLocal;
 
-@RolesAllowed(Roles.FUNCIONARIO)
+/**
+ * Infracciones recurrentes de todas las empresas, para los funcionarios y las
+ * autoridades (solo consulta).
+ */
+@RolesAllowed({ Roles.FUNCIONARIO, Roles.AUTORIDAD })
 @Path("/infracciones-recurrentes")
 @RequestScoped
 @Produces(MediaType.APPLICATION_JSON)

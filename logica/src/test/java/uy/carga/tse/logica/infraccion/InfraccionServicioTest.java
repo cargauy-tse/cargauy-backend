@@ -797,6 +797,45 @@ class InfraccionServicioTest {
     }
 
     @Test
+    void laAutoridadVeCualquieraSinAuditoriaNiAcciones() {
+        comoAutoridad();
+        notificada(AHORA.minus(PLAZO));
+
+        DetalleInfraccionDto detalle = servicio.obtener(infraccion.getId());
+
+        assertTrue(detalle.auditoria().isEmpty());
+        assertFalse(detalle.puedePresentarDescargo());
+        assertFalse(detalle.puedeResolver());
+        verify(servicio.auditoriaRepositorio, never()).deInfraccion(any());
+    }
+
+    @Test
+    void laAutoridadDescargaElActaDeCualquiera() {
+        comoAutoridad();
+        when(
+            servicio.infraccionRepositorio.paraActa(infraccion.getId())
+        ).thenReturn(Optional.of(datosActa()));
+
+        assertNotNull(servicio.acta(infraccion.getId()).contenido());
+    }
+
+    @Test
+    void laAutoridadNoResuelve() {
+        comoAutoridad();
+        notificada(AHORA.minusSeconds(1));
+
+        assertCodigo(
+            AccesoDenegadoException.class,
+            CodigoError.OPERACION_NO_PERMITIDA,
+            () ->
+                servicio.resolver(
+                    infraccion.getId(),
+                    new ResolverInfraccionDto("CONFIRMAR", "no puedo")
+                )
+        );
+    }
+
+    @Test
     void elAdministradorDescargaElActaDeCualquiera() {
         comoAdministrador();
         when(
@@ -907,7 +946,20 @@ class InfraccionServicioTest {
     }
 
     @Test
-    void soloLosFuncionariosVenLaBandeja() {
+    void laAutoridadTambienVeLaBandeja() {
+        comoAutoridad();
+        PageRequest pedido = PageRequest.ofPage(1);
+        when(
+            servicio.infraccionRepositorio.bandeja(null, null, null, pedido)
+        ).thenReturn(new PageRecord<>(pedido, List.of(), 0));
+
+        assertTrue(
+            servicio.bandeja(null, null, null, pedido).content().isEmpty()
+        );
+    }
+
+    @Test
+    void soloLosFuncionariosYLasAutoridadesVenLaBandeja() {
         comoEncargado();
 
         assertCodigo(
@@ -1033,6 +1085,12 @@ class InfraccionServicioTest {
 
     private void comoAdministrador() {
         when(servicio.contexto.isCallerInRole(Roles.ADMINISTRADOR)).thenReturn(
+            true
+        );
+    }
+
+    private void comoAutoridad() {
+        when(servicio.contexto.isCallerInRole(Roles.AUTORIDAD)).thenReturn(
             true
         );
     }

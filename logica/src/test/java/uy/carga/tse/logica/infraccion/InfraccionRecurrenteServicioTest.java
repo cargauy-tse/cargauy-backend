@@ -257,7 +257,20 @@ class InfraccionRecurrenteServicioTest {
     // ---- listar ----
 
     @Test
-    void soloLosFuncionariosListan() {
+    void laAutoridadTambienLista() {
+        when(servicio.contexto.isCallerInRole(Roles.AUTORIDAD)).thenReturn(
+            true
+        );
+        PageRequest pagina = PageRequest.ofPage(1);
+        when(
+            servicio.recurrenteRepositorio.listado(null, null, pagina)
+        ).thenReturn(new PageRecord<>(pagina, List.of(), 0));
+
+        assertEquals(List.of(), servicio.listar(null, null, pagina).content());
+    }
+
+    @Test
+    void soloLosFuncionariosYLasAutoridadesListan() {
         AccesoDenegadoException e = assertThrows(
             AccesoDenegadoException.class,
             () -> servicio.listar(null, null, PageRequest.ofPage(1))

@@ -19,10 +19,11 @@ import uy.carga.tse.entidades.enums.Roles;
 import uy.carga.tse.logica.vehiculo.VehiculoServicioLocal;
 
 /**
- * Vehiculos de una empresa. Los funcionarios pueden ver los de cualquier
- * empresa; los encargados, solo los de sus empresas (se chequea en la logica).
+ * Vehiculos de una empresa. Los funcionarios y las autoridades pueden ver los
+ * de cualquier empresa; los encargados, solo los de sus empresas (se chequea
+ * en la logica).
  */
-@RolesAllowed({ Roles.FUNCIONARIO, Roles.ENCARGADO_EMPRESA })
+@RolesAllowed({ Roles.FUNCIONARIO, Roles.AUTORIDAD, Roles.ENCARGADO_EMPRESA })
 @Path("/empresas/{empresaId}/vehiculos")
 @RequestScoped
 @Produces(MediaType.APPLICATION_JSON)
