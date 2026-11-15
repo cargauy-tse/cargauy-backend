@@ -45,6 +45,39 @@
 -- 12 dias, al confirmarse la quinta, con esas cinco infracciones.
 -- Fletes Nortenos solo tiene su encargado y sus choferes.
 --
+-- Al final se carga volumen para la informacion publica, el backoffice y el
+-- dashboard. La informacion publica solo publica valores con al menos 5
+-- empresas (AC05, con supresion secundaria, ver TablaAgregada) y el inicio
+-- no muestra una seccion si le falta algun valor; con esto todas las celdas
+-- de las cuatro tablas tienen 5 empresas o mas, ninguna en cero:
+--
+--   Empresas por rubro: 60 empresas ficticias repartidas en los 6 rubros
+--     (AGROPECUARIO 13, ALIMENTOS 11, COMBUSTIBLES 7, CONSTRUCCION 10,
+--     FORESTAL 9, OTRO 10), con flotas de 2 a 18 vehiculos (412 en total),
+--     PNC e ITV (algunos vencidos) y ~500 choferes (sin contrasenia). Dos
+--     estan dadas de baja (no cuentan en la tabla, sus viajes si).
+--   Viajes por mes: guias FINALIZADAS de los ultimos 13 meses, con
+--     estacionalidad por rubro (cosecha en otonio, licencia de la
+--     construccion en enero, fin de anio en alimentos) y un leve crecimiento.
+--     Tres empresas empezaron a operar hace 3, 5 y 8 meses. Ademas algunas
+--     NO_REALIZADAS y PENDIENTES para los proximos 10 dias.
+--   Viajes por tipo de carga: segun el rubro (granel en agro y construccion,
+--     refrigerada en alimentos, peligrosa en combustibles y quimicos).
+--   Infracciones por tipo: los 7 tipos, sacadas de las guias segun el perfil
+--     de cada empresa (cumplidora a reincidente), con descargo, resolucion de
+--     los funcionarios y auditoria. Ninguna empresa tiene mas de 4 del mismo
+--     tipo (no dispararian una infraccion recurrente). Asi las de Transportes
+--     Rodo no quedan solas en su celda.
+--
+-- Las estadisticas publicas se recalculan cada 5 minutos.
+--
+-- Para probar la validacion de permisos (numero de empresa / codigo):
+--   214587320019 / TRC-7F3K-92QD   -> vigente (Transportes Rodo)
+--   212047290017 / 0DFA-C0C4-2758  -> vigente (Agrotransportes del Litoral)
+--   217283740012 / 5FC9-518E-542B  -> vencido (Cargas Rio Negro)
+--   216891600010 / 173E-F18A-121B  -> empresa dada de baja (Logistica Obra Plus)
+--   212472900010 / cualquiera      -> no encontrado (Fletes del Yi no cargo permiso)
+--
 --   infra/seed/seed.sh
 
 begin;
@@ -882,6 +915,782 @@ on conflict do nothing;
 insert into nodos_perifericos (id, tipo, nombre, url_api, estado, creado, actualizado) values
   ('85000000-0000-0000-0000-000000000002', 'BALANZAS', 'balanzas-local',
    'http://host.docker.internal:3200', 'DESCONOCIDO', now(), now())
+on conflict do nothing;
+
+-- ---------------------------------------------------------------------------
+-- Volumen para la informacion publica, el backoffice y el dashboard (ver el
+-- encabezado). Todo lo de aca sale de md5 de claves fijas, asi que se puede
+-- volver a correr sin duplicar.
+-- ---------------------------------------------------------------------------
+
+
+-- Entero pseudoaleatorio pero fijo (0 a 2^28) a partir de un texto
+create function pg_temp.h(t text) returns integer
+language sql immutable as $$
+    select ('x' || substr(md5(t), 1, 7))::bit(28)::integer
+$$;
+
+-- Dia de hoy en Montevideo
+create function pg_temp.hoy() returns date
+language sql stable as $$
+    select (now() at time zone 'America/Montevideo')::date
+$$;
+
+-- Instante de ese dia a esa cantidad de minutos de la medianoche, hora de Montevideo
+create function pg_temp.ts_dia(d date, minutos integer) returns timestamptz
+language sql stable as $$
+    select (d + make_interval(mins => minutos)) at time zone 'America/Montevideo'
+$$;
+
+-- Cedula con su digito verificador (base de 7 digitos)
+create function pg_temp.ci(base integer) returns text
+language sql immutable as $$
+    select base::text || ((10 - sum(substr(base::text, i, 1)::integer * (array[2, 9, 8, 7, 6, 3, 4])[i]) % 10) % 10)::text
+    from generate_series(1, 7) as i
+$$;
+
+create temp table pub_ciudades (nombre text primary key, depto char(1), lon float8, lat float8) on commit drop;
+insert into pub_ciudades values
+  ('Montevideo',             'S', -56.1645, -34.9011),
+  ('Canelones',              'A', -56.2847, -34.5228),
+  ('Las Piedras',            'A', -56.2196, -34.7302),
+  ('Pando',                  'A', -55.9584, -34.7172),
+  ('Santa Lucía',            'A', -56.3906, -34.4532),
+  ('Progreso',               'A', -56.2192, -34.6658),
+  ('Atlántida',              'A', -55.7614, -34.7719),
+  ('San José de Mayo',       'M', -56.7136, -34.3375),
+  ('Colonia del Sacramento', 'L', -57.8445, -34.4626),
+  ('Carmelo',                'L', -58.2858, -34.0003),
+  ('Nueva Palmira',          'L', -58.4171, -33.8703),
+  ('Mercedes',               'K', -58.0306, -33.2524),
+  ('Dolores',                'K', -58.2152, -33.5307),
+  ('Fray Bentos',            'J', -58.3036, -33.1165),
+  ('Young',                  'J', -57.6328, -32.6953),
+  ('San Javier',             'J', -58.1333, -32.6667),
+  ('Paysandú',               'I', -58.0756, -32.3214),
+  ('Guichón',                'I', -57.1997, -32.3525),
+  ('Salto',                  'H', -57.9606, -31.3833),
+  ('Artigas',                'G', -56.4675, -30.4000),
+  ('Rivera',                 'F', -55.5508, -30.9053),
+  ('Tranqueras',             'F', -55.7536, -31.1964),
+  ('Tacuarembó',             'R', -55.9800, -31.7110),
+  ('Tambores',               'R', -56.2560, -31.8740),
+  ('Paso de los Toros',      'R', -56.5230, -32.8170),
+  ('Durazno',                'Q', -56.5236, -33.3806),
+  ('Florida',                'O', -56.2150, -34.0956),
+  ('Trinidad',               'N', -56.9010, -33.5165),
+  ('Minas',                  'P', -55.2377, -34.3759),
+  ('José Pedro Varela',      'P', -54.5333, -33.4544),
+  ('Maldonado',              'B', -54.9500, -34.9000),
+  ('Pan de Azúcar',          'B', -55.2353, -34.7787),
+  ('Rocha',                  'C', -54.3333, -34.4833),
+  ('Lascano',                'C', -54.2167, -33.6722),
+  ('Treinta y Tres',         'D', -54.3833, -33.2333),
+  ('Cerro Chato',            'D', -55.1333, -33.1000),
+  ('Melo',                   'E', -54.1833, -32.3667);
+
+-- Modelos de camion: capacidad de carga entre cap_min y cap_max, tara aproximada (kg)
+create temp table pub_modelos (id integer primary key, marca text, modelo text, cap_min integer, cap_max integer, tara integer) on commit drop;
+insert into pub_modelos values
+  ( 1, 'Volvo',         'FH 460',               28000, 30000, 15200),
+  ( 2, 'Scania',        'R 450',                28000, 30000, 15000),
+  ( 3, 'Mercedes-Benz', 'Actros 2646',          27000, 30000, 15400),
+  ( 4, 'Iveco',         'S-Way 480',            27000, 29500, 15100),
+  ( 5, 'DAF',           'XF 480',               28000, 30000, 14900),
+  ( 6, 'Sinotruk',      'Sitrak C7H',           26000, 28500, 15800),
+  ( 7, 'Mercedes-Benz', 'Atego 1726',            9000, 11000,  7200),
+  ( 8, 'Iveco',         'Tector 170E28',         9000, 10500,  7000),
+  ( 9, 'Volkswagen',    'Constellation 17.280',  9500, 11500,  7400),
+  (10, 'Ford',          'Cargo 1723',            8500, 10000,  6900),
+  (11, 'Volkswagen',    'Delivery 11.180',       4500,  6000,  3900),
+  (12, 'JAC',           'N120',                  4000,  5000,  3500),
+  (13, 'Volvo',         'FMX 460',              18000, 22000, 11800),
+  (14, 'Scania',        'G 410 XT',             18000, 21000, 11500),
+  (15, 'Sinotruk',      'Howo 6x4',             17000, 20000, 12200),
+  (16, 'Mercedes-Benz', 'Axor 3344',            18000, 21000, 11900),
+  (17, 'Scania',        'R 450 Cisterna',       25000, 28000, 15800),
+  (18, 'Volvo',         'FH 460 Cisterna',      25000, 28000, 16000),
+  (19, 'Mercedes-Benz', 'Actros 2651',          25000, 28000, 15900),
+  (20, 'Volvo',         'FH 540',               29000, 32000, 16500),
+  (21, 'Scania',        'R 540',                29000, 32000, 16300);
+
+-- Como trabaja cada rubro. Los arrays con valores repetidos son pesos.
+-- viajes_mes: viajes por vehiculo en un mes normal; estacional: factor de
+-- enero a diciembre; local_pct: porcentaje de viajes que salen de la ciudad
+-- de la empresa (el resto, de alguno de los origenes)
+create temp table pub_rubros (
+  rubro text primary key,
+  viajes_mes numeric,
+  estacional numeric[],
+  local_pct integer,
+  origenes text[],
+  destinos text[],
+  tipos text[],
+  modelos integer[]
+) on commit drop;
+insert into pub_rubros values
+  ('AGROPECUARIO', 4.5,
+   '{0.75,0.70,1.00,1.45,1.55,1.25,0.90,0.80,0.80,0.90,1.15,1.30}', 55,
+   '{Young,Mercedes,Dolores,Paysandú,"Treinta y Tres",Durazno,Trinidad,Lascano}',
+   '{"Nueva Palmira","Nueva Palmira",Montevideo,Montevideo,Paysandú,"Treinta y Tres",Mercedes,Salto}',
+   '{GRANEL,GRANEL,GRANEL,GRANEL,GRANEL,GRANEL,GRANEL,GENERAL,GENERAL,REFRIGERADA}',
+   '{1,1,2,2,3,4,5,6,6,9,13,14}'),
+  ('ALIMENTOS', 8,
+   '{1.10,0.95,1.00,0.95,0.95,0.95,1.00,0.95,0.95,1.00,1.05,1.30}', 55,
+   '{Montevideo,Montevideo,Florida,"San José de Mayo",Canelones,"Las Piedras",Progreso}',
+   '{Montevideo,Maldonado,Salto,Paysandú,Rivera,"Colonia del Sacramento",Durazno,Florida,Tacuarembó,Minas,Rocha,Melo}',
+   '{REFRIGERADA,REFRIGERADA,REFRIGERADA,REFRIGERADA,REFRIGERADA,REFRIGERADA,GENERAL,GENERAL,GENERAL,GENERAL}',
+   '{7,7,8,9,10,11,11,12,1,3}'),
+  ('COMBUSTIBLES', 7,
+   '{1.15,1.05,1.00,1.10,1.10,0.95,0.95,0.90,0.90,0.95,1.00,1.10}', 10,
+   '{Montevideo,Montevideo,Montevideo,Montevideo,Paysandú}',
+   '{Durazno,Florida,Minas,Maldonado,Rocha,"Treinta y Tres",Melo,Tacuarembó,Rivera,Salto,Artigas,Mercedes,"Colonia del Sacramento","San José de Mayo",Canelones,Young}',
+   '{PELIGROSA,PELIGROSA,PELIGROSA,PELIGROSA,PELIGROSA,PELIGROSA,PELIGROSA,PELIGROSA,PELIGROSA,GENERAL}',
+   '{17,17,18,19,19,9}'),
+  ('CONSTRUCCION', 8,
+   '{0.45,0.90,1.05,1.05,1.00,0.95,0.85,0.95,1.05,1.10,1.10,0.90}', 60,
+   '{"Santa Lucía","San José de Mayo",Minas,"Pan de Azúcar",Carmelo,Florida}',
+   '{Montevideo,Montevideo,Montevideo,Maldonado,Canelones,Atlántida,Pando,"Colonia del Sacramento","Las Piedras","San José de Mayo"}',
+   '{GRANEL,GRANEL,GRANEL,GRANEL,GRANEL,GRANEL,GENERAL,GENERAL,GENERAL,GENERAL}',
+   '{13,14,15,15,16,1,9,10}'),
+  ('FORESTAL', 7,
+   '{1.00,1.00,1.05,1.05,1.00,0.90,0.85,0.85,0.95,1.05,1.05,0.95}', 60,
+   '{Tacuarembó,Tambores,Rivera,Tranqueras,Guichón,"Paso de los Toros","José Pedro Varela",Young}',
+   '{"Fray Bentos","Fray Bentos","Paso de los Toros","Paso de los Toros",Montevideo,Rivera,Tacuarembó}',
+   '{GENERAL,GENERAL,GENERAL,GENERAL,GENERAL,GENERAL,GENERAL,GRANEL,GRANEL,GRANEL}',
+   '{20,21,20,1,2,6}'),
+  ('OTRO', 5,
+   '{0.85,0.90,1.00,1.00,1.00,0.95,0.95,1.00,1.00,1.05,1.10,1.25}', 55,
+   '{Montevideo,Montevideo,Montevideo,Montevideo,Salto,Rivera,"Colonia del Sacramento"}',
+   '{Montevideo,Rivera,Salto,Artigas,Paysandú,"Colonia del Sacramento",Rocha,Maldonado,Melo,Durazno,Tacuarembó,Mercedes}',
+   '{GENERAL,GENERAL,GENERAL,GENERAL,GENERAL,GENERAL,GENERAL,PELIGROSA,REFRIGERADA,GRANEL}',
+   '{1,2,3,5,7,8,9,10,11,12}');
+
+-- alta: meses que lleva operando; baja: dias desde que se dio de baja;
+-- permiso: V vigente, X vencido, null sin permiso; perfil: 0 cumplidora a 3
+-- reincidente
+create temp table pub_empresas (
+  n integer primary key,
+  nombre text,
+  sociedad text,
+  direccion text,
+  ciudad text references pub_ciudades,
+  rubro text references pub_rubros,
+  flota integer,
+  alta integer,
+  baja integer,
+  permiso char(1),
+  perfil integer
+) on commit drop;
+insert into pub_empresas values
+  ( 1, 'Agrotransportes del Litoral',      'S.A.',   'Ruta 3 km 372',                 'Paysandú',               'AGROPECUARIO', 14, 60, null, 'V', 1),
+  ( 2, 'Fletes La Cosecha',                'S.R.L.', 'Av. 18 de Julio 1240',          'Young',                  'AGROPECUARIO',  6, 60, null, 'V', 2),
+  ( 3, 'Transportes Queguay',              'S.A.',   'Bv. Artigas 1895',              'Paysandú',               'AGROPECUARIO',  9, 60, null, 'V', 1),
+  ( 4, 'Logística Granos del Este',        'S.A.',   'Ruta 8 km 286',                 'Treinta y Tres',         'AGROPECUARIO', 11, 60, null, 'V', 0),
+  ( 5, 'Transportes Hnos. Bentancor',      'S.R.L.', 'Giménez 512',                   'Mercedes',               'AGROPECUARIO',  4, 60, null, 'V', 3),
+  ( 6, 'Cargas Río Negro',                 'Ltda.',  'Ruta 3 km 304',                 'Young',                  'AGROPECUARIO',  3, 60, null, 'X', 2),
+  ( 7, 'Transportes San Javier',           'S.R.L.', 'Calle Principal 214',           'San Javier',             'AGROPECUARIO',  2, 60, null, 'V', 1),
+  ( 8, 'Agrofletes Durazno',               'S.A.',   'Ruta 5 km 183',                 'Durazno',                'AGROPECUARIO',  7, 60, null, 'V', 1),
+  ( 9, 'Transportes Arroceros del Este',   'S.A.',   'Ruta 14 km 469',                'Lascano',                'AGROPECUARIO', 12, 60, null, 'V', 0),
+  (10, 'Fletes del Yí',                    'S.R.L.', 'Av. Churchill 1033',            'Durazno',                'AGROPECUARIO',  3, 60, null, null, 2),
+  (11, 'Transportes Dolores',              'S.R.L.', 'Ruta 21 km 315',                'Dolores',                'AGROPECUARIO',  5, 60, null, 'V', 1),
+  (12, 'Cargas Ganaderas Tacuarembó',      'S.A.',   'Ruta 5 km 388',                 'Tacuarembó',             'AGROPECUARIO',  4,  8, null, 'V', 1),
+  (13, 'Transportes Cerro Chato',          'Ltda.',  'Ruta 7 km 278',                 'Cerro Chato',            'AGROPECUARIO',  2, 60, null, 'X', 3),
+  (14, 'Frigotransporte Oriental',         'S.A.',   'Camino Lecocq 1680',            'Montevideo',             'ALIMENTOS',    18, 60, null, 'V', 1),
+  (15, 'Distribuidora Frío Sur',           'S.A.',   'Ruta 5 km 32',                  'Canelones',              'ALIMENTOS',    12, 60, null, 'V', 1),
+  (16, 'Lácteos en Ruta',                  'S.R.L.', 'Ruta 5 km 98',                  'Florida',                'ALIMENTOS',     9, 60, null, 'V', 0),
+  (17, 'Transportes Santa Lucía',          'S.R.L.', 'Rivera 455',                    'Santa Lucía',            'ALIMENTOS',     5, 60, null, 'V', 2),
+  (18, 'Logística La Paz',                 'S.A.',   'Av. César Mayo Gutiérrez 2380', 'Las Piedras',            'ALIMENTOS',     8, 60, null, 'V', 1),
+  (19, 'Refrigerados Colonia',             'S.R.L.', 'Ruta 1 km 175',                 'Colonia del Sacramento', 'ALIMENTOS',     4, 60, null, 'V', 1),
+  (20, 'Transportes El Tambo',             'Ltda.',  'Ruta 3 km 92',                  'San José de Mayo',       'ALIMENTOS',     6, 60, null, 'V', 2),
+  (21, 'Frío Norte Logística',             'S.A.',   'Av. Batlle y Ordóñez 3110',     'Salto',                  'ALIMENTOS',     7,  5, null, 'V', 1),
+  (22, 'Distribuciones Canarias',          'S.R.L.', 'Treinta y Tres 520',            'Canelones',              'ALIMENTOS',     3, 60, null, null, 3),
+  (23, 'Transporte Avícola Progreso',      'S.A.',   'Ruta 5 km 26',                  'Progreso',               'ALIMENTOS',     5, 60, null, 'V', 1),
+  (24, 'Cargas Frescas del Este',          'S.R.L.', 'Av. Aiguá 2250',                'Maldonado',              'ALIMENTOS',     4, 60, null, 'X', 2),
+  (25, 'Cisternas del Plata',              'S.A.',   'Carlos María Ramírez 1520',     'Montevideo',             'COMBUSTIBLES', 16, 60, null, 'V', 0),
+  (26, 'Transportes La Teja',              'S.A.',   'Av. Agraciada 4210',            'Montevideo',             'COMBUSTIBLES', 10, 60, null, 'V', 1),
+  (27, 'Combustibles en Ruta',             'S.R.L.', 'Ruta 3 km 365',                 'Paysandú',               'COMBUSTIBLES',  6, 60, null, 'V', 1),
+  (28, 'Gas y Carga Uruguay',              'S.A.',   'Camino Tomkinson 2945',         'Montevideo',             'COMBUSTIBLES',  7, 60, null, 'V', 2),
+  (29, 'Transportes Petroleros del Norte', 'S.A.',   'Ruta 5 km 497',                 'Rivera',                 'COMBUSTIBLES',  4, 60, null, 'V', 1),
+  (30, 'Cisternas Minuano',                'S.R.L.', 'Ruta 5 km 186',                 'Durazno',                'COMBUSTIBLES',  3, 60, null, 'X', 2),
+  (31, 'Transporte Energético del Sur',    'S.A.',   'Ruta 8 km 31',                  'Pando',                  'COMBUSTIBLES',  5,  3, null, 'V', 1),
+  (32, 'Áridos del Santa Lucía',           'S.A.',   'Ruta 11 km 82',                 'San José de Mayo',       'CONSTRUCCION', 13, 60, null, 'V', 2),
+  (33, 'Transportes Piedra Alta',          'S.R.L.', 'Ruta 5 km 96',                  'Florida',                'CONSTRUCCION',  6, 60, null, 'V', 1),
+  (34, 'Hormigones y Fletes Minas',        'S.A.',   'Ruta 8 km 121',                 'Minas',                  'CONSTRUCCION',  9, 60, null, 'V', 1),
+  (35, 'Volquetas Costa de Oro',           'S.R.L.', 'Ruta Interbalnearia km 45',     'Atlántida',              'CONSTRUCCION',  5, 60, null, 'V', 3),
+  (36, 'Fletes Pan de Azúcar',             'Ltda.',  'Ruta 9 km 116',                 'Pan de Azúcar',          'CONSTRUCCION',  4, 60, null, 'V', 1),
+  (37, 'Transportes Arenera Carmelo',      'S.R.L.', 'Ruta 21 km 251',                'Carmelo',                'CONSTRUCCION',  5, 60, null, 'V', 2),
+  (38, 'Canteras y Cargas del Sur',        'S.A.',   'Camino Maldonado 7150',         'Montevideo',             'CONSTRUCCION', 11, 60, null, 'V', 1),
+  (39, 'Transportes Áridos del Este',      'S.R.L.', 'Ruta 8 km 391',                 'Melo',                   'CONSTRUCCION',  3, 60, null, 'X', 2),
+  (40, 'Logística Obra Plus',              'S.A.',   'Av. Millán 4620',               'Montevideo',             'CONSTRUCCION',  4, 60,  150, 'V', 3),
+  (41, 'Fletes Cal y Portland',            'S.R.L.', 'Ruta 8 km 125',                 'Minas',                  'CONSTRUCCION',  6, 60, null, 'V', 1),
+  (42, 'Forestal Transportes Tambores',    'S.A.',   'Ruta 26 km 211',                'Tambores',               'FORESTAL',     15, 60, null, 'V', 1),
+  (43, 'Rolos del Norte',                  'S.A.',   'Ruta 5 km 488',                 'Rivera',                 'FORESTAL',     12, 60, null, 'V', 2),
+  (44, 'Transportes Eucaliptus',           'S.R.L.', 'Ruta 5 km 251',                 'Paso de los Toros',      'FORESTAL',     10, 60, null, 'V', 0),
+  (45, 'Fletes Madereros Rivera',          'S.R.L.', 'Av. Brasil 1320',               'Rivera',                 'FORESTAL',      5, 60, null, 'V', 1),
+  (46, 'Cargas Forestales Guichón',        'Ltda.',  'Ruta 90 km 92',                 'Guichón',                'FORESTAL',      4, 60, null, 'V', 2),
+  (47, 'Transportes Celulosa Litoral',     'S.A.',   'Ruta 2 km 307',                 'Fray Bentos',            'FORESTAL',     14, 60, null, 'V', 1),
+  (48, 'Maderas en Ruta',                  'S.R.L.', 'Ruta 30 km 12',                 'Tranqueras',             'FORESTAL',      3, 60, null, 'X', 3),
+  (49, 'Transporte Forestal Varela',       'S.R.L.', 'Ruta 8 km 305',                 'José Pedro Varela',      'FORESTAL',      4, 60, null, 'V', 1),
+  (50, 'Rollizos Uruguay',                 'S.A.',   'Ruta 5 km 253',                 'Paso de los Toros',      'FORESTAL',      8, 12, null, 'V', 1),
+  (51, 'Logística Puerto Libre',           'S.A.',   'Rambla 25 de Agosto 528',       'Montevideo',             'OTRO',         12, 60, null, 'V', 1),
+  (52, 'Transportes Contenedores del Río', 'S.A.',   'Av. Carlos María Ramírez 860',  'Montevideo',             'OTRO',         10, 60, null, 'V', 1),
+  (53, 'Mudanzas y Cargas Pocitos',        'S.R.L.', 'Juan Benito Blanco 1140',       'Montevideo',             'OTRO',          4, 60, null, 'V', 0),
+  (54, 'Química en Ruta',                  'S.A.',   'Camino Carrasco 7420',          'Montevideo',             'OTRO',          5, 60, null, 'V', 2),
+  (55, 'Transportes Multicarga Salto',     'S.R.L.', 'Ruta 3 km 497',                 'Salto',                  'OTRO',          6, 60, null, 'V', 1),
+  (56, 'Express Logística Oriental',       'S.A.',   'Ruta 8 km 17',                  'Montevideo',             'OTRO',          7, 60, null, 'V', 1),
+  (57, 'Fletes Express Artigas',           'S.R.L.', 'Av. Lecueder 470',              'Artigas',                'OTRO',          3, 60, null, null, 2),
+  (58, 'Transportes Rivera Frontera',      'Ltda.',  'Sarandí 960',                   'Rivera',                 'OTRO',          4, 60, null, 'V', 3),
+  (59, 'Cargas Generales Rocha',           'S.R.L.', 'Ruta 9 km 210',                 'Rocha',                  'OTRO',          3, 60, null, 'V', 1),
+  (60, 'Distribuidora Ciudad Vieja',       'S.R.L.', 'Piedras 395',                   'Montevideo',             'OTRO',          3, 60,   75, 'X', 2);
+
+alter table pub_empresas add column id uuid, add column nchoferes integer;
+update pub_empresas set id = md5('pub-empresa-' || n)::uuid, nchoferes = ceil(flota * 1.2)::integer;
+
+-- Bases cargadas con el viejo informacion-publica.sql: guias, vehiculos e
+-- infracciones de las "Carga Demo NN" (las infracciones solo si nadie las toco desde la app)
+delete from guias
+where id in (
+  select md5('pub-guia-' || n || '-' || m || '-' || k)::uuid
+  from generate_series(1, 26) as n, generate_series(0, 11) as m, generate_series(1, 3) as k
+);
+
+create temp table pub_viejas on commit drop as
+select i.id
+from infracciones i
+where i.clave_hecho like 'SEED-PUBLICO:%'
+  and not exists (select 1 from auditorias_infraccion a where a.infraccion_id = i.id);
+delete from resoluciones where infraccion_id in (select id from pub_viejas);
+delete from descargos where infraccion_id in (select id from pub_viejas);
+delete from notificaciones where infraccion_id in (select id from pub_viejas);
+delete from infracciones where id in (select id from pub_viejas);
+
+delete from vehiculos v
+where v.matricula like 'XPB%'
+  and v.empresa_id in (select id from pub_empresas)
+  and not exists (select 1 from guias g where g.vehiculo_id = v.id)
+  and not exists (select 1 from infracciones i where i.vehiculo_id = v.id);
+
+-- Empresas. El numero es un RUT de 12 digitos (21 + 6 + 001 + verificador)
+insert into empresas (id, numero, nombre, razon_social, direccion, rubro, fecha_baja, creado, actualizado)
+select
+  e.id,
+  '21' || lpad(((e.n * 104729) % 900000 + 100000)::text, 6, '0') || '001' || (e.n * 7 % 10),
+  e.nombre,
+  e.nombre || ' ' || e.sociedad,
+  e.direccion || ', ' || e.ciudad,
+  e.rubro,
+  case when e.baja is not null then now() - make_interval(days => e.baja) end,
+  now() - make_interval(months => e.alta, days => e.n),
+  now() - make_interval(days => coalesce(e.baja, e.n % 40))
+from pub_empresas e
+on conflict (id) do update set
+  numero = excluded.numero,
+  nombre = excluded.nombre,
+  razon_social = excluded.razon_social,
+  direccion = excluded.direccion,
+  rubro = excluded.rubro,
+  fecha_baja = coalesce(empresas.fecha_baja, excluded.fecha_baja);
+
+-- Permisos: vigentes por 1 a 24 meses mas, o vencidos hace 3 semanas a 7 meses
+insert into permisos (id, empresa_id, codigo_validacion, fecha_vencimiento)
+select
+  md5('pub-permiso-' || e.n)::uuid,
+  e.id,
+  upper(substr(md5('pub-codigo-' || e.n), 1, 4) || '-' || substr(md5('pub-codigo-' || e.n), 5, 4) || '-' || substr(md5('pub-codigo-' || e.n), 9, 4)),
+  case
+    when e.permiso = 'V' then pg_temp.hoy() + 30 + pg_temp.h('pub-permiso-' || e.n) % 700
+    else pg_temp.hoy() - 20 - pg_temp.h('pub-permiso-' || e.n) % 200
+  end
+from pub_empresas e
+where e.permiso is not null
+on conflict (id) do update set
+  codigo_validacion = excluded.codigo_validacion,
+  fecha_vencimiento = excluded.fecha_vencimiento;
+
+delete from permisos
+where empresa_id in (select id from pub_empresas where permiso is null);
+
+-- Vehiculos. Matricula: letra del departamento de la empresa, dos letras y
+-- cuatro digitos (los digitos ya son unicos entre todas)
+insert into vehiculos (id, matricula, marca, modelo, capacidad, peso, empresa_id, creado, actualizado)
+select
+  md5('pub-vehiculo-' || e.n || '-' || v)::uuid,
+  c.depto || chr(65 + x.h % 26) || chr(65 + (x.h / 26) % 26) || lpad((((e.n * 100 + v) * 7919) % 10000)::text, 4, '0'),
+  m.marca,
+  m.modelo,
+  m.cap_min + ((x.h / 676) % ((m.cap_max - m.cap_min) / 500 + 1)) * 500,
+  m.tara + ((x.h / 7) % 9) * 100,
+  e.id,
+  now() - make_interval(months => least(e.alta, 6 + x.h % 54), days => x.h % 28),
+  now() - make_interval(days => x.h % 90)
+from pub_empresas e
+join pub_ciudades c on c.nombre = e.ciudad
+join pub_rubros r on r.rubro = e.rubro
+cross join generate_series(1, e.flota) as v
+cross join lateral (select pg_temp.h('pub-vehiculo-' || e.n || '-' || v) as h) x
+join pub_modelos m on m.id = r.modelos[1 + x.h % cardinality(r.modelos)]
+on conflict (id) do update set
+  matricula = excluded.matricula,
+  marca = excluded.marca,
+  modelo = excluded.modelo,
+  capacidad = excluded.capacidad,
+  peso = excluded.peso;
+
+-- PNC e ITV: casi todos vigentes, uno de cada 25 vencido
+insert into permisos_nacionales_circulacion (id, numero, fecha_vencimiento, vehiculo_id)
+select
+  md5('pub-pnc-' || e.n || '-' || v)::uuid,
+  'PNC-' || (2024 + x.h % 3) || '-' || lpad((x.h % 1000000)::text, 6, '0'),
+  case when x.h % 25 = 0 then pg_temp.hoy() - 5 - x.h % 90 else pg_temp.hoy() + 20 + x.h % 700 end,
+  md5('pub-vehiculo-' || e.n || '-' || v)::uuid
+from pub_empresas e
+cross join generate_series(1, e.flota) as v
+cross join lateral (select pg_temp.h('pub-pnc-' || e.n || '-' || v) as h) x
+on conflict do nothing;
+
+insert into inspecciones_tecnicas_vehiculares (id, fecha_vencimiento, vehiculo_id)
+select
+  md5('pub-itv-' || e.n || '-' || v)::uuid,
+  case when x.h % 25 = 0 then pg_temp.hoy() - 3 - x.h % 60 else pg_temp.hoy() + 15 + x.h % 360 end,
+  md5('pub-vehiculo-' || e.n || '-' || v)::uuid
+from pub_empresas e
+cross join generate_series(1, e.flota) as v
+cross join lateral (select pg_temp.h('pub-itv-' || e.n || '-' || v) as h) x
+on conflict do nothing;
+
+-- Choferes (un 20% mas que vehiculos). Cedulas 600.xxxx-x, que no usa seed.sh
+insert into usuarios (id, ci, nombre, apellido, fecha_nacimiento, creado, actualizado)
+select
+  md5('pub-usuario-' || e.n || '-' || c)::uuid,
+  pg_temp.ci(6000000 + e.n * 100 + c),
+  (array['Juan', 'Carlos', 'José', 'Luis', 'Jorge', 'Martín', 'Diego', 'Pablo', 'Marcelo', 'Fernando',
+         'Gustavo', 'Daniel', 'Sebastián', 'Andrés', 'Rodrigo', 'Gonzalo', 'Javier', 'Ricardo', 'Alejandro', 'Nicolás',
+         'Federico', 'Matías', 'Walter', 'Héctor', 'Raúl', 'Sergio', 'Gabriel', 'Leonardo', 'Mauricio', 'Álvaro',
+         'Claudia', 'Andrea', 'Patricia', 'Valeria', 'Silvana', 'Mariela'])[1 + x.h % 36],
+  (array['Rodríguez', 'González', 'Fernández', 'García', 'López', 'Martínez', 'Pérez', 'Sosa', 'Silva', 'Díaz',
+         'Suárez', 'Ramírez', 'Álvarez', 'Benítez', 'Acosta', 'Cabrera', 'Núñez', 'Méndez', 'Olivera', 'Pereira',
+         'Castro', 'Romero', 'Ferreira', 'Da Silva', 'De León', 'Morales', 'Techera', 'Cardozo', 'Viera', 'Correa',
+         'Machado', 'Píriz', 'Bentancor', 'Cáceres', 'Medina', 'Gómez', 'Hernández', 'Vázquez', 'Ríos', 'Rocha',
+         'Duarte', 'Moreira', 'Barreto', 'Larrosa', 'Carballo', 'Figueroa', 'Dos Santos', 'Lima', 'Arbelo', 'Clavijo'])[1 + (x.h / 36) % 50]
+    || ' ' ||
+  (array['Rodríguez', 'González', 'Fernández', 'García', 'López', 'Martínez', 'Pérez', 'Sosa', 'Silva', 'Díaz',
+         'Suárez', 'Ramírez', 'Álvarez', 'Benítez', 'Acosta', 'Cabrera', 'Núñez', 'Méndez', 'Olivera', 'Pereira',
+         'Castro', 'Romero', 'Ferreira', 'Da Silva', 'De León', 'Morales', 'Techera', 'Cardozo', 'Viera', 'Correa',
+         'Machado', 'Píriz', 'Bentancor', 'Cáceres', 'Medina', 'Gómez', 'Hernández', 'Vázquez', 'Ríos', 'Rocha',
+         'Duarte', 'Moreira', 'Barreto', 'Larrosa', 'Carballo', 'Figueroa', 'Dos Santos', 'Lima', 'Arbelo', 'Clavijo'])[1 + (x.h / 1800) % 50],
+  date '1966-01-01' + (x.h / 7) % 11700,
+  now() - make_interval(months => least(e.alta, 3 + x.h % 50)),
+  now() - make_interval(days => x.h % 60)
+from pub_empresas e
+cross join generate_series(1, e.nchoferes) as c
+cross join lateral (select pg_temp.h('pub-usuario-' || e.n || '-' || c) as h) x
+on conflict do nothing;
+
+insert into choferes (id, usuario_id, creado, actualizado)
+select md5('pub-chofer-' || e.n || '-' || c)::uuid, md5('pub-usuario-' || e.n || '-' || c)::uuid, u.creado, u.creado
+from pub_empresas e
+cross join generate_series(1, e.nchoferes) as c
+join usuarios u on u.id = md5('pub-usuario-' || e.n || '-' || c)::uuid
+on conflict do nothing;
+
+insert into choferes_empresas (chofer_id, empresa_id)
+select md5('pub-chofer-' || e.n || '-' || c)::uuid, e.id
+from pub_empresas e
+cross join generate_series(1, e.nchoferes) as c
+on conflict do nothing;
+
+-- Guias de los ultimos 13 meses. Cada vehiculo hace viajes_mes viajes por
+-- mes, por la estacionalidad del rubro, un crecimiento de 0,6% por mes y un
+-- ruido de +-30%; repartidos en el mes y sin domingos. El 3% no se realizo
+create temp table pub_guias on commit drop as
+select
+  md5(b.clave)::uuid as id,
+  f.fecha,
+  b.*
+from (
+  select
+    e.n, e.id as empresa_id, e.rubro, e.ciudad, e.flota, e.nchoferes, e.baja,
+    r.local_pct, r.origenes, r.destinos, r.tipos,
+    ms.inicio, v, k, cant.cantidad,
+    (ms.inicio + interval '1 month')::date - ms.inicio as dias,
+    'pub-guia-' || e.n || '-' || to_char(ms.inicio, 'YYYY-MM') || '-' || v || '-' || k as clave
+  from pub_empresas e
+  join pub_rubros r on r.rubro = e.rubro
+  cross join generate_series(0, 12) as m
+  cross join lateral (select (date_trunc('month', pg_temp.hoy()) - make_interval(months => m))::date as inicio) ms
+  cross join generate_series(1, e.flota) as v
+  cross join lateral (
+    select round(
+      r.viajes_mes
+      * r.estacional[extract(month from ms.inicio)::integer]
+      * (1 - 0.006 * m)
+      * (0.7 + (pg_temp.h('pub-ruido-' || e.n || '-' || v || '-' || to_char(ms.inicio, 'YYYY-MM')) % 61) / 100.0)
+    )::integer as cantidad
+  ) cant
+  cross join generate_series(1, cant.cantidad) as k
+  where m < e.alta
+) b
+cross join lateral (
+  select b.inicio + least(b.dias - 1, floor((b.k - 1 + (pg_temp.h(b.clave || '-dia') % 100) / 100.0) * b.dias / b.cantidad)::integer) as d
+) d0
+cross join lateral (
+  select case
+    when extract(isodow from d0.d) <> 7 then d0.d
+    when d0.d = b.inicio then d0.d + 1
+    else d0.d - 1
+  end as fecha
+) f
+where f.fecha < pg_temp.hoy()
+  and (b.baja is null or f.fecha < pg_temp.hoy() - b.baja);
+
+-- Guias pendientes para los proximos 10 dias (empresas activas)
+insert into pub_guias
+select
+  md5(b.clave)::uuid, b.fecha,
+  e.n, e.id, e.rubro, e.ciudad, e.flota, e.nchoferes, e.baja,
+  r.local_pct, r.origenes, r.destinos, r.tipos,
+  date_trunc('month', b.fecha)::date, v, 0, 0, 0, b.clave
+from pub_empresas e
+join pub_rubros r on r.rubro = e.rubro
+cross join generate_series(1, e.flota) as v
+cross join generate_series(1, 10) as dd
+cross join lateral (
+  select pg_temp.hoy() + dd as fecha,
+         'pub-guia-pendiente-' || e.n || '-' || v || '-' || (pg_temp.hoy() + dd) as clave
+) b
+where e.baja is null
+  and extract(isodow from b.fecha) <> 7
+  and pg_temp.h(b.clave) % 100 < 18;
+
+insert into guias (id, fecha, origen, destino, ubicacion_origen, ubicacion_destino, tipo_carga, rubro_cliente, peso_carga, estado, empresa_id, chofer_id, vehiculo_id, creado, actualizado)
+select
+  g.id,
+  g.fecha,
+  o.origen,
+  d.destino,
+  ST_SetSRID(ST_MakePoint(co.lon, co.lat), 4326)::geography,
+  ST_SetSRID(ST_MakePoint(cd.lon, cd.lat), 4326)::geography,
+  case when g.n = 54 then 'PELIGROSA' else g.tipos[1 + x.h3 % cardinality(g.tipos)] end,
+  case
+    when g.rubro <> 'OTRO' and x.h4 % 100 < 80 then g.rubro
+    else (array['AGROPECUARIO', 'ALIMENTOS', 'COMBUSTIBLES', 'CONSTRUCCION', 'FORESTAL', 'OTRO', 'OTRO', 'OTRO'])[1 + x.h4 % 8]
+  end,
+  round(veh.capacidad * (0.62 + (x.h5 % 35) / 100.0) / 10) * 10,
+  case
+    when g.fecha >= pg_temp.hoy() then 'PENDIENTE'
+    when x.h5 % 100 < 3 then 'NO_REALIZADA'
+    else 'FINALIZADA'
+  end,
+  g.empresa_id,
+  md5('pub-chofer-' || g.n || '-' || ((g.v - 1 + case when g.k % 4 = 0 then g.flota else 0 end) % g.nchoferes + 1))::uuid,
+  veh.id,
+  pg_temp.ts_dia(least(g.fecha, pg_temp.hoy()) - 1 - x.h1 % 4, 480 + x.h2 % 600),
+  pg_temp.ts_dia(least(g.fecha, pg_temp.hoy()) - 1 - x.h1 % 4, 480 + x.h2 % 600)
+from pub_guias g
+join vehiculos veh on veh.id = md5('pub-vehiculo-' || g.n || '-' || g.v)::uuid
+cross join lateral (
+  select pg_temp.h(g.clave || '-1') as h1, pg_temp.h(g.clave || '-2') as h2, pg_temp.h(g.clave || '-3') as h3,
+         pg_temp.h(g.clave || '-4') as h4, pg_temp.h(g.clave || '-5') as h5
+) x
+cross join lateral (
+  select case when x.h1 % 100 < g.local_pct then g.ciudad else g.origenes[1 + x.h2 % cardinality(g.origenes)] end as origen
+) o
+cross join lateral (
+  select g.destinos[1 + x.h3 % cardinality(g.destinos)] as d1, g.destinos[1 + (x.h3 + 1) % cardinality(g.destinos)] as d2
+) dd
+cross join lateral (
+  select case
+    when dd.d1 <> o.origen then dd.d1
+    when dd.d2 <> o.origen then dd.d2
+    when o.origen <> 'Montevideo' then 'Montevideo'
+    else 'Canelones'
+  end as destino
+) d
+join pub_ciudades co on co.nombre = o.origen
+join pub_ciudades cd on cd.nombre = d.destino
+on conflict (id) do nothing;
+
+-- Infracciones a partir de las guias finalizadas: cada 10.000 viajes, 10 en
+-- una empresa cumplidora a 170 en una reincidente. Como mucho 4 por empresa y
+-- tipo. Detecciones de madrugada (auditorias nocturnas) o al terminar el viaje
+create temp table pub_infracciones on commit drop as
+with cand as (
+  select
+    g.id as guia_id, g.fecha, g.empresa_id, g.vehiculo_id, g.peso_carga,
+    veh.matricula, veh.capacidad, veh.peso as tara,
+    e.perfil,
+    pg_temp.h('pub-infraccion-' || g.id) as h,
+    pg_temp.h('pub-infraccion-' || g.id || '-b') as h2
+  from guias g
+  join pub_empresas e on e.id = g.empresa_id
+  join vehiculos veh on veh.id = g.vehiculo_id
+  where g.estado = 'FINALIZADA'
+), elegidas as (
+  select
+    c.*,
+    case
+      when (c.h / 10000) % 100 < 22 then 'EXCESO_DE_CARGA_EXPLICITO'
+      when (c.h / 10000) % 100 < 42 then 'DESVIO_DE_RUTA'
+      when (c.h / 10000) % 100 < 56 then 'VEHICULO_SIN_HABILITACION_VIGENTE'
+      when (c.h / 10000) % 100 < 68 then 'EVENTO_NO_NOTIFICADO'
+      when (c.h / 10000) % 100 < 79 then 'EXCESO_DE_CARGA_IMPLICITO'
+      when (c.h / 10000) % 100 < 90 then 'VIAJE_SIN_GUIA'
+      else 'SECUENCIA_DE_EVENTOS_IMPOSIBLE'
+    end as tipo
+  from cand c
+  where c.h % 10000 < (array[10, 35, 80, 170])[c.perfil + 1]
+), limitadas as (
+  select *, row_number() over (partition by empresa_id, tipo order by fecha desc, guia_id) as orden
+  from elegidas
+), tiempos as (
+  select
+    l.*,
+    pg_temp.ts_dia(l.fecha, 300 + l.h2 % 300) as inicio_viaje,
+    pg_temp.ts_dia(l.fecha, 300 + l.h2 % 300) + make_interval(mins => 120 + (l.h2 / 300) % 420) as fin_viaje
+  from limitadas l
+  where l.orden <= 4
+), deteccion as (
+  select
+    t.*,
+    case
+      when t.tipo = 'VIAJE_SIN_GUIA' then pg_temp.ts_dia(t.fecha + 2, 120 + t.h2 % 90)
+      when t.tipo in ('VEHICULO_SIN_HABILITACION_VIGENTE', 'EXCESO_DE_CARGA_EXPLICITO') then pg_temp.ts_dia(t.fecha + 1, 120 + t.h2 % 90)
+      else t.fin_viaje + make_interval(mins => 1 + t.h2 % 20)
+    end as detectada,
+    (t.h2 / 1000) % 100 < 40 as con_descargo
+  from tiempos t
+), resolucion as (
+  select
+    d.*,
+    case when d.con_descargo then d.detectada + make_interval(hours => 6 + (d.h2 / 100) % 90) end as descargo_en,
+    coalesce(
+      case when d.con_descargo then d.detectada + make_interval(hours => 6 + (d.h2 / 100) % 90) end,
+      d.detectada + interval '5 days'
+    ) + make_interval(days => 1 + (d.h2 / 7) % 5, hours => 2 + (d.h2 / 11) % 6) as resuelta_en
+  from deteccion d
+)
+select
+  md5('pub-infraccion-' || r.guia_id || '-' || r.tipo)::uuid as id,
+  r.*,
+  case
+    when r.resuelta_en <= now() then
+      case
+        when r.con_descargo and (r.h2 / 13) % 100 < 40 then 'DESESTIMADA'
+        when not r.con_descargo and (r.h2 / 13) % 100 < 4 then 'DESESTIMADA'
+        else 'CONFIRMADA'
+      end
+    when r.descargo_en <= now() then 'EN_DESCARGO'
+    else 'NOTIFICADA'
+  end as estado
+from resolucion r
+where r.detectada <= now();
+
+insert into infracciones (id, empresa_id, vehiculo_id, tipo, estado, clave_hecho, evidencia, limite_descargo, creado, actualizado)
+select
+  i.id,
+  i.empresa_id,
+  i.vehiculo_id,
+  i.tipo,
+  i.estado,
+  'SEED-PUB:' || i.tipo || ':' || i.guia_id,
+  case i.tipo
+    when 'EXCESO_DE_CARGA_EXPLICITO' then (
+      select jsonb_build_object(
+        'matricula', i.matricula,
+        'fechaPesaje', pg_temp.instante(i.inicio_viaje + make_interval(mins => 40 + i.h % 200)),
+        'pesoRegistrado', i.tara + i.capacidad + tol + exceso,
+        'pesoVehiculo', i.tara,
+        'capacidad', i.capacidad,
+        'toleranciaKg', tol,
+        'pesoMaximoPermitido', i.tara + i.capacidad + tol,
+        'exceso', exceso)
+      from (select round(i.capacidad * c.tolerancia_exceso_carga / 100) as tol, 250 + (i.h % 380) * 10 as exceso from configuraciones_sistema c limit 1) x)
+    when 'EXCESO_DE_CARGA_IMPLICITO' then (
+      select jsonb_build_object(
+        'guiaId', i.guia_id::text,
+        'matricula', i.matricula,
+        'inicioViaje', pg_temp.instante(i.inicio_viaje),
+        'finViaje', pg_temp.instante(i.fin_viaje),
+        'cargaAcumulada', i.capacidad + tol + exceso,
+        'pesoVehiculo', i.tara,
+        'capacidad', i.capacidad,
+        'toleranciaKg', tol,
+        'cargaMaximaPermitida', i.capacidad + tol,
+        'exceso', exceso)
+      from (select round(i.capacidad * c.tolerancia_exceso_carga / 100) as tol, 300 + (i.h % 400) * 10 as exceso from configuraciones_sistema c limit 1) x)
+    when 'EVENTO_NO_NOTIFICADO' then (
+      select jsonb_build_object(
+        'guiaId', i.guia_id::text,
+        'matricula', i.matricula,
+        'inicioViaje', pg_temp.instante(i.inicio_viaje),
+        'finViaje', pg_temp.instante(i.fin_viaje),
+        'pesajeAnterior', jsonb_build_object('fecha', pg_temp.instante(i.inicio_viaje + interval '50 minutes'), 'peso', anterior),
+        'pesajeSiguiente', jsonb_build_object('fecha', pg_temp.instante(i.inicio_viaje + (i.fin_viaje - i.inicio_viaje) * 0.7), 'peso', anterior + diferencia),
+        'diferencia', diferencia,
+        'toleranciaKg', round(anterior * c.tolerancia_diferencia_peso_balanzas / 100))
+      from configuraciones_sistema c,
+           lateral (select i.tara + i.peso_carga as anterior, -(1500 + (i.h % 600) * 10) as diferencia) x
+      limit 1)
+    when 'SECUENCIA_DE_EVENTOS_IMPOSIBLE' then jsonb_build_object(
+        'guiaId', i.guia_id::text,
+        'matricula', i.matricula,
+        'inicioViaje', pg_temp.instante(i.inicio_viaje),
+        'finViaje', pg_temp.instante(i.fin_viaje),
+        'inconsistencias', jsonb_build_array(jsonb_build_object(
+          'cargaAntes', round(i.peso_carga * 0.4 / 10) * 10,
+          'pesoDescargado', round(i.peso_carga * 0.4 / 10) * 10 + 1000 + (i.h % 400) * 10,
+          'eventos', '[]'::jsonb)))
+    when 'DESVIO_DE_RUTA' then (
+      select jsonb_build_object(
+        'guiaId', i.guia_id::text,
+        'matricula', i.matricula,
+        'inicioViaje', pg_temp.instante(i.inicio_viaje),
+        'finViaje', pg_temp.instante(i.fin_viaje),
+        'toleranciaMetros', c.tolerancia_desvio_ruta,
+        'mayorDesvioMetros', round(c.tolerancia_desvio_ruta + 1500 + (i.h % 2200000) / 100.0, 2),
+        'posicionesFueraDeTolerancia', 3 + i.h % 35,
+        'posicionesAuditadas', (extract(epoch from i.fin_viaje - i.inicio_viaje) / 300)::integer + 1)
+      from configuraciones_sistema c limit 1)
+    when 'VEHICULO_SIN_HABILITACION_VIGENTE' then jsonb_build_object(
+        'matricula', i.matricula,
+        'fecha', i.fecha::text,
+        'vencimientoPermisoNacionalDeCirculacion', (i.fecha + case when i.h % 2 = 0 then -(2 + i.h % 60) else 30 + i.h % 300 end)::text,
+        'permisoNacionalDeCirculacionVigente', i.h % 2 = 1,
+        'vencimientoInspeccionTecnicaVehicular', (i.fecha + case when i.h % 2 = 1 then -(2 + i.h % 45) else 40 + i.h % 300 end)::text,
+        'inspeccionTecnicaVehicularVigente', i.h % 2 = 0,
+        'cantidadEventosTracking', (extract(epoch from i.fin_viaje - i.inicio_viaje) / 300)::integer + 1)
+    when 'VIAJE_SIN_GUIA' then jsonb_build_object(
+        'matricula', i.matricula,
+        'fecha', (i.fecha + 1)::text,
+        'cantidadEventosTracking', 12 + i.h % 90)
+  end,
+  i.detectada + interval '5 days',
+  i.detectada,
+  greatest(i.detectada, case when i.estado in ('CONFIRMADA', 'DESESTIMADA') then i.resuelta_en when i.estado = 'EN_DESCARGO' then i.descargo_en else i.detectada end)
+from pub_infracciones i
+on conflict (id) do nothing;
+
+-- Lo que cuelga de cada infraccion, solo si quedo en el estado calculado (si
+-- ya existia de una corrida anterior con otro estado, no se toca)
+create temp table pub_resueltas on commit drop as
+select p.*
+from pub_infracciones p
+join infracciones i on i.id = p.id and i.estado = p.estado;
+
+create temp table pub_textos (tipo text, clase text, textos text[]) on commit drop;
+insert into pub_textos values
+  ('EXCESO_DE_CARGA_EXPLICITO', 'DESCARGO', array[
+    'La diferencia se debe a que el grano tenía más humedad que la declarada por el cliente. Adjuntamos el remito del productor y pedimos que se tenga en cuenta que el peso de la guía es el que informó el cargador.',
+    'El pesaje se hizo con el vehículo en pendiente y con viento fuerte. Pedimos que se compare con el ticket de la balanza de destino, que registró un peso dentro de lo permitido.']),
+  ('EXCESO_DE_CARGA_IMPLICITO', 'DESCARGO', array[
+    'La segunda carga registrada fue una reubicación de mercadería que ya estaba en el camión, no carga adicional. El chofer registró el evento por error.',
+    'El cliente agregó pallets en el punto de carga sin avisarle al chofer. Ya se instruyó al personal para verificar el peso antes de salir.']),
+  ('EVENTO_NO_NOTIFICADO', 'DESCARGO', array[
+    'Hubo una descarga parcial en un destino intermedio acordada con el cliente. El chofer no la pudo registrar en la aplicación porque no había señal en la zona.',
+    'El celular del chofer se quedó sin batería en ese tramo. La descarga figura en el remito firmado por el receptor, que adjuntamos.']),
+  ('SECUENCIA_DE_EVENTOS_IMPOSIBLE', 'DESCARGO', array[
+    'El chofer ingresó el peso de la descarga en toneladas en lugar de kilogramos y lo corrigió en el evento siguiente. Fue un error de digitación.',
+    'La misma descarga quedó registrada dos veces porque la aplicación reintentó el envío al recuperar la conexión.']),
+  ('DESVIO_DE_RUTA', 'DESCARGO', array[
+    'La ruta prevista estaba cortada por obras y el chofer tomó el desvío señalizado. Adjuntamos foto del cartel.',
+    'El chofer se desvió para cargar combustible y descansar en una estación de servicio, dentro de las horas de manejo permitidas.',
+    'Por la crecida el tránsito pesado fue desviado por caminos departamentales.']),
+  ('VEHICULO_SIN_HABILITACION_VIGENTE', 'DESCARGO', array[
+    'La renovación se tramitó antes del vencimiento y la demora fue del organismo. Adjuntamos la constancia de inicio de trámite.',
+    'El vehículo tenía la inspección técnica agendada para la semana siguiente; se hizo y se aprobó, adjuntamos el certificado.']),
+  ('VIAJE_SIN_GUIA', 'DESCARGO', array[
+    'El vehículo se trasladó vacío al taller para mantenimiento, por lo que no correspondía emitir guía.',
+    'Fue un traslado sin carga entre nuestras bases. Entendemos que no requiere guía.']),
+  ('EXCESO_DE_CARGA_EXPLICITO', 'CONFIRMADA', array[
+    'Se confirma la infracción. El pesaje supera el peso máximo permitido aun aplicando la tolerancia configurada y la balanza tenía la calibración vigente.',
+    'Se confirma la infracción. La empresa no presentó elementos que desvirtúen el pesaje registrado; el exceso supera la tolerancia admitida.']),
+  ('EXCESO_DE_CARGA_IMPLICITO', 'CONFIRMADA', array[
+    'Se confirma la infracción. La carga acumulada según los eventos notificados por la propia empresa supera la capacidad del vehículo más la tolerancia.',
+    'Se confirma la infracción. Los eventos de carga del viaje no se corrigieron y su suma excede la carga máxima permitida.']),
+  ('EVENTO_NO_NOTIFICADO', 'CONFIRMADA', array[
+    'Se confirma la infracción. Entre los dos pesajes la diferencia supera la tolerancia de las balanzas y no hay ningún evento de carga o descarga que la explique.',
+    'Se confirma la infracción. El descargo no acredita la descarga intermedia: el remito presentado no tiene fecha ni hora.']),
+  ('SECUENCIA_DE_EVENTOS_IMPOSIBLE', 'CONFIRMADA', array[
+    'Se confirma la infracción. La secuencia de eventos registrada no es posible: se descargó más peso del que el vehículo tenía cargado.',
+    'Se confirma la infracción. La empresa no corrigió los eventos durante el viaje y la inconsistencia se mantiene.']),
+  ('DESVIO_DE_RUTA', 'CONFIRMADA', array[
+    'Se confirma la infracción. Las posiciones de tracking se apartan de la ruta esperada más allá de la tolerancia y no consta ningún corte de ruta en el tramo para esa fecha.',
+    'Se confirma la infracción. La detención en una estación de servicio no explica la distancia recorrida fuera de la ruta.']),
+  ('VEHICULO_SIN_HABILITACION_VIGENTE', 'CONFIRMADA', array[
+    'Se confirma la infracción. A la fecha del viaje la habilitación del vehículo estaba vencida y la normativa exige que esté vigente para circular.',
+    'Se confirma la infracción. La constancia de trámite no habilita a circular; el vehículo no debió asignarse a viajes hasta tener la habilitación vigente.']),
+  ('VIAJE_SIN_GUIA', 'CONFIRMADA', array[
+    'Se confirma la infracción. El tracking registra al vehículo circulando por ruta nacional sin ninguna guía emitida para ese día.',
+    'Se confirma la infracción. Venció el plazo de descargo sin que la empresa se presentara y el recorrido no corresponde a ninguna guía.']),
+  ('EXCESO_DE_CARGA_EXPLICITO', 'DESESTIMADA', array[
+    'Se desestima la infracción. El ticket de la balanza de destino y el remito del cargador muestran un peso dentro de lo permitido; el pesaje en ruta no es concluyente.',
+    'Se desestima la infracción. Según el informe técnico del nodo, la balanza tuvo una falla de calibración ese día.']),
+  ('EXCESO_DE_CARGA_IMPLICITO', 'DESESTIMADA', array[
+    'Se desestima la infracción. Se verificó con el cliente que la carga duplicada corresponde a una reubicación de la mercadería.',
+    'Se desestima la infracción. El pesaje posterior en balanza confirma que la carga real estaba dentro de la capacidad del vehículo.']),
+  ('EVENTO_NO_NOTIFICADO', 'DESESTIMADA', array[
+    'Se desestima la infracción. El remito firmado por el receptor acredita la descarga intermedia y la falta de señal es consistente con el tracking.',
+    'Se desestima la infracción. La diferencia entre balanzas se explica por la tolerancia combinada de ambos equipos.']),
+  ('SECUENCIA_DE_EVENTOS_IMPOSIBLE', 'DESESTIMADA', array[
+    'Se desestima la infracción. Se acreditó un error de digitación en la unidad del peso, corregido en el evento siguiente.',
+    'Se desestima la infracción. El evento duplicado se generó por un reintento de la aplicación al recuperar la conexión.']),
+  ('DESVIO_DE_RUTA', 'DESESTIMADA', array[
+    'Se desestima la infracción. Vialidad confirmó el corte del tramo por obras y el desvío seguido es el señalizado.',
+    'Se desestima la infracción. El desvío coincide con el cierre de la ruta por la crecida informado para esa fecha.']),
+  ('VEHICULO_SIN_HABILITACION_VIGENTE', 'DESESTIMADA', array[
+    'Se desestima la infracción. La empresa acreditó que la habilitación se había renovado antes del viaje y el registro no estaba actualizado.',
+    'Se desestima la infracción. El certificado presentado muestra la inspección técnica aprobada antes del viaje.']),
+  ('VIAJE_SIN_GUIA', 'DESESTIMADA', array[
+    'Se desestima la infracción. Se acreditó con la orden de servicio que el vehículo circuló vacío hacia el taller.',
+    'Se desestima la infracción. Fue un traslado sin carga entre bases de la empresa, que no requiere guía.']);
+
+insert into descargos (id, infraccion_id, fecha, descripcion, creado, actualizado)
+select
+  md5('pub-descargo-' || p.id)::uuid,
+  p.id,
+  (p.descargo_en at time zone 'America/Montevideo')::date,
+  t.textos[1 + p.h % cardinality(t.textos)],
+  p.descargo_en,
+  p.descargo_en
+from pub_resueltas p
+join pub_textos t on t.tipo = p.tipo and t.clase = 'DESCARGO'
+where p.con_descargo and p.descargo_en <= now()
+on conflict do nothing;
+
+-- Las resuelven los dos funcionarios de seed.sh
+insert into resoluciones (id, infraccion_id, fecha, fundamento, autor_id, creado, actualizado)
+select
+  md5('pub-resolucion-' || p.id)::uuid,
+  p.id,
+  (p.resuelta_en at time zone 'America/Montevideo')::date,
+  t.textos[1 + (p.h / 3) % cardinality(t.textos)],
+  case when p.h % 2 = 0 then '00000000-0000-0000-0000-000000000003'::uuid else '00000000-0000-0000-0000-000000000004'::uuid end,
+  p.resuelta_en,
+  p.resuelta_en
+from pub_resueltas p
+join pub_textos t on t.tipo = p.tipo and t.clase = p.estado
+where p.estado in ('CONFIRMADA', 'DESESTIMADA')
+on conflict do nothing;
+
+insert into auditorias_infraccion (id, timestamp, accion, estado_anterior, estado_nuevo, infraccion_id, usuario_id)
+select md5('pub-auditoria-' || p.id || '-DETECCION')::uuid, p.detectada, 'DETECCION', null, 'NOTIFICADA', p.id, null::uuid
+from pub_resueltas p
+union all
+select md5('pub-auditoria-' || p.id || '-DESCARGO')::uuid, p.descargo_en, 'PRESENTACION_DESCARGO', 'NOTIFICADA', 'EN_DESCARGO', p.id, null
+from pub_resueltas p
+where p.con_descargo and p.descargo_en <= now()
+union all
+select
+  md5('pub-auditoria-' || p.id || '-RESOLUCION')::uuid,
+  p.resuelta_en,
+  case p.estado when 'CONFIRMADA' then 'CONFIRMACION' else 'DESESTIMACION' end,
+  case when p.con_descargo then 'EN_DESCARGO' else 'NOTIFICADA' end,
+  p.estado,
+  p.id,
+  case when p.h % 2 = 0 then '00000000-0000-0000-0000-000000000003'::uuid else '00000000-0000-0000-0000-000000000004'::uuid end
+from pub_resueltas p
+where p.estado in ('CONFIRMADA', 'DESESTIMADA')
 on conflict do nothing;
 
 commit;
