@@ -17,6 +17,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -77,6 +78,9 @@ final class ActaInfraccionPdf {
     );
 
     private static final String ESTILOS = leerEstilos();
+    // El isotipo de carga.uy va embebido: openhtmltopdf no resuelve rutas del
+    // classpath sin base URI, y en PNG porque no trae soporte de SVG
+    private static final String ISOTIPO = leerIsotipo();
 
     private static final Map<TipoInfraccion, String> TIPOS = Map.of(
         TipoInfraccion.EXCESO_DE_CARGA_EXPLICITO,
@@ -391,11 +395,15 @@ final class ActaInfraccionPdf {
             "<div class=\"direccion\">Dirección Nacional de Transporte</div>"
         );
         html.append("</td><td class=\"sistema\">");
+        html.append("<table class=\"logo\"><tr><td class=\"isotipo\">");
+        html.append("<img src=\"").append(ISOTIPO).append("\" alt=\"\"/>");
+        html.append("</td><td>");
         html.append("<div class=\"marca\">carga<span>.</span>uy</div>");
         html.append(
             "<div class=\"bajada\">Fiscalización del transporte de" +
                 " carga</div>"
         );
+        html.append("</td></tr></table>");
         html.append("</td></tr></table>");
         html.append("<div class=\"sol\"></div><div class=\"franjas\">");
         for (int i = 0; i < 9; i++) {
@@ -1638,6 +1646,21 @@ final class ActaInfraccionPdf {
             )
         ) {
             return new String(estilos.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static String leerIsotipo() {
+        try (
+            InputStream logo = ActaInfraccionPdf.class.getResourceAsStream(
+                "/actas/logo-carga-uy.png"
+            )
+        ) {
+            return (
+                "data:image/png;base64," +
+                Base64.getEncoder().encodeToString(logo.readAllBytes())
+            );
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

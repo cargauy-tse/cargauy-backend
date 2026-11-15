@@ -56,6 +56,26 @@ body {
     text-align: right;
 }
 
+.encabezado .logo {
+    margin-left: auto;
+    border-collapse: collapse;
+}
+
+.encabezado .logo td {
+    padding: 0;
+    vertical-align: middle;
+    text-align: left;
+}
+
+.encabezado .logo td.isotipo {
+    padding-right: 6pt;
+}
+
+.encabezado .logo img {
+    width: 30pt;
+    height: 30pt;
+}
+
 .encabezado .marca {
     font-size: 15pt;
     font-weight: bold;
